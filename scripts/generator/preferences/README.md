@@ -13,3 +13,8 @@ and `oneTemplate`. The designs are what matters: every measure can be computed a
 | Round | Pairs | Notes |
 |---|---|---|
 | 2026-11-25 | 12 | First round. Weights reaching all eleven usable picks exist: thin 10–30 with a neck free from 4.5–5 mm; tips, turns and a second template are hardly constrained yet. `stocking94` is left out of fits: its A is thin only by the score's measure of that day (points of paper at a corner, not pieces that tear). |
+
+The stored `terms` are the score's as it stood when the round was judged. In the round of 2026-11-25 that includes
+`concave` (each strip's share of its convex hull left empty), which the score no longer has: since main c278cb98 the
+term is `winding`, how much longer the cuts are than straight lines between their ends (`cutExcesses`). Compute the
+terms again from the designs rather than reading the stored ones.
