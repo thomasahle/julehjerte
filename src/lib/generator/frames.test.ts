@@ -63,6 +63,7 @@ import pinCat from '../../../static/generator/motifs/pin-cat.json';
 import candyCane from '../../../static/generator/motifs/mdi-candy-cane.json';
 import candy from '../../../static/generator/motifs/mc-candy.json';
 import faFish from '../../../static/generator/motifs/fa-fish.json';
+import penguin from '../../../static/generator/motifs/mdi-penguin.json';
 import circleMotif from '../../../static/generator/motifs/circle.json';
 import { lobesShareTemplate } from '$lib/utils/symmetry';
 import elephant from '../../../static/generator/motifs/pin-elephant.json';
@@ -151,6 +152,19 @@ describe('complete motif frames', () => {
   // 5.7° did not, and in the rays below 78% its lobes' cuts differed.
   const { design } = generate({ mode: 'figure', name: 'Circle', contours: circleMotif.contours as Ring[], colors, style: 'rays', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
   expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+ });
+ slow('cuts the penguin with one template for both lobes, its beak and belly down the middle', () => {
+  // On three strips its beak and belly, holes on the heart's middle, were entered from its eyes beside
+  // it and shared out unevenly between the papers. On four the middle cut halves them, and each lobe
+  // is the other's mirror image (see `mirrorImageOf`).
+  const penguinAt = (scale: number) => generate({ mode: 'figure', name: 'Penguin', contours: penguin.contours as Ring[], colors, style: 'rays', frame: 'circle', frameSize: 70, scale, gap: 3 }).design;
+  const design = penguinAt(.8);
+  expect(design.gridSize).toEqual({ x: 4, y: 4 });
+  expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+  expect(paperFaults(design).weak).toBe(0);
+  // At 70% its eyes lie 1.98 mm from the middle: the paper between them and a cut down it would tear,
+  // and the heart stays on three strips, with a template for each lobe.
+  expect(paperFaults(penguinAt(.7)).weak).toBe(0);
  });
  it('tells of no other way for a heart made its frame\'s first way', () => {
   // Only a heart made again some other way says how (see `via`).

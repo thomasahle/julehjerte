@@ -4,7 +4,7 @@ import { simplifyCubicChain } from '$lib/inverse/simplifyCurves';
 import { generateLayeredFigure } from './layers';
 import { CORNER_GAP, generateCornerChecks, hasThreeCounterLanes, type CornerOptions } from './cornerChecks';
 import { generateFittedFigure, mirrorMean, mirrorSymmetric, type GateTies } from './fitted';
-import { sunburstBorder } from './sunburst';
+import { sunburstBorder as borderedSunburst } from './sunburst';
 import { generateTextGrid, roomOf, squareCellScale, type TextGridOptions } from './textGrid';
 import { NO_WHOLE_STRIPS, STRIPS, crowdedHiddenCutsSetAside, slidePlace, stripFigures, withCrowdedHiddenCuts } from './stripFigure';
 import { BOARD_STRIPS, MOTIF, boardPlacement, boardRadius, boardScale, boardSetting, boardSteps, enclosedAlong, motifChoices, squareChoices, type BoardStyle } from './boardMotif';
@@ -25,7 +25,7 @@ import { betterCuts, cutHooks, cutMeasures, cutTipCounts, cutTipPoints, fewerCut
 import { trickyLetters } from './trickyLetters';
 import { normalizeContours, closedAtContacts, withoutSpurs } from './contours';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
-import { generatePanelFigure, backgroundJunctions, squareJunctions } from './panels';
+import { generatePanelFigure, backgroundJunctions, mirrorImageOf, mirrorOnly, squareJunctions, withMirrorImage } from './panels';
 import { generateComponentFigure } from './components';
 import { generateComponentLanes } from './componentLanes';
 import { rerouteSharedCuts, rerouteFrameCuts } from './sharedCuts';
@@ -1356,7 +1356,45 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	return best.heart;
 }
 
+/** A sunburst's border round its circle's figure (see `borderedSunburst`), and round the figure's mirror
+ * image where it can be made as one (see `mirrorImageOf`). */
+const sunburstBorder = <T extends { edges: Edge[]; artwork: Ring[] }>(inner: T, size: number, crown?: number) =>
+	withMirrorImage(borderedSunburst(inner, size, crown), inner, mirrored => borderedSunburst(mirrored, size, crown));
+/** How far apart, in the square's hundredths, the hidden cuts that meet a hole meet it where a mirror image
+ * is made again for its paper (see `finishConstruction`): the paper's width and a little. */
+const HOLE_APART = 1.2 * PAPER_NECK_MM / PRINT_WIDTH_MM * 100;
+/** A construction finished (see `finishConstructionOnce`). One that can also be made as its own mirror image
+ * (see `mirrorImageOf`: a panel figure of a motif that is) is finished so first, its lobes sharing a
+ * template; where its paper tears, that image again with the hidden cuts that meet a hole further apart,
+ * kept where it tears less. The mirror image is kept where its paper holds, or tears no more than the
+ * construction as it is, with as many tips; one that could only be made as its own mirror image, or
+ * finishes only so, is refused where its paper tears: the frame's next ways come as they did before. */
 function finishConstruction(request: GeneratorRequest, r: Construction, recipe: GeneratorResult['recipe'],
+	geometry = r.geometry, curveFitter?: ReturnType<typeof createExactCurveFitter>, spacing = 1): GeneratorResult {
+	const own = mirrorOnly(r), torn = () => new ConstructionError('topology', 'Its mirror image tears');
+	if (geometry !== r.geometry || request.mode !== 'figure') {
+		// With its hidden cuts curved, likewise: refused where it could only be made so and tears.
+		const curved = finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing);
+		if (own && (paperTears(curved.design) || paperTears(exported(curved).design))) throw torn();
+		return curved;
+	}
+	const finished = (construction: Construction | undefined) => construction && unlessRefused(() => finishConstructionOnce(request, construction, recipe, construction.geometry, curveFitter, spacing));
+	// As it is and as exported: a frame may return either.
+	const tears = (heart: GeneratorResult) => Math.max(paperTears(heart.design), paperTears(exported(heart).design));
+	let mirrored = own ? finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing) : finished(unlessRefused(() => mirrorImageOf(r)));
+	if (mirrored && tears(mirrored)) {
+		const apart = finished(unlessRefused(() => mirrorImageOf(r, HOLE_APART)));
+		if (apart && tears(apart) < tears(mirrored)) mirrored = apart;
+	}
+	if (mirrored && !tears(mirrored)) return mirrored;
+	if (own) throw torn();
+	const made = finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing);
+	if (!mirrored || tears(mirrored) > tears(made)) return made;
+	// With as many tips: a frame that ranks its ways by their tips ranks the mirror image as it did this.
+	const [ours, theirs] = [cutTipCounts(mirrored.design), cutTipCounts(made.design)];
+	return fewerCutTips(ours, theirs) || fewerCutTips(theirs, ours) ? made : mirrored;
+}
+function finishConstructionOnce(request: GeneratorRequest, r: Construction, recipe: GeneratorResult['recipe'],
 	geometry = r.geometry, curveFitter?: ReturnType<typeof createExactCurveFitter>, spacing = 1): GeneratorResult {
 	const curved = geometry !== r.geometry;
 	if (request.board && r.geometry.A_overlap_paths.length + 1 !== (r.strips ?? request.board))

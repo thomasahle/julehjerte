@@ -1,10 +1,12 @@
 import { it, expect } from 'vitest';
 import { slow } from './slow.test-helpers';
-import { backgroundJunctions, clipContours, componentSeamGate, filledSeamGate, generatePanelFigure, panelDividers, panelSeamGuard, squareJunctions } from './panels';
+import { backgroundJunctions, clipContours, componentSeamGate, filledSeamGate, generatePanelFigure, mirrorImageOf, mirrorOnly, panelDividers, panelSeamGuard, squareJunctions } from './panels';
 import { convertValidatedCutGeometry } from '$lib/inverse/toHeartDesign';
 import { type Ring, type Point, inside, uprightToSheet } from './geometry';
 import cat from '../../../static/generator/motifs/ph-cat.json';
 import dove from '../../../static/generator/motifs/pin-dove.json';
+import penguin from '../../../static/generator/motifs/mdi-penguin.json';
+import church from '../../../static/generator/motifs/mdi-church.json';
 import { normalizeContours } from './contours';
 const square = (r: number): Ring => [
 	[-r, -r],
@@ -154,4 +156,27 @@ it('finds points of a motif\'s background whose seams cross its outline nearly s
 	expect(square.length).toBeGreaterThan(0);
 	for (const p of square) expect(rings.filter(r => inside(p, r)).length % 2).toBe(0);
 	expect(narrowest(rings, square[0])).toBeGreaterThan(Math.max(...near.map(p => narrowest(rings, p))));
+});
+
+// Each edge's mirror image across the heart's middle, in the other paper, is an edge too.
+const ownMirrorImage = (edges: { from: Point; to: Point; family: string }[]) => {
+	const name = (from: Point, to: Point, family: string) => [from, to].map(p => p.map(x => x.toFixed(6)).join(',')).sort().join(' ') + ' ' + family;
+	const names = new Set(edges.map(e => name(e.from, e.to, e.family)));
+	return edges.every(e => names.has(name([e.from[1], e.from[0]], [e.to[1], e.to[0]], e.family === 'A' ? 'B' : e.family === 'B' ? 'A' : e.family)));
+};
+it('makes a mirrored motif two panels cannot take apart as its own mirror image', () => {
+	// The penguin's eyes were each joined to the seam between them, at one point from both sides, and the
+	// two panels refused; its three-strip heart cut its beak and belly, on the middle, in one paper more
+	// than the other, with a template for each lobe.
+	const figure = generatePanelFigure(penguin.contours as Ring[], 'circle', 70, .7, { columns: 2, rows: 1 });
+	expect(ownMirrorImage(figure.edges)).toBe(true);
+	expect(mirrorOnly(figure)).toBe(true);
+});
+it('offers a mirrored motif two panels take apart as its own mirror image too', () => {
+	const figure = generatePanelFigure(church.contours as Ring[], 'circle', 70, .7, { columns: 2, rows: 1 });
+	const mirrored = mirrorImageOf(figure);
+	expect(mirrored && ownMirrorImage(mirrored.edges)).toBe(true);
+	// Not on a seam off its middle, nor for a motif that is not its own mirror image.
+	expect(mirrorImageOf(generatePanelFigure(church.contours as Ring[], 'circle', 70, .7, { columns: 3, rows: 1 }))).toBeUndefined();
+	expect(mirrorImageOf(generatePanelFigure(dove.contours as Ring[], 'circle', 70, .7, { columns: 2, rows: 1 }))).toBeUndefined();
 });

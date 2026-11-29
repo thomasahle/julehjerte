@@ -52,6 +52,27 @@ export function mirrorMean(rings: Ring[], near = .02): Ring[] | undefined {
 	}
 	return means.some((mean, k) => mean.some((p, i) => distance(p, rings[k][i]) > 1e-9)) ? means : rings;
 }
+/** A motif made exactly its own mirror image across its upright middle another way, where its corners do not
+ * pair (see `mirrorMean`): its left half and that half's mirror image, joined along the middle. None where
+ * nothing of it lies left of the middle. */
+export function mirrorHalf(rings: Ring[]): Ring[] | undefined {
+	const shown = rings.filter(ring => ring.length >= 3), points = shown.flat();
+	if (!points.length) return;
+	const xs = points.map(p => p[0]), ys = points.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+	const reach = Math.max(Math.max(...xs) - cx, ...ys.map(Math.abs)), scale = 1e7 / reach, far = Math.round(2e7);
+	const clip = (subject: ClipperLib.Paths, other: ClipperLib.Paths, type: ClipperLib.ClipType) => {
+		const clipper = new ClipperLib.Clipper(), out: ClipperLib.Paths = [];
+		clipper.AddPaths(subject, ClipperLib.PolyType.ptSubject, true);
+		clipper.AddPaths(other, ClipperLib.PolyType.ptClip, true);
+		clipper.Execute(type, out, ClipperLib.PolyFillType.pftEvenOdd, ClipperLib.PolyFillType.pftEvenOdd);
+		return out;
+	};
+	const left = clip(shown.map(ring => ring.map(([x, y]) => ({ X: Math.round((x - cx) * scale), Y: Math.round(y * scale) }))),
+		[[{ X: -far, Y: -far }, { X: 0, Y: -far }, { X: 0, Y: far }, { X: -far, Y: far }]], ClipperLib.ClipType.ctIntersection);
+	if (!left.length) return;
+	return clip(left, left.map(path => path.map(({ X, Y }) => ({ X: -X, Y })).reverse()), ClipperLib.ClipType.ctXor)
+		.filter(path => path.length >= 3).map(path => path.map(({ X, Y }): Point => [X / scale + cx, Y / scale]));
+}
 import { gridClearance } from '$lib/geometry/clearance';
 
 /** How a frame's gates treat separate extremes that tie (see

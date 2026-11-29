@@ -976,7 +976,7 @@ function contourMotif(
 	margin = 1.5,
 	bridgePorts: readonly number[] = [0, 1, 2, 3],
 	acceptRoutes?: (routes: Ring[]) => boolean,
-	options: { root?: Ring; sweep?: 1 | -1; islandRank?: number; islandFlip?: boolean; alternateIslandGates?: boolean; visibleIslands?: boolean; boundaryIslands?: boolean; strict?: boolean; practical?: boolean; originalOnly?: boolean; compound?: boolean; onCompound?: () => void; balanced?: boolean; onCrowded?: () => void; touching?: boolean; bentSpokes?: boolean; strokeTips?: boolean; nested?: boolean; around?: boolean; legs?: boolean; walled?: boolean; bays?: boolean; across?: boolean; lastly?: Edge[]; connectionAllowed?: (point: Point) => boolean; safeAttachments?: boolean; routed?: { fallback?: Edge[] }; obstacles?: Ring[] } = {}
+	options: { root?: Ring; sweep?: 1 | -1; islandRank?: number; islandFlip?: boolean; alternateIslandGates?: boolean; visibleIslands?: boolean; boundaryIslands?: boolean; strict?: boolean; practical?: boolean; originalOnly?: boolean; compound?: boolean; onCompound?: () => void; balanced?: boolean; onCrowded?: () => void; touching?: boolean; bentSpokes?: boolean; strokeTips?: boolean; nested?: boolean; around?: boolean; legs?: boolean; walled?: boolean; bays?: boolean; across?: boolean; lastly?: Edge[]; connectionAllowed?: (point: Point) => boolean; apart?: number; safeAttachments?: boolean; routed?: { fallback?: Edge[] }; obstacles?: Ring[] } = {}
 ) {
 	if (options.alternateIslandGates) {
 		// Different letters can need different gates. Finish each cell locally
@@ -1276,7 +1276,7 @@ function contourMotif(
 			const local = [...interior, ...exterior];
 			return allowedConnections(local) && clearSharedCuts(local);
 		};
-		for (const interior of perforatedOutline(base, ports, bridgePorts, options.practical, options.touching, options.nested, clearInterior, bays, options.across)) {
+		for (const interior of perforatedOutline(base, ports, bridgePorts, options.practical, options.touching, options.nested, clearInterior, bays, options.across, options.apart)) {
 			const local = [...interior, ...exterior];
 			try {
 				const routes = routeLocal(local, gates);
@@ -1706,9 +1706,10 @@ function channelPoints(contours: Ring[], margin: number, spacing = 3, most = 400
  * `accept` sees each candidate's shared cuts before its outline is drawn, and
  * turns it away there. With `bays`, the shared cuts between the counters go
  * round others in their way; with `across`, they may also cross a counter at
- * right angles to the way to its port. */
+ * right angles to the way to its port. With `apart`, the two shared cuts that
+ * meet a counter meet it that far apart where they can (see `widened`). */
 function* perforatedOutline(node: Contour, ports: Port[], bridgePorts: readonly number[], practical = false, touching = false, nested = false,
-	accept: (shared: Edge[]) => boolean = () => true, bays?: (from: Point, ring: Ring) => { path: Ring; port: Port } | undefined, across = false): Generator<Edge[]> {
+	accept: (shared: Edge[]) => boolean = () => true, bays?: (from: Point, ring: Ring) => { path: Ring; port: Port } | undefined, across = false, apart = 0): Generator<Edge[]> {
 	if (!node.children.length) {
 		const edges: Edge[] = [];
 		outline(edges, node.ring, ports, 'B');
@@ -1836,6 +1837,41 @@ function* perforatedOutline(node: Contour, ports: Port[], bridgePorts: readonly 
 		return slipped(a, b, points, best, () => exactClosest(a, b, point));
 	};
 
+	// The paper inside a counter hangs, in the paper that is cut round its far side, by what lies between
+	// the two shared cuts that meet it: where those meet it nearer than `apart`, each is moved round it,
+	// away from the other, as far as it still meets the counter from outside, until they are that far
+	// apart; as they were where they cannot be.
+	const widened = (h: Ring, entry: Port, exit: Port, from: Point, to: Point): [Port, Port] => {
+		if (!apart || distance(entry.point, exit.point) >= apart) return [entry, exit];
+		const m = h.length, lengths = h.map((p, i) => distance(p, h[(i + 1) % m])), total = lengths.reduce((x, y) => x + y, 0);
+		if (!total) return [entry, exit];
+		const along = (port: Port) => {
+			const i = Math.floor(port.index) % m;
+			return lengths.slice(0, i).reduce((x, y) => x + y, 0) + (port.index - Math.floor(port.index)) * lengths[i];
+		};
+		const at = (length: number): Port => {
+			let left = ((length % total) + total) % total;
+			for (let i = 0; i < m; i++) {
+				if (left <= lengths[i] && lengths[i]) return { point: mix(h[i], h[(i + 1) % m], left / lengths[i]), index: i + left / lengths[i] };
+				left -= lengths[i];
+			}
+			return { point: h[0], index: 0 };
+		};
+		// From outside: a little way towards where the cut comes from is not in the counter.
+		const step = apart / 6, outside = (p: Port, towards: Point) => {
+			const far = distance(p.point, towards);
+			return far > 1e-9 && !inside(mix(p.point, towards, Math.min(.5, step / 4 / far)), h);
+		};
+		const forward = ((along(exit) - along(entry)) % total + total) % total, way = forward <= total / 2 ? 1 : -1;
+		let a = along(entry), b = along(exit), e = entry, x = exit;
+		for (let moved = 0; moved < total / 4 && distance(e.point, x.point) < apart; moved += step) {
+			const e2 = at(a - way * step), x2 = at(b + way * step), eSees = outside(e2, from), xSees = outside(x2, to);
+			if (!eSees && !xSees) break;
+			if (eSees) { e = e2; a -= way * step; }
+			if (xSees) { x = x2; b += way * step; }
+		}
+		return distance(e.point, x.point) >= apart ? [e, x] : [entry, exit];
+	};
 	// Each counter's box, and a group's box centre from theirs: the numbers
 	// `centroid` gives, asked at every candidate bridge.
 	const boxes = new Map(node.children.map(child => [child, ringBox(child.ring)]));
@@ -1941,16 +1977,17 @@ function* perforatedOutline(node: Contour, ports: Port[], bridgePorts: readonly 
 								: after.point;
 						const way = bays?.(previous, h.ring), onward = !bays ? undefined :
 							bays(k + 1 < children.length ? nearestPort(children[k + 1].ring, [h.ring]).point : after.point, h.ring);
-						const entry = way?.port ?? (left === -2 ? ringPort(h.ring, previous) : undefined) ?? (corners ? support(h.ring, Math.atan2(previous[1] - c[1], previous[0] - c[0])) : ray(
+						const straightIn = way?.port ?? (left === -2 ? ringPort(h.ring, previous) : undefined) ?? (corners ? support(h.ring, Math.atan2(previous[1] - c[1], previous[0] - c[0])) : ray(
 							h.ring,
 							previous,
 							Math.atan2(c[1] - previous[1], c[0] - previous[0])
 						));
-						const exit = onward?.port ?? (right === -2 ? ringPort(h.ring, next) : undefined) ?? (corners ? support(h.ring, Math.atan2(next[1] - c[1], next[0] - c[0])) : ray(
+						const straightOut = onward?.port ?? (right === -2 ? ringPort(h.ring, next) : undefined) ?? (corners ? support(h.ring, Math.atan2(next[1] - c[1], next[0] - c[0])) : ray(
 							h.ring,
 							next,
 							Math.atan2(c[1] - next[1], c[0] - next[0])
 						));
+						const [entry, exit] = way || onward || left === -2 || right === -2 ? [straightIn, straightOut] : widened(h.ring, straightIn, straightOut, previous, next);
 						if (near(entry.point, exit.point)) continue candidate;
 						add(edges, way?.path ?? [previous, entry.point], 'AB', 'shared');
 						(nested ? nestedBlock : block)(edges, h, entry, exit, 'A');

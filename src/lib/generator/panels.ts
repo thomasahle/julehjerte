@@ -28,6 +28,7 @@ import {
 	fourPortMotif,
 	connectCellGrid
 } from './geometry';
+import { mirrorHalf, mirrorMean, mirrorSymmetric } from './fitted';
 
 const key = (p: Point) => p.map((x) => x.toFixed(6)).join(',');
 
@@ -381,7 +382,74 @@ export type PanelOptions = {
 	junction?: Point;
 };
 
-export function generatePanelFigure(
+export function generatePanelFigure(rings: Ring[], frame: Frame | OpenFrame | undefined, size: number, scale: number, options: PanelOptions = {}) {
+	// A motif that is its own mirror image, a seam on its middle: the panels either side are mirror images,
+	// each given its hidden cuts by itself, so not always as mirror images; and a hidden cut one ends on the
+	// seam the other may end there too, from the other side, where no paper can turn (the penguin's eyes,
+	// each joined to the seam between them). It can also be made as its own mirror image (see
+	// `mirrorImageOf`), which is what is made where it cannot be made as it is.
+	const asMirrorImage: Mirror = (apart = 0) => {
+		const mirrored = middleSeam(rings, options);
+		return mirrored && asOwnMirrorImage(panelFigure(mirrored, frame, size, scale, options, true, apart), asMirrorImage);
+	};
+	let figure: ReturnType<typeof panelFigure>;
+	try {
+		figure = panelFigure(rings, frame, size, scale, options);
+	} catch (error) {
+		if (!(error instanceof ConstructionError)) throw error;
+		try {
+			const mirrored = asMirrorImage();
+			if (mirrored) return Object.assign(mirrored, { mirrorOnly: true as const });
+		} catch (again) {
+			if (!(again instanceof ConstructionError)) throw again;
+		}
+		throw error;
+	}
+	mirrorImages.set(figure, asMirrorImage);
+	return figure;
+}
+type Mirror = (apart?: number) => PanelFigure | undefined;
+const mirrorImages = new WeakMap<object, Mirror>();
+/** The figures that are their own mirror images (see `mirrorImageOf`), each with what makes it again. */
+const ownMirrorImages = new WeakMap<object, Mirror>();
+const asOwnMirrorImage = <T extends object>(figure: T, again: Mirror): T => {
+	ownMirrorImages.set(figure, again);
+	return figure;
+};
+type PanelFigure = ReturnType<typeof panelFigure> & { strips?: number };
+/** A panel figure of a motif that is its own mirror image, a seam on its middle, made as its own mirror
+ * image: the panels of one side, their hidden cuts ending on that seam at the panels' gates only, where the
+ * seam's own cuts turn, and their mirror images in the other paper; the lobes then share a template. None
+ * where the figure is not such a one; a ConstructionError where it cannot be made so. With `apart`, the two
+ * hidden cuts that meet a hole meet it that far apart where they can: the paper inside hangs by what lies
+ * between them (the owl's eyes). A figure that is its own mirror image already (`mirrorOnly`: one that
+ * could not be made otherwise) is made again. */
+export function mirrorImageOf(figure: object, apart = 0): PanelFigure | undefined {
+	return (ownMirrorImages.get(figure) ?? mirrorImages.get(figure))?.(apart);
+}
+/** Whether a figure could only be made as its own mirror image (see `generatePanelFigure`); a copy of one
+ * says so too. */
+export const mirrorOnly = (figure: object) => !!(figure as { mirrorOnly?: boolean }).mirrorOnly;
+/** A figure made from a panel figure `from` (a sunburst round it), which can be made as its own mirror image
+ * wherever `from` can: `border` of that image. */
+export function withMirrorImage<T extends object>(figure: T, from: object, border: (inner: PanelFigure) => PanelFigure): T {
+	const bordered = (inner: Mirror): Mirror => apart => {
+		const mirrored = inner(apart);
+		return mirrored && asOwnMirrorImage(border(mirrored), bordered(inner));
+	};
+	const image = mirrorImages.get(from), own = ownMirrorImages.get(from);
+	if (image) mirrorImages.set(figure, bordered(image));
+	if (own) ownMirrorImages.set(figure, bordered(own));
+	return mirrorOnly(from) ? Object.assign(figure, { mirrorOnly: true as const }) : figure;
+}
+/** A motif that is its own mirror image (see `mirrorSymmetric`), exactly (see `mirrorMean`, `mirrorHalf`),
+ * where a panel seam lies on its middle: an even number of even columns. */
+function middleSeam(rings: Ring[], { columns = 2, adaptive, shear, junction }: PanelOptions): Ring[] | undefined {
+	if (columns % 2 || adaptive || shear || junction || !rings.length) return;
+	const xs = rings.flat().map(p => p[0]), middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+	return mirrorSymmetric(rings.map(ring => ring.map(([x, y]): Point => [x - middle, y]))) ? mirrorMean(rings) ?? mirrorHalf(rings) : undefined;
+}
+function panelFigure(
 	rings: Ring[],
 	frame: Frame | OpenFrame | undefined,
 	size: number,
@@ -389,7 +457,11 @@ export function generatePanelFigure(
 	{
 		columns: count = 2, style = 'rays', rows = 1, spread = false, route = fourPortMotif, attachments = 'support',
 		adaptive = false, shear = 0, angleOffsets = [0, 0, 0, 0], junction
-	}: PanelOptions = {}
+	}: PanelOptions = {},
+	/** The panels right of the middle are the mirror images of those left of it (see `generatePanelFigure`). */
+	mirrored = false,
+	/** How far apart the two hidden cuts that meet a hole meet it, where they can (see `mirrorImageOf`). */
+	apart = 0
 ) {
 	// Without a centre panel, the frame is open: its legs meet the paper edges.
 	const open = typeof frame === 'string' ? undefined : frame ?? FITTED;
@@ -430,9 +502,25 @@ export function generatePanelFigure(
 	let edges: Edge[] = [];
 	const cells: Point[][][] = [];
 	const swap = (r: Ring): Ring => r.map(([x, y]) => [y, x]);
+	// A point's mirror image across the middle seam, and a panel's edges as their mirror images are cut: in
+	// the other paper.
+	const image = (p: Point): Point => {
+		const x = (p[0] - p[1]) * Math.SQRT1_2, y = (p[0] + p[1] - 100) * Math.SQRT1_2;
+		return uprightToSheet([2 * vertical[count / 2 - 1] - x, y]);
+	};
+	const routed: Edge[][][] = [];
 	for (let row = 0; row < rows; row++) {
 		cells.push([]);
+		routed.push([]);
 		for (let col = 0; col < count; col++) {
+			if (mirrored && col >= count / 2) {
+				const [up, right, down, left] = cells[row][count - 1 - col];
+				cells[row].push([up, left, down, right].map(image));
+				edges.push(...routed[row][count - 1 - col].map(e =>
+					({ ...e, from: image(e.from), to: image(e.to), family: e.family === 'A' ? 'B' as const : e.family === 'B' ? 'A' as const : e.family })));
+				continue;
+			}
+			const before = edges.length;
 			const lo = adaptive || junction ? xLines[col] : left + col * width,
 				hi = adaptive || junction ? xLines[col + 1] : lo + width,
 				up = adaptive || junction ? yLines[row] : top + row * height,
@@ -500,8 +588,15 @@ export function generatePanelFigure(
 				gridClearance(count + rows + 1),
 				undefined,
 				undefined,
-				attachments === 'components' ? { boundaryIslands: true } : undefined
+				{
+					...attachments === 'components' && { boundaryIslands: true },
+					...apart && { apart },
+					...mirrored && col === count / 2 - 1 && {
+						connectionAllowed: (p: Point) => Math.abs((p[0] - p[1]) * Math.SQRT1_2 - vertical[col]) > 1e-4 || gates.some(gate => distance(gate, p) < 1e-6)
+					}
+				}
 			);
+			routed[row].push(edges.slice(before));
 			cells[row].push(gates);
 		}
 	}
