@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generate } from './generate';
-import { cutExcesses, templateScore, WEIGHTS, NECK_FREE } from './templateScore';
+import { cutExcesses, surelyBetter, templateScore, WEIGHTS, NECK_FREE } from './templateScore';
 import type { Ring } from './geometry';
 import type { Finger, Vec } from '$lib/types/heart';
 import star from '../../../static/generator/motifs/star.json';
@@ -47,6 +47,18 @@ describe('a template\'s score', () => {
 		const [round, plain] = cutExcesses({ ...design, gridSize: { x: 2, y: 2 }, fingers: [arc, straight[1]] });
 		expect(round).toBeCloseTo(Math.PI / 2 - 1, 2);
 		expect(plain).toBe(0);
+	});
+
+	it('calls a heart surely better only where no term is more and its hidden cuts are shorter', () => {
+		expect(surelyBetter(design, design)).toBe(false);
+		// The same star in the wedges, which reach it by shorter hidden cuts: another picture, but as two hearts go,
+		// shorter cuts with no term more are surely better, and not the other way.
+		const wedges = generate({ mode: 'figure', name: 'Star', contours: star.contours as Ring[], colors, style: 'wedges', scale: .7, gap: 3 }).design;
+		const terms = templateScore(wedges).terms;
+		expect(terms.hidden).toBeLessThan(scored.terms.hidden - 10);
+		for (const term of Object.keys(terms) as (keyof typeof terms)[]) expect(terms[term]).toBeLessThanOrEqual(scored.terms[term] + .05);
+		expect(surelyBetter(wedges, design)).toBe(true);
+		expect(surelyBetter(design, wedges)).toBe(false);
 	});
 
 	it('counts each lobe\'s narrowest neck, narrowest first, a neck past NECK_FREE as nothing', () => {

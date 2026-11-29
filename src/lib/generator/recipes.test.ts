@@ -5,6 +5,7 @@ import { boardOutline } from './boardOutline';
 import { constructionOf, fromTopology, generate, knownOf, spurless, storedHearts } from './generate';
 import { sharedCuts } from './cutMoves';
 import { betterCuts, cutMeasures } from './cutQuality';
+import { surelyBetter, templateScore } from './templateScore';
 import { picture } from './picture';
 import { lobesShareTemplate } from '$lib/utils/symmetry';
 import { paperFaults, thinnestNeck } from '$lib/geometry/paperNecks';
@@ -12,6 +13,7 @@ import { slow } from './slow.test-helpers';
 import type { Point, Ring } from './geometry';
 import heart from '../../../static/generator/motifs/heart.json';
 import star from '../../../static/generator/motifs/star.json';
+import diamond from '../../../static/generator/motifs/diamond.json';
 import tree from '../../../static/generator/motifs/tree.json';
 import nisse from '../../../static/generator/motifs/nisse.json';
 import wreath from '../../../static/generator/motifs/mc-wreath.json';
@@ -207,6 +209,20 @@ describe('stored recipes', () => {
 		const rings = picture(asked)!.rings;
 		expect(made.design.fingers).not.toEqual(own.design.fingers);
 		expect(betterCuts(cutMeasures(made.design, rings), cutMeasures(own.design, rings))).toBe(true);
+	});
+
+	it('keeps the generator\'s own heart where, finished, its templates are surely the better', () => {
+		// The diamond at 60% on five strips: the stored cuts turn less by the measures' count, which comes before
+		// length, so they are the firmer; the generator's own are shorter and leave necks twice as wide, and no
+		// weighing of the score's terms makes the stored ones better.
+		const colors = { left: '#ffffff', right: '#b91313' }, recipes = (board as unknown as RecipeFile).recipes;
+		const asked = { mode: 'figure' as const, name: 'Diamond', contours: diamond.contours as Ring[], colors, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .6, gap: 3 };
+		const own = generate(asked), made = generate({ ...asked, recipes }), stored = fromTopology({ ...asked, recipes }, own)!;
+		expect(stored).toBeDefined();
+		expect(surelyBetter(made.design, stored.design)).toBe(true);
+		expect(surelyBetter(stored.design, made.design)).toBe(false);
+		expect(templateScore(made.design).terms.hidden).toBeLessThan(templateScore(stored.design).terms.hidden - 3);
+		expect(paperFaults(made.design)).toEqual({ weak: 0, loose: 0 });
 	});
 
 	it('takes a cut its straight way is blocked round the motif', () => {

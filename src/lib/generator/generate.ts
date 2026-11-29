@@ -22,6 +22,7 @@ import { generateBranchedText, hasOverlappingTextBranches, fittedBranchedTextFil
 import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayouts, printCornerInsets } from './checkeredGrid';
 import { generateMixedCheckeredGrid, mixedCheckeredGridCache } from './mixedCheckeredGrid';
 import { betterCuts, cutHooks, cutMeasures, cutTipCounts, cutTipPoints, fewerCutTips, middleNeedleBases, middleNeedles } from './cutQuality';
+import { surelyBetter } from './templateScore';
 import { trickyLetters } from './trickyLetters';
 import { normalizeContours, closedAtContacts, withoutSpurs } from './contours';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
@@ -609,6 +610,13 @@ export const knownOf = (own: GeneratorResult, asked: number): Known => ({
  * that is hard to cut, or there is none. It tells the page the picture as
  * `own` does. */
 export function fromTopology(request: GeneratorRequest, own?: GeneratorResult): GeneratorResult | undefined {
+	const stored = storedAgainst(request, own);
+	return stored?.firmer ? stored.heart : undefined;
+}
+
+/** The best heart the stored recipes draw on `own`'s picture (see `fromTopology`), and whether it is the one to
+ * keep by `firmerCuts`: also where it is not, for `generate` to look at the two as they are finished. */
+function storedAgainst(request: GeneratorRequest, own?: GeneratorResult): { heart: GeneratorResult; firmer: boolean } | undefined {
 	const known = own ? knownOf(own, request.scale ?? .7) : {}, unfinished: Construction[] = [];
 	const recipes = request.recipes ?? [], usual = recipes.filter(r => !(isTopology(r) && r.extra)), extras = recipes.filter(r => isTopology(r) && r.extra);
 	const firsts = storedDrawings(request, usual, { topology: true, count: TOPOLOGY_TRIES, known, unfinished }).filter(({ heart }) => !heart.hardToCut);
@@ -617,7 +625,10 @@ export function fromTopology(request: GeneratorRequest, own?: GeneratorResult): 
 	// best heart tears or needs two templates.
 	const wanting = shown && extras.length && !firsts.some(d => { const m = measure(d.heart); return !m[0] && !m[1]; });
 	const drawn = [...firsts, ...wanting ? storedDrawings(request, extras, { topology: true, count: TOPOLOGY_TRIES, known, ownOnly: true }).filter(({ heart }) => !heart.hardToCut) : []];
-	if (!drawn.length) return own?.hardToCut ? harderStored(request, own, unfinished, known) : undefined;
+	if (!drawn.length) {
+		const harder = own?.hardToCut ? harderStored(request, own, unfinished, known) : undefined;
+		return harder && { heart: harder, firmer: true };
+	}
 	// The best heart drawn (as its cuts are, before any refining) refined, by its
 	// hidden cuts' ends, then its construction's cuts; and where a pair's extra
 	// recipes are drawn, the best of theirs too: an extra one
@@ -644,8 +655,8 @@ export function fromTopology(request: GeneratorRequest, own?: GeneratorResult): 
 	// that is no worse (see `mirroredLobes`): the gingerbread man on five strips at 100%.
 	const mirrored = mirroredLobes(best.design.fingers, SHARED_NEAR), sharing = mirrored && { ...best, design: { ...best.design, fingers: mirrored } };
 	const heart = sharing && betterCuts(measure(sharing), measure(best)) ? sharing : best;
-	if (!own) return heart;
-	return own.hardToCut || firmerCuts(heart.design, measure(heart), own.design, measure(own)) ? told(heart) : undefined;
+	if (!own) return { heart, firmer: true };
+	return { heart: told(heart), firmer: !!own.hardToCut || firmerCuts(heart.design, measure(heart), own.design, measure(own)) };
 }
 
 /** Where the generator's own heart is hard to cut and no recipe's finishes
@@ -1709,9 +1720,17 @@ export function generate(request: GeneratorRequest): GeneratorResult {
 			refusal(error);
 			failure = error;
 		}
-		const heart = fromTopology(request, own) ?? own;
+		const stored = storedAgainst(request, own), heart = stored?.firmer ? stored.heart : own;
 		if (!heart) throw failure;
-		return shortened(request, heart);
+		const finished = shortened(request, heart), other = stored && own && (stored.firmer ? own : stored.heart);
+		if (!other || other.hardToCut || finished.hardToCut) return finished;
+		// The one `firmerCuts` set aside, finished too: kept where its templates are better however the score's
+		// terms are weighed (see `surelyBetter`): `firmerCuts` compares the two before this pass, which shortens
+		// one more than the other (a dove on five strips at 80%: its own cuts 241 hundredths of hidden cut, the
+		// stored ones then 202), and counts turns before length (a diamond and a heart at 60% kept the longer
+		// cuts for turns that both were then rid of).
+		const otherFinished = shortened(request, other);
+		return surelyBetter(otherFinished.design, finished.design) ? otherFinished : finished;
 	} finally {
 		if (!--making) fits = undefined;
 	}

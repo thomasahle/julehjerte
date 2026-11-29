@@ -24,9 +24,10 @@
  * the terms are returned too, so that hearts can be compared term by term.
  */
 import type { BezierSegment, Finger, HeartDesign, LobeId, Vec } from '$lib/types/heart';
-import { PAPER_NECK_MM, PRINT_WIDTH_MM, thinnestNeck } from '$lib/geometry/paperNecks';
+import { PAPER_NECK_MM, PRINT_WIDTH_MM, paperFaults, thinnestNeck } from '$lib/geometry/paperNecks';
+import { lobesShareTemplate } from '$lib/utils/symmetry';
 import { inferOverlapRect } from '$lib/utils/overlapRect';
-import { cutTipCounts } from './cutQuality';
+import { cutHooks, cutTipCounts } from './cutQuality';
 
 /** The width, in millimetres on the printed template, from which a neck costs nothing. */
 export const NECK_FREE = 4.5;
@@ -79,9 +80,13 @@ const toSegment = (p: Point, a: Point, b: Point) => {
 	return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
 };
 
-/** The narrowest neck a piece of each lobe's paper hangs by, narrowest first; a lobe where no piece hangs by a neck has none. */
+const necksKnown = new WeakMap<HeartDesign, number[]>();
+/** The narrowest neck a piece of each lobe's paper hangs by, narrowest first; a lobe where no piece hangs by a neck has none.
+ * Kept for the design: a heart compared with another is measured for the tears and again for the score. */
 export function narrowestNecks(design: HeartDesign): number[] {
-	return (['left', 'right'] as const).map(lobe => thinnestNeck(design, { lobes: [lobe], pieceMm: PIECE_MM })).filter(Number.isFinite).sort((a, b) => a - b);
+	let necks = necksKnown.get(design);
+	if (!necks) necksKnown.set(design, necks = (['left', 'right'] as const).map(lobe => thinnestNeck(design, { lobes: [lobe], pieceMm: PIECE_MM })).filter(Number.isFinite).sort((a, b) => a - b));
+	return necks;
 }
 
 /** Each lobe's cuts walked, in hundredths of the square's side. */
@@ -152,6 +157,33 @@ export function templateScore(design: HeartDesign, weights: TemplateTerms = WEIG
 	};
 	const score = (Object.keys(terms) as (keyof TemplateTerms)[]).reduce((sum, key) => sum + weights[key] * terms[key], 0);
 	return { score, terms, necks, cuts: excesses };
+}
+
+/** By how much, in hundredths of the square's side, a heart's hidden cuts are shorter for it to be surely better. */
+const SURELY = 3;
+/** How much more a term may be and count as no more: what measuring the same cuts twice may differ by. */
+const AS_MUCH: TemplateTerms = { thin: .02, hidden: 0, winding: .005, tips: 0, turns: .05 };
+
+/** Whether heart `a`'s templates tear nowhere `b`'s hold: no more pieces hanging by under the paper's 2 mm, no more
+ * paper loose, no more needles, and where either's narrowest neck is under 2 mm, `a`'s no narrower. */
+export function tearsNoMore(a: HeartDesign, b: HeartDesign): boolean {
+	const faultsA = paperFaults(a), faultsB = paperFaults(b);
+	if (faultsA.weak > faultsB.weak || faultsA.loose > faultsB.loose || cutTipCounts(a)[0] > cutTipCounts(b)[0]) return false;
+	const neckA = narrowestNecks(a)[0] ?? Infinity, neckB = narrowestNecks(b)[0] ?? Infinity;
+	return Math.min(neckA, neckB) >= PAPER_NECK_MM || neckA >= neckB;
+}
+
+/**
+ * Whether heart `a`'s templates are better than `b`'s however the terms are weighed: no term is more than `b`'s
+ * (nor is a second template needed where `b` has one, nor a hidden cut's end hooked that was not, see `cutHooks`),
+ * the hidden cuts are shorter by SURELY at the least, and nothing tears that held (see `tearsNoMore`). Two hearts of one picture are meant. Where one term is less and
+ * another more, the weights decide, and neither heart is surely the better.
+ */
+export function surelyBetter(a: HeartDesign, b: HeartDesign): boolean {
+	if (!tearsNoMore(a, b)) return false;
+	if (!lobesShareTemplate(a.fingers, a.gridSize) && lobesShareTemplate(b.fingers, b.gridSize) || cutHooks(a) > cutHooks(b)) return false;
+	const termsA = templateScore(a).terms, termsB = templateScore(b).terms;
+	return (Object.keys(termsA) as (keyof TemplateTerms)[]).every(term => termsA[term] <= termsB[term] + AS_MUCH[term]) && termsA.hidden <= termsB.hidden - SURELY;
 }
 
 /** The print width the necks are measured at. */

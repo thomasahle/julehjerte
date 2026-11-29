@@ -426,6 +426,28 @@ heart has a fault more or is newly refused, but the pig in Tern i spidserne at
 changed, none worse; all text hearts are as they were. A heart the pass goes
 on with takes up to 0.4 s longer.
 
+Where stored cuts and the generator's own heart are both at hand (Cirkel ·
+Lige store tern, Stråler), `firmerCuts` chooses between them before this
+pass, by measures compared in a fixed order. Since 2026-11-30 the one set
+aside is finished too and kept where it is surely the better
+(`surelyBetter` in templateScore.ts): no term of the template score is more
+than the other's (thin paper, hidden length, winding, tips, turns), it needs
+no second template and has no hooked end more, its hidden cuts are shorter by
+three hundredths of the square's side at the least, and nothing tears that
+held (`tearsNoMore`). It asks for no weighing of the terms; where one term is
+less and another more the first choice stands, and such pairs are what the
+weights are to be judged on. Of 1150 hearts of the fifty list figures, asked
+for as the page asks, 18 changed, all on the board (five strips at eleven
+sizes from 50 to 100%: 14 of 550; seven strips at six: 4 of 300; Stråler: 0
+of 300): hidden cuts 1496 → 1330 hundredths, hidden turns 11 → 1 quarter
+turns, hooked ends 12 → 1; none with a term, a tip or a tear more; pictures
+within 31 cells of 25 600. Finishing the second heart takes 0.4 s.
+
+A script that asks `generate` for a board heart has to ask as the page does
+(request.ts), or it measures hearts no visitor gets: `keepWhole` between 70%
+and the size the board's file divides the motif from, and the `layout` the
+70% heart reported.
+
 ## One recipe for each pair, on every board
 
 On the board circle a picture is of two topologies: the outer one, the
