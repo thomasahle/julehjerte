@@ -1,5 +1,23 @@
 # Juleflet Designer
 
+The code behind **[juleflet.dk](https://juleflet.dk/)**: free templates for Danish woven Christmas hearts
+(flettede julehjerter), and tools for designing your own. Print a template, cut it from two colours of
+paper, and weave.
+
+- **[The gallery](https://juleflet.dk/)** — 100 templates from easy to expert, each as an A4 PDF.
+  For example the [classic heart](https://juleflet.dk/hjerte/classic-3x3/), the
+  [star](https://juleflet.dk/hjerte/stjerne/), the [pine cone](https://juleflet.dk/hjerte/kogle/) and the
+  [falcons](https://juleflet.dk/hjerte/falke/) of Frederiksberg's coat of arms.
+- **[Design your own heart](https://juleflet.dk/design/)** — pick a
+  [figure](https://juleflet.dk/design/figure/) or write a [text](https://juleflet.dk/design/text/), choose a
+  frame and the paper colours, and download the template.
+- **[The editor](https://juleflet.dk/editor/)** — draw the cuts yourself, curve by curve.
+- **[How to weave a heart](https://juleflet.dk/saadan-goer-du/)** — the steps, with drawings
+  ([in English](https://juleflet.dk/en/how-to/)).
+- **[The history of the woven heart](https://juleflet.dk/historie/)**
+  ([in English](https://juleflet.dk/en/history/)).
+- **[About the site](https://juleflet.dk/om/)**, and the whole site [in English](https://juleflet.dk/en/).
+
 <img width="823" height="741" alt="Screenshot 2025-12-18 at 7 53 14 AM" src="https://github.com/user-attachments/assets/cfca1398-ceaf-4be2-b9c9-31fbd6dff6db" />
 
 
