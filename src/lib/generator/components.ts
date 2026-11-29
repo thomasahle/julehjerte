@@ -24,6 +24,21 @@ export type ComponentOptions = {
 	envelopePadding?: number;
 };
 
+/** Where neighbouring cells meet (see `contact` in `generateComponentFigure`), in the order they are asked for, by
+ * all they depend on: the motif at its size, the grid's columns and strips, and whether wide gaps count. A motif
+ * that is hard to build is tried in a hundred ways that share six such grids, and finding where two outlines of
+ * some hundred points each come nearest was a third of its time. The few last motifs are kept. */
+const contactsKnown = new Map<string, Point[]>();
+function contactsOf(rings: Ring[], grid: string): Point[] {
+	const key = `${grid};${JSON.stringify(rings)}`;
+	let known = contactsKnown.get(key);
+	if (!known) {
+		if (contactsKnown.size >= 24) contactsKnown.delete(contactsKnown.keys().next().value!);
+		contactsKnown.set(key, known = []);
+	}
+	return known;
+}
+
 /** Give separate motif islands their own cells instead of clipping all of them
  * with the same rectangular dividers. Counters stay with their parent island.
  * Divide the largest islands until every row is full. A wider grid can keep
@@ -59,7 +74,14 @@ export function generateComponentFigure(rings: Ring[], frame: Frame | OpenFrame 
 	const open = typeof frame === 'string' ? undefined : frame,
 		rows = matrix.length, boundary = open ? undefined : frameRing(frame as Frame, size), margin = gridClearance(rows + columns + 1 + extraStrips),
 		cells: Point[][][] = matrix.map(row => row.map(() => []));
+	const known = contactsOf(rings, `${size};${scale};${columns};${extraStrips};${wideContacts}`);
+	let asked = 0;
 	const contact = (a: Ring[], b: Ring[]): Point => {
+		const at = asked++;
+		if (at >= known.length) known.push(contactBetween(a, b));
+		return [...known[at]!];
+	};
+	const contactBetween = (a: Ring[], b: Ring[]): Point => {
 		// Split neighbours must meet inside their common filled seam, not
 		// at the nearest point on an unrelated island or counter.
 		if (sources.get(a) === sources.get(b)) {

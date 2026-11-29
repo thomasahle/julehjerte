@@ -226,6 +226,21 @@ describe('generator robustness regressions', () => {
 		expect(result.artwork).toHaveLength(3);
 		validateHandoffs(design);
 	});
+	it('makes the islands\' cuts again as it made them, from where it found them to meet, and anew for another outline', () => {
+		const islands = (x = 0): Ring[] => [[-.2, -.22, .13], [.2, -.22, .13], [x, .2, .25]].map(([cx, cy, r]) =>
+			Array.from({ length: 48 }, (_, i) => [cx + r * Math.cos(i * Math.PI / 24), cy + r * Math.sin(i * Math.PI / 24)]));
+		const rings = islands(), cuts = (outline: Ring[], options = {}) => JSON.stringify(generateComponentFigure(outline, 'circle', 70, .7, options).edges);
+		const first = cuts(rings);
+		// The same outline, and one equal to it; a wider grid has its own meetings, and leaves these as they were.
+		expect(cuts(rings)).toBe(first);
+		expect(cuts(islands())).toBe(first);
+		expect(cuts(rings, { columns: 3 })).not.toBe(first);
+		expect(cuts(rings)).toBe(first);
+		// An outline changed where it lies is another outline.
+		rings[2] = islands(.04)[2];
+		expect(cuts(rings)).not.toBe(first);
+		expect(cuts(rings)).toBe(cuts(islands(.04)));
+	});
 	for (const [frame, style] of [['circle', 'rays']] as const)
 		slow(`routes the bicycle's separate components through ${frame}-${style}`, () => {
 			const { design } = generate({ mode: 'figure', name: 'Bicycle', contours: bicycle.contours as Ring[], frame, style, colors });
