@@ -6,7 +6,9 @@
  *
  * - `thin`: the narrowest neck of paper a piece hangs by on each lobe's
  *   template (`thinnestNeck`), as log(NECK_FREE / its width), none past
- *   NECK_FREE: halving a neck costs the same wherever it started.
+ *   NECK_FREE: halving a neck costs the same wherever it started. A piece is
+ *   what the paper check calls one, paper PIECE_MM wide somewhere: slivers
+ *   and points narrower than that hold nothing up, and have no neck.
  * - `hidden`: the length of the hidden cuts, where both lobes cut the same
  *   line and the picture shows none, in hundredths of the square's side.
  * - `winding`: how much longer a cut is than the straight line between its
@@ -22,12 +24,14 @@
  * the terms are returned too, so that hearts can be compared term by term.
  */
 import type { BezierSegment, Finger, HeartDesign, LobeId, Vec } from '$lib/types/heart';
-import { PRINT_WIDTH_MM, thinnestNeck } from '$lib/geometry/paperNecks';
+import { PAPER_NECK_MM, PRINT_WIDTH_MM, thinnestNeck } from '$lib/geometry/paperNecks';
 import { inferOverlapRect } from '$lib/utils/overlapRect';
 import { cutTipCounts } from './cutQuality';
 
 /** The width, in millimetres on the printed template, from which a neck costs nothing. */
 export const NECK_FREE = 4.5;
+/** How wide, in millimetres, paper is somewhere for it to be a piece that hangs by a neck: as the paper check has it (`paperFaults`). */
+export const PIECE_MM = PAPER_NECK_MM + .2;
 /** What a needle counts as, in sharp tips. */
 const NEEDLE = 3;
 /** How near, in hundredths of the square's side, the two lobes' cuts lie where they are one hidden cut. */
@@ -39,7 +43,8 @@ export type TemplateTerms = { thin: number; hidden: number; winding: number; tip
 /**
  * What each term weighs: a hundredth of the square's side of hidden cut is one. `thin`, NECK_FREE and `tips` are what
  * the judged pairs of 2026-11-25 ask for (necks past 4.5 mm were worth nothing against shorter cuts); those pairs do
- * not tell `winding`'s and `turns`' weights from others near them.
+ * not tell `winding`'s and `turns`' weights from others near them. They agree with eleven of the twelve; the twelfth
+ * (a shorter cut with one weak place, judged no better) asks for a cost of its own for a neck under the paper's 2 mm.
  */
 export const WEIGHTS: TemplateTerms = { thin: 20, hidden: 1, winding: 50, tips: 5, turns: 3 };
 
@@ -74,9 +79,9 @@ const toSegment = (p: Point, a: Point, b: Point) => {
 	return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
 };
 
-/** The narrowest neck of each lobe's paper, narrowest first; a lobe where nothing hangs by a neck has none. */
+/** The narrowest neck a piece of each lobe's paper hangs by, narrowest first; a lobe where no piece hangs by a neck has none. */
 export function narrowestNecks(design: HeartDesign): number[] {
-	return (['left', 'right'] as const).map(lobe => thinnestNeck(design, { lobes: [lobe] })).filter(Number.isFinite).sort((a, b) => a - b);
+	return (['left', 'right'] as const).map(lobe => thinnestNeck(design, { lobes: [lobe], pieceMm: PIECE_MM })).filter(Number.isFinite).sort((a, b) => a - b);
 }
 
 /** Each lobe's cuts walked, in hundredths of the square's side. */

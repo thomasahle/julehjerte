@@ -43,6 +43,23 @@ describe('paper that holds once cut', () => {
 		expect(thinnestNeck(heart())).toBeGreaterThan(20);
 	});
 
+	it('counts only paper as wide as a piece, where asked: a sliver that widens past a pinch has no neck then', () => {
+		// A cut 1.6 mm beside the left lobe's third, pinched to 0.8 mm from it half way: the sliver between them holds nothing up.
+		const plain = heart(), rect = getCenteredRectParams(plain.gridSize), mm = rect.width / 80, y = rect.top + 2 / 3 * rect.height;
+		const points = [{ x: rect.left + rect.width, y: y - 1.6 * mm }, { x: rect.left + .5 * rect.width + 3 * mm, y: y - 1.6 * mm }, { x: rect.left + .5 * rect.width, y: y - .8 * mm },
+			{ x: rect.left + .5 * rect.width - 3 * mm, y: y - 1.6 * mm }, { x: rect.left, y: y - 1.6 * mm }];
+		const segments = points.slice(1).map((p3, i) => {
+			const p0 = points[i]!;
+			return { p0, p1: { x: p0.x + (p3.x - p0.x) / 3, y: p0.y + (p3.y - p0.y) / 3 }, p2: { x: p0.x + 2 * (p3.x - p0.x) / 3, y: p0.y + 2 * (p3.y - p0.y) / 3 }, p3 };
+		});
+		const design = { ...plain, fingers: [...plain.fingers, { id: 'sliver', lobe: 'left' as const, segments }] };
+		expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
+		expect(Math.abs(thinnestNeck(design) - .8)).toBeLessThan(.3);
+		expect(thinnestNeck(design, { pieceMm: 2.2 })).toBeGreaterThan(20);
+		// A piece wide enough keeps its neck: the bent cut's strip (see above).
+		expect(Math.abs(thinnestNeck(heart(1), { pieceMm: 2.2 }) - 1)).toBeLessThan(.3);
+	});
+
 	it('finds the paper that comes loose where two cuts meet', () => {
 		expect(paperFaults(heart(0)).loose).toBe(1);
 	});

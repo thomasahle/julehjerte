@@ -97,14 +97,16 @@ export type Spared = Vec & { lobe?: LobeId; mm?: number; kept?: boolean };
  * as far as its `mm` where it gives one) is left out, as if cut away; or,
  * where it is `kept`, kept, though no piece of it counts (the paper about a
  * needle: cut away, the paper between it and a cut nearby would look a neck).
+ * Where `pieceMm` is given, only paper at least that wide somewhere counts as
+ * a piece: narrower slivers and points, which hold nothing up, have no neck.
  */
-export function thinnestNeck(design: HeartDesign, options: PaperOptions & { at?: WeakPiece[]; spared?: Spared[]; sparedMm?: number; lobes?: readonly LobeId[] } = {}): number {
+export function thinnestNeck(design: HeartDesign, options: PaperOptions & { at?: WeakPiece[]; spared?: Spared[]; sparedMm?: number; lobes?: readonly LobeId[]; pieceMm?: number } = {}): number {
 	const rect = inferOverlapRect(design.fingers, design.gridSize);
 	const { widthMm = PRINT_WIDTH_MM, neckMm = PAPER_NECK_MM, pxPerMm = 5 } = options;
 	let least = Infinity, place: WeakPiece | undefined;
 	for (const lobe of options.lobes ?? ['left', 'right'] as const) {
 		const grid = templateGrid(design.fingers.filter((f) => f.lobe === lobe), lobe, rect, widthMm, neckMm, pxPerMm, options.spared, options.sparedMm);
-		const { mm, from } = neckOn(grid, pxPerMm);
+		const { mm, from } = neckOn(grid, pxPerMm, options.pieceMm);
 		if (mm >= least) continue;
 		least = mm;
 		const i = options.at ? neckFrom(grid, from) : -1;
@@ -266,8 +268,8 @@ function cellAt(grid: ReturnType<typeof templateGrid>, lobe: LobeId, rect: { lef
 /** The narrowest neck a template's paper hangs by (see `thinnestNeck`), in
  * millimetres, and a cell of the piece it holds: every cell's widest way to
  * the ear's band, found as `neckFrom` finds one cell's, from the band down,
- * the widest ways first. */
-function neckOn(grid: ReturnType<typeof templateGrid>, pxPerMm: number): { mm: number; from: number } {
+ * the widest ways first. A piece is paper at least `pieceMm` wide, where that is given. */
+function neckOn(grid: ReturnType<typeof templateGrid>, pxPerMm: number, pieceMm = 0): { mm: number; from: number } {
 	const { W, dist } = grid, n = dist.length, width = (i: number) => Math.round(dist[i]!);
 	// As wide as twice its distance from the cuts, and half a cell's diagonal each side (see `weakOn`).
 	const mm = (w: number) => 2 * (Math.sqrt(w) + Math.SQRT1_2) / pxPerMm;
@@ -287,7 +289,7 @@ function neckOn(grid: ReturnType<typeof templateGrid>, pxPerMm: number): { mm: n
 			// as near the grid's own error (a cut stepped across the cells leaves one a little wider than
 			// those about it, where it meets another at a corner).
 			const wider = (j: number) => j >= 0 && dist[j]! > 0 && mm(width(j)) >= mm(key) + .2;
-			if (wider(i) && !grid.kept[i] && near.some(wider)) least = { mm: mm(key), from: i };
+			if (wider(i) && !grid.kept[i] && near.some(wider) && mm(width(i)) >= pieceMm) least = { mm: mm(key), from: i };
 			for (const j of near) {
 				if (j < 0 || !dist[j]) continue;
 				const k = Math.min(key, width(j));
