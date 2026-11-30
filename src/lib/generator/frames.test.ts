@@ -849,10 +849,10 @@ describe('frames from real hearts', () => {
   // In the checked tips at 90% each stripe was entered and left at its
   // extremes along the chain: the cuts between them ran along the stripes'
   // slanted sides, six needles. Of the two sharp tips then left, one goes
-  // with a hidden cut drawn anew, shorter (see `shortened`).
+  // with a hidden cut drawn anew, shorter, and the other with its end put on a corner (see `shortened`).
   const { design, hardToCut } = generate({ mode: 'figure', name: 'Candy cane', contours: candyCane.contours as Ring[], colors, style: 'corners', frame: 'circle', frameSize: 70, scale: .9, gap: 3 });
   expect(hardToCut).toBeUndefined();
-  expect(cutTipCounts(design)).toEqual([0, 1]);
+  expect(cutTipCounts(design)).toEqual([0, 0]);
  });
  slow('goes on one cut at a time after putting the hidden cuts on corners at once', () => {
   // The star on Cirkel · Lige store tern at 88% with 9% of air: the round that put the cuts to the edge squares

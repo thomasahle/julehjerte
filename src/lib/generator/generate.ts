@@ -14,7 +14,7 @@ import { isTopology, outlineFor, recipeConstruction, recipesAt, type Recipe, typ
 import { FALLBACK_WORK, MIRROR_NEAR, hiddenCuts, motifFit, movedEnd, nestingOf, topologyConstruction } from './topologyRecipes';
 import { blobsOf, carryTopology } from './topologyTransfer';
 import { alongEdge, boardOutline } from './boardOutline';
-import { bendShared, followArc, redrawShared, sharedCuts, sharedPieces, slideNearest, slideSwitch, slideToCorner, straightenShared, switchesOf } from './cutMoves';
+import { bendShared, endsOffCorners, followArc, offCorner, redrawShared, sharedCuts, sharedPieces, slideNearest, slideSwitch, slideToCorner, straightenShared, switchesOf } from './cutMoves';
 import { picture, type Known } from './picture';
 import { isRefusal, refusal, unlessRefused } from './refusal';
 export { fillSquare, fitCircle } from './frameFit';
@@ -1142,6 +1142,9 @@ const HAIRPIN = 60, HAIRPIN_COST = .25;
 const SHORTEN_NEAR = 15;
 /** How near another cut a hidden cut drawn anew may pass, in the sheet's units, and how far from its own ends that is asked (see `shortened`). */
 const SHORTEN_CLEAR = 1.2, SHORTEN_CLEAR_ENDS = 2.5;
+/** What a hidden cut's end off a corner of the outline it leaves counts as, in the sheet's units of length:
+ * both papers' lines turn there, where on a corner one runs on (see `shortened`, `offCorner`). */
+const OFF_CORNER_COST = 2;
 
 /**
  * A figure's heart, or a text's, with its hidden cuts drawn shorter and straighter, where
@@ -1173,8 +1176,10 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// checks, Tern, Cirkel med dobbelt bort): the letters' hidden cuts are its motifs'.
 	if (!construction || heart.hardToCut) return heart;
 	const shown = picture(spurless(request), knownOf(heart, request.scale ?? .7));
-	if (!shown?.rings.length) return heart;
-	const rings = shown.rings;
+	// A heart on a finer board than its frame's usual one has no picture: in the two circle frames its hidden
+	// cuts are then those both papers cut alike (see `cutMeasures`).
+	if (!shown?.rings.length && request.style !== 'rays' && request.style !== 'check') return heart;
+	const rings = shown?.rings.length ? shown.rings : undefined;
 	// The request the heart was built to: its frame moved out for the air about the motif is another size,
 	// and a heart drawn anew is checked inside that frame (every one drawn to the request's own was refused).
 	const madeAs = madeFrom.get(heart.design)?.request ?? request;
@@ -1212,7 +1217,8 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			faulty.set(design, [paper(design).weak, paper(design).loose, ...cutTipCounts(design), Number(!lobesShareTemplate(design.fingers, design.gridSize))]);
 		return faulty.get(design)!;
 	};
-	const noWorse = (a: Drawn, b: Drawn) => a.m[0] <= b.m[0] && a.m[1] <= b.m[1] && a.m[2] <= b.m[2] && a.m[3] <= b.m[3] && a.m[4] < b.m[4]
+	const off = (edges: Edge[]) => OFF_CORNER_COST * endsOffCorners(edges);
+	const noWorse = (a: Drawn, b: Drawn) => a.m[0] <= b.m[0] && a.m[1] <= b.m[1] && a.m[2] <= b.m[2] && a.m[3] <= b.m[3] && a.m[4] + off(a.edges) < b.m[4] + off(b.edges)
 		&& (!a.heart.hardToCut || !!b.heart.hardToCut) && faults(a.heart.design).every((count, k) => count <= faults(b.heart.design)[k])
 		&& neckAsWide(a.heart.design, b.heart.design) && necksHold(a.heart.design, b.heart.design);
 	const at = (p: Point) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`, apart = (p: Point, q: Point) => Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -1232,7 +1238,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// nearest the cut's other end, or not.
 	type Slide = 'A' | 'B' | 'near' | undefined;
 	const image = (slide: Slide): Slide => slide === 'A' ? 'B' : slide === 'B' ? 'A' : slide;
-	type Option = { ends: [Point, Point]; slides: [Slide, Slide]; gain: number };
+	type Option = { ends: [Point, Point]; slides: [Slide, Slide]; gain: number; shorter: number };
 	// A cut (its points) drawn straight, each end moved or left: the edges, and its ends. The ends put on
 	// corners first; one put nearest the other is then nearest where that one went.
 	const redrawn = (edges: Edge[], points: Point[], slides: Option['slides']) => {
@@ -1281,12 +1287,14 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	const cutsOf = (edges: Edge[]): Cut[] => sharedCuts(edges).flatMap(points => {
 		const last = points.length - 1, length = points.slice(1).reduce((sum, p, k) => sum + apart(points[k], p), 0);
 		if (length < SHORTEN_GAIN) return [];
-		const before = length + (points.length - 2) * BEND_COST + hairpin(edges, points[0], points[1]) + hairpin(edges, points[last], points[last - 1]);
+		const plain = length + (points.length - 2) * BEND_COST + hairpin(edges, points[0], points[1]) + hairpin(edges, points[last], points[last - 1]);
+		const off = Number(offCorner(edges, points[0])) + Number(offCorner(edges, points[last]));
 		const way = (pair: [Slide, Slide]): Option | undefined => {
 			const made = redrawn(edges, points, pair);
 			if (!made || !clear(made.edges, ...made.ends)) return;
 			const [p, q] = made.ends;
-			return { ends: made.ends, slides: pair, gain: before - apart(p, q) - hairpin(made.edges, p, q) - hairpin(made.edges, q, p) };
+			const shorter = plain - apart(p, q) - hairpin(made.edges, p, q) - hairpin(made.edges, q, p);
+			return { ends: made.ends, slides: pair, shorter, gain: shorter + OFF_CORNER_COST * (off - Number(offCorner(made.edges, p)) - Number(offCorner(made.edges, q))) };
 		};
 		const kept = slides.flatMap(a => slides.map(b => points.length === 2 && !a && !b ? undefined : way([a, b])))
 			.filter((option): option is Option => !!option && option.gain >= SHORTEN_GAIN).sort((x, y) => y.gain - x.gain);
@@ -1355,7 +1363,8 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	}
 	// One at a time, the most gained first, until SHORTEN_FAILS were drawn and not kept; a way not kept is dropped.
 	while (draws < SHORTEN_DRAWS && fails < SHORTEN_FAILS) {
-		const [top] = ranked();
+		// Ways that only put an end on a corner are drawn with the others at once, above: not a heart each.
+		const top = ranked().find(({ way }) => way.shorter >= SHORTEN_GAIN);
 		if (!top) break;
 		const made = applied(best.edges, top.cut.points, top.way, !best.m[1]), next = made && draw(made.edges);
 		if (made) draws++;

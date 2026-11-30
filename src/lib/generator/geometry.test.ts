@@ -147,18 +147,17 @@ describe('constructive figure generator', () => {
 			'rightCutouts'
 		);
 	});
-	it('weaves a hole, nested islands and separate components without cut-outs', () => {
-		for (const rings of [
-			flower.contours,
-			[circle(0.45), circle(0.25)],
-			[circle(0.45), circle(0.28), circle(0.12)],
-			[circle(0.13, -0.25), circle(0.13, 0.25)]
-		]) {
-			const result = figure(rings as Ring[]);
+	for (const [what, rings] of [
+		['a flower', flower.contours],
+		['a hole', [circle(0.45), circle(0.25)]],
+		['nested islands', [circle(0.45), circle(0.28), circle(0.12)]],
+		['separate components', [circle(0.13, -0.25), circle(0.13, 0.25)]]
+	] as const)
+		it(`weaves ${what} without cut-outs`, () => {
+			const result = figure(rings as unknown as Ring[]);
 			expect(result.design).not.toHaveProperty('rightCutouts');
 			expect(result.recipe).toBe('nested');
-		}
-	});
+		});
 	slow('warns that an excessively thin ring is hard to cut instead of refusing it', () => {
 		const result = figure([circle(0.45), circle(0.444)]);
 		expect(result.hardToCut?.letters).toEqual([]);

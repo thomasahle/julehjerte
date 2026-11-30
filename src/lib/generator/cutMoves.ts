@@ -182,6 +182,22 @@ export function slideNearest(edges: Edge[], at: Point, target: Point, reach = In
 	return { edges: out, to };
 }
 
+/** Whether a shared cut's end at `at` lies off a corner: a switch where the outline it leaves runs straight
+ * on (turning by CORNER_TURN at most), so both papers' lines turn there, one into the cut and one out of
+ * it, where on a corner one of them would run on. */
+export function offCorner(edges: Edge[], at: Point): boolean {
+	const ids = incidence(edges).get(key(at));
+	if (!ids || ids.length !== 3 || ids.map(i => edges[i]!.family).sort().join(' ') !== 'A AB B') return false;
+	const far = (family: Edge['family']) => { const e = edges[ids.find(i => edges[i]!.family === family)!]!; return same(e.from, at) ? e.to : e.from; };
+	const a = far('A'), b = far('B'), u = [at[0] - a[0], at[1] - a[1]], v = [b[0] - at[0], b[1] - at[1]];
+	return Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) * 180 / Math.PI <= CORNER_TURN;
+}
+
+/** How many ends of a construction's shared cuts lie off a corner (see `offCorner`). */
+export function endsOffCorners(edges: Edge[]): number {
+	return sharedCuts(edges).reduce((sum, points) => sum + Number(offCorner(edges, points[0]!)) + Number(offCorner(edges, points[points.length - 1]!)), 0);
+}
+
 /** A construction's shared cuts, each from end to end through its bends (two
  * shared pieces meeting and nothing else): its points in order. */
 export function sharedCuts(edges: Edge[]): Point[][] {
