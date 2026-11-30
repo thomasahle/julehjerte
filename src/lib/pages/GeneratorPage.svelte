@@ -1347,8 +1347,12 @@
 		color: #6f7d68;
 		margin: 12px 0 0;
 	}
+	/* The small links keep their look and get a finger's height to press: padding that the margin takes back. */
 	.figure-credit a {
 		color: inherit;
+		display: inline-block;
+		padding-block: 7px;
+		margin-block: -7px;
 	}
 	.search-hint {
 		font-size: 11px;
@@ -1404,6 +1408,9 @@
 	.credit {
 		font-size: 10px;
 		color: #84917c;
+		display: inline-block;
+		padding-block: 7px;
+		margin-block: -7px;
 	}
 	.back-start {
 		border-top: 1px solid #e8eadd;
@@ -1648,6 +1655,7 @@
 		align-items: center;
 		gap: 6px;
 		width: fit-content;
+		min-height: 24px;
 		margin: 10px auto 0;
 		padding: 0;
 		border: 0;
@@ -1771,6 +1779,9 @@
 		color: #8c9683;
 		font-size: 10px;
 		text-decoration: none;
+		display: inline-block;
+		padding-block: 6px;
+		margin-block: -6px;
 	}
 	@media (min-width: 1150px) {
 		.library {
