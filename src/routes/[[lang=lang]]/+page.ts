@@ -42,7 +42,7 @@ const CARDS = heartCards as Record<string, { name: string; names?: HeartNames; d
  * That leaves three cases, and `browser` alone tells apart only the first:
  *
  *   prerendering  draw every heart once, here, and hand the cards their SVG as
- *                 a string. The heart data is imported lazily so the 330 KB
+ *                 a string. The heart data is imported lazily so its 1.2 MB
  *                 stays in a chunk of its own, which the browser never asks for.
  *   hydrating     hand the cards CLAIM_PRERENDERED instead: the SVGs in the
  *                 HTML are adopted as they are and nothing is rebuilt. The hero

@@ -25,6 +25,8 @@ export const localNames: Record<string, [string, string]> = {
 	'ph-fish': ['Fisk', 'fish hav dyr'],
 	'ph-paw-print': ['Pote', 'paw hund kat dyr'],
 	'ph-tree-evergreen': ['Grantræ', 'evergreen juletræ gran jul natur'],
+	// A round tree in leaf: without a name of its own it would take our Christmas tree's (`tree`).
+	'ph-tree': ['Træ', 'tree løvtræ skov natur'],
 	'ph-coffee': ['Kaffe', 'coffee kop hverdag'],
 	'ph-bicycle': ['Cykel', 'bicycle cykler sport'],
 	'ph-sailboat': ['Sejlbåd', 'sailboat båd ferie'],

@@ -3,8 +3,8 @@
  *
  * The cards show gallery hearts, the heart the name card opens with and six
  * motifs from the generator's catalogue. Drawing them here keeps all three
- * sources out of the browser: the gallery designs are 360 KB, the catalogue is
- * 1.2 MB, and the generator would otherwise run before the page could show its
+ * sources out of the browser: the gallery designs and the catalogue are 1.2 MB
+ * each, and the generator would otherwise run before the page could show its
  * own example.
  */
 import { getGalleryDesign } from '$lib/data/heartDesigns';
