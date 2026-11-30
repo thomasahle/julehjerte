@@ -6,7 +6,7 @@
 	"scripts": {
 		"dev": "vite dev",
 		"generate:heart-data": "node scripts/generate-heart-data.mjs",
-		"prebuild": "npm run generate:heart-data",
+		"prebuild": "npm run generate:heart-data && node scripts/generator/slim-recipes.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",

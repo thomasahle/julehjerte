@@ -20,6 +20,9 @@ __pycache__/
 # Smaller copies of the photographs (scripts/small-images.mjs, built by CI)
 /static/small/
 
+# The stored hidden cuts with each frame said once (scripts/generator/slim-recipes.mjs, built before each build)
+/static/generator/recipes/*.slim.json
+
 # Test and browser-tool output
 /coverage/
 /.playwright-mcp/

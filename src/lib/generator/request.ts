@@ -7,7 +7,7 @@ import { isIconId } from './iconId';
 import { iconContours } from './iconSearch';
 import type { BoardLayout, GeneratorRequest } from './generate';
 import type { Font, Ring } from './geometry';
-import type { RecipeFile } from './recipes';
+import type { Recipe, RecipeFile } from './recipes';
 import { BOARD_STYLES, defaults, fittedCells, frameGap, stripCount, stripPlace, stripSide, textRoom, type GeneratorState } from './state';
 
 /** Where the generator page's request finds what it needs besides the page's state. */
@@ -24,21 +24,46 @@ export type RequestSources = {
 	readingFont?: () => void;
 };
 
+/** A recipe file as it is fetched where its frames are said once (scripts/generator/slim-recipes.mjs): each
+ * recipe names its frame by its number among `frames`. */
+type SlimRecipeFile = Omit<RecipeFile, 'recipes'> & { frames: unknown[]; recipes: (Omit<Recipe, 'frame'> & { frame?: number })[] };
+
+/** The recipe file a slim one stands for: each recipe with its frame itself again. Made once for a slim file. */
+export function wholeRecipes(slim: SlimRecipeFile): RecipeFile {
+	let whole = wholeOf.get(slim);
+	if (!whole) {
+		const { frames, recipes, ...file } = slim;
+		whole = { ...file, recipes: recipes.map((recipe) => (recipe.frame === undefined ? recipe : { ...recipe, frame: frames[recipe.frame] })) as Recipe[] };
+		wholeOf.set(slim, whole);
+	}
+	return whole;
+}
+const wholeOf = new WeakMap<SlimRecipeFile, RecipeFile>();
+
+/** A frame's stored recipes (see `recipes`), where the index lists any: fetched slim where the index says there
+ * is such a file, a third smaller as sent, else, or where that fails (a server that did not build it), whole. */
+async function recipeFile(style: string, asset: RequestSources['asset']): Promise<RecipeFile | undefined> {
+	const index = await asset<{ files: string[]; slim?: string[] }>('recipes/index.json').catch(() => ({ files: [] as string[], slim: undefined }));
+	if (!index.files.includes(style)) return;
+	if (index.slim?.includes(style)) {
+		const slim = await asset<SlimRecipeFile>(`recipes/${style}.slim.json`).catch(() => undefined);
+		if (slim?.frames) return wholeRecipes(slim);
+	}
+	return asset<RecipeFile>(`recipes/${style}.json`).catch(() => undefined);
+}
+
 /** The hidden cuts found once for a frame's topologies (see `recipes`),
  * where the index lists any. */
 async function storedRecipes(style: string, asset: RequestSources['asset']) {
-	const index = await asset<{ files: string[] }>('recipes/index.json').catch(() => ({ files: [] as string[] }));
-	if (!index.files.includes(style)) return;
-	const recipes = (await asset<RecipeFile>(`recipes/${style}.json`).catch(() => undefined))?.recipes;
+	const recipes = (await recipeFile(style, asset))?.recipes;
 	return recipes?.length ? recipes : undefined;
 }
 
 /** On a board circle, the size from which a featured motif is divided,
  * kept whole below it past the touching circle (see `RecipeFile`). */
 async function dividedFrom(style: string, motif: string, board: number, asset: RequestSources['asset']) {
-	const index = await asset<{ files: string[] }>('recipes/index.json').catch(() => ({ files: [] as string[] }));
-	if (style !== 'board' || !index.files.includes(style)) return;
-	return (await asset<RecipeFile>(`recipes/${style}.json`).catch(() => undefined))?.whole?.[motif]?.[board];
+	if (style !== 'board') return;
+	return (await recipeFile(style, asset))?.whole?.[motif]?.[board];
 }
 
 /** The generator's request for the page's state. */

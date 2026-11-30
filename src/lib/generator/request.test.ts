@@ -3,7 +3,7 @@ import { DEFAULT_COLORS_HEX } from '$lib/stores/colors';
 import { GeometryCache, geometryKey } from './cache';
 import type { GeneratorRequest, GeneratorResult } from './generate';
 import { FIGURE_STYLES, type Font, type Ring } from './geometry';
-import { generatorRequest, variantRequest, type RequestSources } from './request';
+import { generatorRequest, variantRequest, wholeRecipes, type RequestSources } from './request';
 import { defaults, type GeneratorState } from './state';
 import { TEXT_TEMPLATES } from './templates';
 
@@ -53,6 +53,25 @@ function otherwise(base: GeneratorRequest, request: GeneratorRequest) {
 }
 
 describe('generatorRequest', () => {
+	it('fetches a frame\'s stored cuts with each frame said once where the index lists such a file, and works from the same recipes', async () => {
+		// As scripts/generator/slim-recipes.mjs writes it (which checks, each build, that the stored file comes back whole).
+		const frame = { blobs: 'a frame' }, recipes = [{ stands: 'for a recipe', frame }, { stands: 'for another', frame }, { stands: 'for one with no frame' }];
+		const slim = { version: 1 as const, frames: [frame], recipes: [{ stands: 'for a recipe', frame: 0 }, { stands: 'for another', frame: 0 }, { stands: 'for one with no frame' }], whole: { star: { 5: 80 } } };
+		expect(wholeRecipes(slim as unknown as Parameters<typeof wholeRecipes>[0])).toEqual({ version: 1, recipes, whole: { star: { 5: 80 } } });
+		const files = { ...FILES, 'recipes/index.json': { files: ['rays', 'board'], slim: ['board'] }, 'recipes/board.slim.json': slim };
+		const { asked, given } = sources(files);
+		const request = await generatorRequest({ ...figure(), style: 'board', scale: 75 }, 'da', given);
+		expect(asked).toContain('recipes/board.slim.json');
+		expect(asked).not.toContain('recipes/board.json');
+		expect(request.recipes).toEqual(recipes);
+		expect(request.keepWhole).toBe(true);
+		// Where the slim file is not there (a server that did not build it), the whole one.
+		const { [`recipes/board.slim.json`]: gone, ...without } = files;
+		const fallback = sources({ ...without, 'recipes/board.json': { version: 1, recipes, whole: {} } });
+		expect((await generatorRequest({ ...figure(), style: 'board' }, 'da', fallback.given)).recipes).toEqual(recipes);
+		expect(fallback.asked).toContain('recipes/board.json');
+	});
+
 	it('asks for the motif in the default frame, with the frame’s stored hidden cuts', async () => {
 		const { asked, given } = sources();
 		const request = await generatorRequest(figure(), 'da', given);
@@ -76,7 +95,7 @@ describe('generatorRequest', () => {
 			recipes: RAYS_RECIPES
 		});
 		expect(Object.keys(request)).toEqual(['mode', 'name', 'colors', 'text', 'frame', 'frameSize', 'scale', 'style', 'textFrame', 'fittedCells', 'gap', 'board', 'place', 'side', 'room', 'contours', 'recipes']);
-		expect(asked).toEqual(['motifs/star.json', 'recipes/index.json', 'recipes/rays.json', 'recipes/index.json']);
+		expect(asked).toEqual(['motifs/star.json', 'recipes/index.json', 'recipes/rays.json']);
 		expect((await generatorRequest(figure(), 'en', given)).name).toBe('Star');
 	});
 
@@ -185,7 +204,7 @@ describe('generatorRequest', () => {
 		const state = figure({ style: 'motifs', scale: 55 });
 		made.set(geometryKey({ ...state, scale: defaults.scale }), { layout: { alternative: 2, board: 4 } } as GeneratorResult);
 		expect((await generatorRequest(state, 'da', given)).layout).toEqual({ alternative: 2, board: 4 });
-		expect(asked).toEqual(['motifs/star.json', 'recipes/index.json', 'recipes/index.json']);
+		expect(asked).toEqual(['motifs/star.json', 'recipes/index.json']);
 	});
 
 	it('keeps a featured motif on the board circle whole below the size it is divided from', async () => {
