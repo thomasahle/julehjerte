@@ -236,6 +236,8 @@
 	figcaption a {
 		color: var(--green);
 		font-weight: 600;
+		/* A finger's height, 24 px: padding on a link in running text moves no line, and the link still breaks with it. */
+		padding-block: 4px;
 	}
 
 	.source {

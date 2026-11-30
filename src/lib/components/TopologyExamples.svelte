@@ -108,7 +108,8 @@
 	}
 	.topology > .caution {
 		font-size: 12px;
-		color: #7c8572;
+		/* 4.6:1 on the page's ground: small text asks 4.5 (docs/redesign/DESIGN.md). */
+		color: #6c7563;
 	}
 	.btn {
 		font-size: 12px;

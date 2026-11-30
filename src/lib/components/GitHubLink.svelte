@@ -67,6 +67,9 @@
 		color: var(--green);
 		font-size: 14px;
 		font-weight: 600;
+		/* A finger's height, 24 px, without moving the line. */
+		min-height: 24px;
+		margin-block: -1.5px;
 	}
 
 	.plain:hover {
