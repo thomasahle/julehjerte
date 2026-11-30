@@ -81,6 +81,8 @@ const photoDir = path.join(root, 'static/hearts/photos');
 const ogDir = path.join(root, 'static/og');
 const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 const COORD_DECIMALS = 3;
+// How near each other, in sides of the heart's square, two drawn cuts run to be one cut: 0.16 mm on an 80 mm heart.
+const WELD_HAIR = 0.002;
 
 const OG_WIDTH = 1200;
 const OG_COLORS = { left: '#ffffff', right: '#b91313' };
@@ -260,6 +262,8 @@ try {
   const { parseHeartFromSVG } = await server.ssrLoadModule('/src/lib/utils/heartDesign.ts');
   const { detectSymmetry, lobesShareTemplate } = await server.ssrLoadModule('/src/lib/utils/symmetry.ts');
   const { calculateDifficulty } = await server.ssrLoadModule('/src/lib/utils/difficulty.ts');
+  const { weldSharedCuts } = await server.ssrLoadModule('/src/lib/utils/weldSharedCuts.ts');
+  const { inferOverlapRect } = await server.ssrLoadModule('/src/lib/utils/overlapRect.ts');
   const { renderHeartSvgInline } = await server.ssrLoadModule('/src/lib/rendering/heartSvg.ts');
   const heartImage = await server.ssrLoadModule('/src/lib/heartImage.ts');
   const pinImage = await server.ssrLoadModule('/src/lib/pinImage.ts');
@@ -278,6 +282,7 @@ try {
   console.warn = () => {};
 
   const meta = {};
+  const weldedCuts = {};
   const designs = {};
   const descriptions = {};
   try {
@@ -304,6 +309,13 @@ try {
       descriptions[id] = { da: written.da, en: written.en };
       // Derive the metadata from the rounded design so both files agree.
       const design = roundDesign(withoutDescriptions);
+      // A hidden cut drawn in both papers a hair apart becomes one cut (src/lib/utils/weldSharedCuts.ts).
+      if (process.env.NO_WELD !== '1') {
+        const overlap = inferOverlapRect(design.fingers, design.gridSize);
+        const { fingers, welded } = weldSharedCuts(design.fingers, WELD_HAIR * Math.max(overlap.width, overlap.height), roundCoord);
+        design.fingers = fingers;
+        if (welded) weldedCuts[id] = welded;
+      }
       designs[id] = design;
       const symmetry = detectSymmetry(design.fingers);
       meta[id] = {
