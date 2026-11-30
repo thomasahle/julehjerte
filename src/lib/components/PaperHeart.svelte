@@ -109,6 +109,11 @@
 			 */
 			panelExtra?: Snippet;
 			/**
+			 * A trial (`?loupe=1` on the editor's address): while a finger drags a cut or one of its points, the
+			 * place under the finger is shown enlarged in a round glass lifted clear of it.
+			 */
+			touchLoupe?: boolean;
+			/**
 			 * One more notice for the stack above the heart, over the ones this
 			 * component raises itself. The editor route uses it for the "continue
 			 * your draft?" prompt. This component supplies the notice box, so an
@@ -150,6 +155,7 @@
 			notice,
 			initialPattern = undefined,
 			initialEscherTab = false,
+			touchLoupe = false,
 			onFingersChange
 		}: Props = $props();
 
@@ -2670,6 +2676,28 @@
 		return { fingerId, segmentIndex: bestIdx, t: bestT };
 	}
 
+	/** The glass's radius and how far it is lifted off the finger, in screen pixels, and how much it enlarges. */
+	const LOUPE_RADIUS_PX = 58, LOUPE_LIFT_PX = 104, LOUPE_ZOOM = 2.2;
+	/** The glass while a finger drags (`touchLoupe`), in the drawing's own units: what it looks at, where it is, its radius. */
+	let loupe = $state<{ x: number; y: number; cx: number; cy: number; r: number } | null>(null);
+	function showLoupe(e: PointerEvent) {
+		const ctm = svgEl?.getScreenCTM?.();
+		if (!svgEl || !ctm) return;
+		const inverse = ctm.inverse(), unit = 1 / Math.hypot(ctm.a, ctm.b), box = svgEl.getBoundingClientRect();
+		const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(inverse);
+		// Above the finger; below it where the canvas has no room above. Kept whole inside the canvas sideways.
+		const up = e.clientY - box.top > LOUPE_LIFT_PX + LOUPE_RADIUS_PX + 8;
+		const centre = new DOMPoint(
+			clamp(e.clientX, box.left + LOUPE_RADIUS_PX + 4, box.right - LOUPE_RADIUS_PX - 4),
+			e.clientY + (up ? -LOUPE_LIFT_PX : LOUPE_LIFT_PX)
+		).matrixTransform(inverse);
+		loupe = { x: at.x, y: at.y, cx: centre.x, cy: centre.y, r: LOUPE_RADIUS_PX * unit };
+	}
+	// No drag, no glass: however the drag ended.
+	$effect(() => {
+		if (!dragTarget) loupe = null;
+	});
+
 	function beginDrag(e: PointerEvent, target: DragTarget) {
 		// A nudge by the arrow keys going on ends first.
 		if (activePointerId === KEY_POINTER) finishDrag(KEY_POINTER);
@@ -2930,6 +2958,7 @@
 		if (multiTouch) return;
 		if (activePointerId == null || e.pointerId !== activePointerId) return;
 		if (!dragTarget) return;
+		if (touchLoupe && e.pointerType !== 'mouse') showLoupe(e);
 		const p = localPointFromClient(e.clientX, e.clientY);
 		if (!p) return;
 		dragTo(p);
@@ -3812,7 +3841,7 @@
 					xmlns="http://www.w3.org/2000/svg"
 				>
 					{#if weaveData}
-						<g transform={viewTransform}>
+						<g transform={viewTransform} id="heart-view-{componentId}">
 							<g bind:this={rotatedGroup} transform={rotationTransform}>
 								<defs>
 									<filter id="heart-shadow-{componentId}" x="-50%" y="-50%" width="200%" height="200%">
@@ -4131,6 +4160,22 @@
 						</g>
 					{:else}
 						<rect x={BASE_CANVAS_SIZE / 4} y={BASE_CANVAS_SIZE / 4} width={BASE_CANVAS_SIZE / 2} height={BASE_CANVAS_SIZE / 2} fill="#eee" />
+					{/if}
+					{#if loupe && weaveData}
+						<!-- The glass (`touchLoupe`): the drawing itself once more, enlarged about the place under the finger,
+						     so it shows the drag as it goes. It takes no touch. -->
+						<g class="loupe" pointer-events="none" aria-hidden="true">
+							<defs>
+								<clipPath id="loupe-clip-{componentId}"><circle cx={loupe.cx} cy={loupe.cy} r={loupe.r} /></clipPath>
+							</defs>
+							<circle class="loupe-ground" cx={loupe.cx} cy={loupe.cy} r={loupe.r} />
+							<g clip-path="url(#loupe-clip-{componentId})">
+								<g transform="translate({loupe.cx} {loupe.cy}) scale({LOUPE_ZOOM}) translate({-loupe.x} {-loupe.y})">
+									<use href="#heart-view-{componentId}" />
+								</g>
+							</g>
+							<circle class="loupe-rim" cx={loupe.cx} cy={loupe.cy} r={loupe.r} />
+						</g>
 					{/if}
 				</svg>
 			</div>
@@ -4485,6 +4530,17 @@
 			touch-action: none;
 			width: 100%;
 			height: 100%;
+		}
+
+		/* The glass shown over a finger's drag (the `touchLoupe` trial). */
+		.loupe-ground {
+			fill: var(--sky);
+		}
+		.loupe-rim {
+			fill: none;
+			stroke: var(--green);
+			stroke-width: 2.5;
+			vector-effect: non-scaling-stroke;
 		}
 
 		/* Canvas chrome — DESIGN.md §7. Desktop only: below 900px the editor keeps the
