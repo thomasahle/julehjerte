@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { linkOf } from './fixtures/link';
 import { slow } from './slow.test-helpers';
 import { generate, fillSquare, fitCircle } from './generate';
-import { cutHooks, cutTipCounts } from './cutQuality';
+import { cutHooks, cutMeasures, cutTipCounts } from './cutQuality';
 import { generateFittedFigure, mirrorMean, mirrorSymmetric } from './fitted';
 import { generateLayeredFigure } from './layers';
 import { generateCornerChecks, hasThreeCounterLanes } from './cornerChecks';
@@ -64,6 +64,7 @@ import candyCane from '../../../static/generator/motifs/mdi-candy-cane.json';
 import candy from '../../../static/generator/motifs/mc-candy.json';
 import faFish from '../../../static/generator/motifs/fa-fish.json';
 import penguin from '../../../static/generator/motifs/mdi-penguin.json';
+import bed from '../../../static/generator/motifs/ph-bed.json';
 import circleMotif from '../../../static/generator/motifs/circle.json';
 import { lobesShareTemplate } from '$lib/utils/symmetry';
 import elephant from '../../../static/generator/motifs/pin-elephant.json';
@@ -165,6 +166,23 @@ describe('complete motif frames', () => {
   // At 70% its eyes lie 1.98 mm from the middle: the paper between them and a cut down it would tear,
   // and the heart stays on three strips, with a template for each lobe.
   expect(paperFaults(penguinAt(.7)).weak).toBe(0);
+ });
+ slow('takes the snowman apart down its middle though it fills its ring', () => {
+  // At 70% the box about it reaches past the ring, and the panels' outer gates lay beyond it: their
+  // legs came back across the hidden cuts and the panels were refused. The gates are the ring's own
+  // there; each lobe is then the other's mirror image, and no paper tears.
+  const { design } = generate({ mode: 'figure', name: 'Snowman', contours: snowman.contours as Ring[], colors, style: 'rays', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
+  expect(design.gridSize).toEqual({ x: 4, y: 4 });
+  expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+  expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
+ });
+ slow('draws a heart\'s hidden cuts short in the ring the air about its motif moved', () => {
+  // A heart drawn anew was checked inside the ring of the request's own size, not the one the air about
+  // the motif gave it, and refused every time: in the circle frames no hidden cut was ever drawn short.
+  // The bed's cuts were 646 long in all.
+  const { design } = generate({ mode: 'figure', name: 'Bed', contours: bed.contours as Ring[], colors, style: 'rays', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
+  expect(cutMeasures(design, undefined)[4]).toBeLessThan(640);
+  expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
  });
  it('tells of no other way for a heart made its frame\'s first way', () => {
   // Only a heart made again some other way says how (see `via`).
@@ -271,14 +289,17 @@ describe('complete motif frames', () => {
   expect(hardToCut).toBeUndefined();
   expect(scale ?? .7).toBeCloseTo(.7);
  }, 30000);
- slow('makes the wreath again with exact outline indices where a slipped bridge\'s fold left nothing to finish', () => {
-  // At 85% in the rays every hard-to-cut candidate crossed the outline
-  // folded back at a bridge whose index had slipped, and lanes run through
-  // the wreath took its place: nine sharp tips, thirteen weak places.
+ slow('takes the wreath apart down its middle at 85%, its gates on the ring', () => {
+  // In the rays every hard-to-cut candidate once crossed the outline folded back at a bridge whose index
+  // had slipped, and lanes run through the wreath took its place (nine sharp tips, thirteen weak places);
+  // made again with exact indices it was hard to cut, one sharp tip and four weak places. Its panels'
+  // outer gates lay beyond the ring; on the ring (see `panelFigure`) the two panels finish, each lobe
+  // the other's mirror image, and nothing tears.
   const { design, hardToCut } = generate({ mode: 'figure', name: 'Wreath', contours: wreath.contours as Ring[], colors, style: 'rays', scale: .85, gap: 3 });
-  expect(hardToCut).toBeDefined();
-  expect(cutTipCounts(design)).toEqual([0, 1]);
-  expect(paperFaults(design)).toEqual({ weak: 4, loose: 0 });
+  expect(hardToCut).toBeUndefined();
+  expect(cutTipCounts(design)).toEqual([0, 0]);
+  expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
+  expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
  }, 60000);
  slow('makes a wreath hard to cut with needles again with exact outline indices and its retries', () => {
   // At 70% in the rays the wreath, hard to cut, kept two needles where its

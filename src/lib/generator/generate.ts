@@ -25,7 +25,7 @@ import { betterCuts, cutHooks, cutMeasures, cutTipCounts, cutTipPoints, fewerCut
 import { trickyLetters } from './trickyLetters';
 import { normalizeContours, closedAtContacts, withoutSpurs } from './contours';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
-import { generatePanelFigure, backgroundJunctions, mirrorImageOf, mirrorOnly, squareJunctions, withMirrorImage } from './panels';
+import { generatePanelFigure, backgroundJunctions, holdsOnly, mirrorImageOf, mirrorOnly, squareJunctions, withMirrorImage } from './panels';
 import { generateComponentFigure } from './components';
 import { generateComponentLanes } from './componentLanes';
 import { rerouteSharedCuts, rerouteFrameCuts } from './sharedCuts';
@@ -1162,6 +1162,9 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	const shown = picture(spurless(request), knownOf(heart, request.scale ?? .7));
 	if (!shown?.rings.length) return heart;
 	const rings = shown.rings;
+	// The request the heart was built to: its frame moved out for the air about the motif is another size,
+	// and a heart drawn anew is checked inside that frame (every one drawn to the request's own was refused).
+	const madeAs = madeFrom.get(heart.design)?.request ?? request;
 	type Drawn = { heart: GeneratorResult; m: number[]; edges: Edge[] };
 	const torn = new WeakMap<HeartDesign, ReturnType<typeof paperFaults>>(), paper = (design: HeartDesign) => {
 		if (!torn.has(design)) torn.set(design, paperFaults(design));
@@ -1170,7 +1173,8 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	const draw = (edges: Edge[]): Drawn | undefined => {
 		try {
 			// The outline's runs between the cuts' ends are mostly those already fitted: the heart's own fits serve.
-			const unbent: GeneratorResult = { ...heart, ...finishConstruction(request, { ...construction, edges, geometry: compile(edges) }, heart.recipe, undefined, sharedFits) };
+			// What says the heart was kept only as its paper holds is left off: a heart drawn anew is held to more below.
+			const unbent: GeneratorResult = { ...heart, ...finishConstruction(madeAs, { ...construction, edges, geometry: compile(edges), holdsOnly: undefined, mirrorOnly: undefined } as Construction, heart.recipe, undefined, sharedFits) };
 			const bent = improveSharedConnections(unbent, { keepTemplate: true });
 			return { heart: bent, m: cutMeasures(bent.design, rings, paper(bent.design)), edges };
 		} catch (error) {
@@ -1363,36 +1367,54 @@ const sunburstBorder = <T extends { edges: Edge[]; artwork: Ring[] }>(inner: T, 
 /** How far apart, in the square's hundredths, the hidden cuts that meet a hole meet it where a mirror image
  * is made again for its paper (see `finishConstruction`): the paper's width and a little. */
 const HOLE_APART = 1.2 * PAPER_NECK_MM / PRINT_WIDTH_MM * 100;
+/** How many mirror images in a row a heart's making finishes without one whose paper holds (see `finishConstruction`). */
+const MIRROR_TRIES = 16;
+let mirrorTries = 0;
 /** A construction finished (see `finishConstructionOnce`). One that can also be made as its own mirror image
  * (see `mirrorImageOf`: a panel figure of a motif that is) is finished so first, its lobes sharing a
  * template; where its paper tears, that image again with the hidden cuts that meet a hole further apart,
  * kept where it tears less. The mirror image is kept where its paper holds, or tears no more than the
- * construction as it is, with as many tips; one that could only be made as its own mirror image, or
- * finishes only so, is refused where its paper tears: the frame's next ways come as they did before. */
+ * construction as it is, with as many tips. A figure that could not be made before (`holdsOnly`) is
+ * refused where its paper tears: the frame's next ways come as they did. */
 function finishConstruction(request: GeneratorRequest, r: Construction, recipe: GeneratorResult['recipe'],
 	geometry = r.geometry, curveFitter?: ReturnType<typeof createExactCurveFitter>, spacing = 1): GeneratorResult {
-	const own = mirrorOnly(r), torn = () => new ConstructionError('topology', 'Its mirror image tears');
-	if (geometry !== r.geometry || request.mode !== 'figure') {
-		// With its hidden cuts curved, likewise: refused where it could only be made so and tears.
-		const curved = finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing);
-		if (own && (paperTears(curved.design) || paperTears(exported(curved).design))) throw torn();
-		return curved;
-	}
-	const finished = (construction: Construction | undefined) => construction && unlessRefused(() => finishConstructionOnce(request, construction, recipe, construction.geometry, curveFitter, spacing));
 	// As it is and as exported: a frame may return either.
 	const tears = (heart: GeneratorResult) => Math.max(paperTears(heart.design), paperTears(exported(heart).design));
-	let mirrored = own ? finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing) : finished(unlessRefused(() => mirrorImageOf(r)));
-	if (mirrored && tears(mirrored)) {
-		const apart = finished(unlessRefused(() => mirrorImageOf(r, HOLE_APART)));
+	// A figure that could not be made before is kept only where its paper holds (see `holdsOnly`).
+	const held = (heart: GeneratorResult) => {
+		if (!holdsOnly(r)) return heart;
+		if (tears(heart)) {
+			mirrorTries++;
+			throw new ConstructionError('topology', 'Its paper tears');
+		}
+		mirrorTries = 0;
+		return heart;
+	};
+	// Nor more of those than of mirror images (see MIRROR_TRIES).
+	if (holdsOnly(r) && mirrorTries >= MIRROR_TRIES) throw new ConstructionError('topology', 'Its paper tears');
+	if (geometry !== r.geometry || request.mode !== 'figure') return held(finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing));
+	const own = mirrorOnly(r);
+	const finished = (construction: Construction | undefined) => construction && unlessRefused(() => finishConstructionOnce(request, construction, recipe, construction.geometry, curveFitter, spacing));
+	// A heart's first few mirror images only (MIRROR_TRIES that did not hold): a motif no panels take apart
+	// well has dozens tried, each finished at the cost of the construction itself (the wreath in the rays
+	// at 70% took half a minute, for twelve seconds).
+	const tried = <T,>(heart: T) => { mirrorTries++; return heart; };
+	let mirrored = own ? finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing)
+		: mirrorTries < MIRROR_TRIES ? tried(finished(unlessRefused(() => mirrorImageOf(r)))) : undefined;
+	if (mirrored && tears(mirrored) && mirrorTries < MIRROR_TRIES) {
+		const apart = tried(finished(unlessRefused(() => mirrorImageOf(r, HOLE_APART))));
 		if (apart && tears(apart) < tears(mirrored)) mirrored = apart;
 	}
-	if (mirrored && !tears(mirrored)) return mirrored;
-	if (own) throw torn();
+	if (mirrored && !tears(mirrored)) {
+		mirrorTries = 0;
+		return mirrored;
+	}
+	if (own) return held(mirrored!);
 	const made = finishConstructionOnce(request, r, recipe, geometry, curveFitter, spacing);
-	if (!mirrored || tears(mirrored) > tears(made)) return made;
+	if (!mirrored || tears(mirrored) > tears(made)) return held(made);
 	// With as many tips: a frame that ranks its ways by their tips ranks the mirror image as it did this.
 	const [ours, theirs] = [cutTipCounts(mirrored.design), cutTipCounts(made.design)];
-	return fewerCutTips(ours, theirs) || fewerCutTips(theirs, ours) ? made : mirrored;
+	return held(fewerCutTips(ours, theirs) || fewerCutTips(theirs, ours) ? made : mirrored);
 }
 function finishConstructionOnce(request: GeneratorRequest, r: Construction, recipe: GeneratorResult['recipe'],
 	geometry = r.geometry, curveFitter?: ReturnType<typeof createExactCurveFitter>, spacing = 1): GeneratorResult {
@@ -1671,6 +1693,7 @@ export function generate(request: GeneratorRequest): GeneratorResult {
 		const stored = fromStoredRecipe(request) ?? fromSolve(request);
 		if (stored) return stored;
 		forgetIslandPorts();
+		mirrorTries = 0;
 		triedExactly = false;
 		fits = createExactCurveFitter(FITS_KEPT);
 	}

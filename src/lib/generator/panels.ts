@@ -26,7 +26,8 @@ import {
 	frameRing,
 	uprightToSheet,
 	fourPortMotif,
-	connectCellGrid
+	connectCellGrid,
+	ringGate
 } from './geometry';
 import { mirrorHalf, mirrorMean, mirrorSymmetric } from './fitted';
 
@@ -388,9 +389,19 @@ export function generatePanelFigure(rings: Ring[], frame: Frame | OpenFrame | un
 	// seam the other may end there too, from the other side, where no paper can turn (the penguin's eyes,
 	// each joined to the seam between them). It can also be made as its own mirror image (see
 	// `mirrorImageOf`), which is what is made where it cannot be made as it is.
+	// Made once for each way: the generator asks again where the first tears, and a refusal costs as much.
+	const made = new Map<number, PanelFigure | ConstructionError | undefined>();
 	const asMirrorImage: Mirror = (apart = 0) => {
-		const mirrored = middleSeam(rings, options);
-		return mirrored && asOwnMirrorImage(panelFigure(mirrored, frame, size, scale, options, true, apart), asMirrorImage);
+		if (!made.has(apart)) try {
+			const mirrored = middleSeam(rings, options);
+			made.set(apart, mirrored && asOwnMirrorImage(panelFigure(mirrored, frame, size, scale, options, true, apart), asMirrorImage));
+		} catch (error) {
+			if (!(error instanceof ConstructionError)) throw error;
+			made.set(apart, error);
+		}
+		const found = made.get(apart);
+		if (found instanceof ConstructionError) throw found;
+		return found;
 	};
 	let figure: ReturnType<typeof panelFigure>;
 	try {
@@ -399,7 +410,7 @@ export function generatePanelFigure(rings: Ring[], frame: Frame | OpenFrame | un
 		if (!(error instanceof ConstructionError)) throw error;
 		try {
 			const mirrored = asMirrorImage();
-			if (mirrored) return Object.assign(mirrored, { mirrorOnly: true as const });
+			if (mirrored) return Object.assign(mirrored, { mirrorOnly: true as const, holdsOnly: true as const });
 		} catch (again) {
 			if (!(again instanceof ConstructionError)) throw again;
 		}
@@ -430,6 +441,11 @@ export function mirrorImageOf(figure: object, apart = 0): PanelFigure | undefine
 /** Whether a figure could only be made as its own mirror image (see `generatePanelFigure`); a copy of one
  * says so too. */
 export const mirrorOnly = (figure: object) => !!(figure as { mirrorOnly?: boolean }).mirrorOnly;
+/** Whether a figure is one that could not be made at all before it was made as its own mirror image, or with
+ * its outer gates on the ring: where it was refused the frame's next ways came, some on fewer strips with
+ * paper that holds, so it is kept only where its own paper holds (see the generator's `finishConstruction`).
+ * A copy of one says so too. */
+export const holdsOnly = (figure: object) => !!(figure as { holdsOnly?: boolean }).holdsOnly;
 /** A figure made from a panel figure `from` (a sunburst round it), which can be made as its own mirror image
  * wherever `from` can: `border` of that image. */
 export function withMirrorImage<T extends object>(figure: T, from: object, border: (inner: PanelFigure) => PanelFigure): T {
@@ -440,7 +456,7 @@ export function withMirrorImage<T extends object>(figure: T, from: object, borde
 	const image = mirrorImages.get(from), own = ownMirrorImages.get(from);
 	if (image) mirrorImages.set(figure, bordered(image));
 	if (own) ownMirrorImages.set(figure, bordered(own));
-	return mirrorOnly(from) ? Object.assign(figure, { mirrorOnly: true as const }) : figure;
+	return Object.assign(figure, mirrorOnly(from) && { mirrorOnly: true as const }, holdsOnly(from) && { holdsOnly: true as const });
 }
 /** A motif that is its own mirror image (see `mirrorSymmetric`), exactly (see `mirrorMean`, `mirrorHalf`),
  * where a panel seam lies on its middle: an even number of even columns. */
@@ -508,6 +524,8 @@ function panelFigure(
 		const x = (p[0] - p[1]) * Math.SQRT1_2, y = (p[0] + p[1] - 100) * Math.SQRT1_2;
 		return uprightToSheet([2 * vertical[count / 2 - 1] - x, y]);
 	};
+	const ring = open || shear ? undefined : frameRing(frame as Frame, size), ringRadius = ring ? Math.min(...ring.map(p => distance(p, [50, 50]))) : 0;
+	let onRing = false;
 	const routed: Edge[][][] = [];
 	for (let row = 0; row < rows; row++) {
 		cells.push([]);
@@ -540,6 +558,14 @@ function panelFigure(
 				[x, down],
 				[lo, y]
 			].map((p) => uprightToSheet(p as Point));
+			// A motif that nearly fills its frame has its box's sides at the ring or beyond it: an outer gate
+			// there is joined to the ring back across the motif's connections. It is the ring's own gate
+			// instead (see `ringGate`), which the hidden cut then leaves straight for the motif.
+			if (ring) for (const [side, outside] of [row === 0, col === count - 1, row === rows - 1, col === 0].entries())
+				if (outside && distance(gates[side], [50, 50]) > ringRadius - 1e-6) {
+					gates[side] = ringGate(ring, side, side % 2 ? row : col, side % 2 ? rows : count, style, spread);
+					onRing = true;
+				}
 			if (attachments === 'filled' || attachments === 'components') {
 				const gate = attachments === 'components' ? componentSeamGate : filledSeamGate;
 				if (row) gates[0] = gate(parts, 1, up, x) ?? gates[0];
@@ -617,6 +643,8 @@ function panelFigure(
 		geometry: compile(edges),
 		edges,
 		artwork,
-		...(open ? { domain: [...cells.flat(), ...artwork] } : {})
+		...(open ? { domain: [...cells.flat(), ...artwork] } : {}),
+		// A figure that could not be made before (see `holdsOnly`).
+		...onRing && { holdsOnly: true as const }
 	};
 }
