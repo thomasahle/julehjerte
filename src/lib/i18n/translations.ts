@@ -57,6 +57,11 @@ export const translations = {
 
     generatorTitle: "Design dit eget hjerte",
     generatorMetaDescription: "Lav et personligt julehjerte med figurer eller tekst. Vælg motiv, ramme og papirfarver, og hent en klippeskabelon.",
+    // The design page's own addresses for a figure and a text: titles and descriptions for search results and shared links
+    generatorFigureTitle: "Design et hjerte med en figur",
+    generatorFigureMetaDescription: "Vælg en figur, for eksempel en stjerne eller et juletræ, og få den flettet ind i et julehjerte. Vælg ramme og papirfarver, og hent en klippeskabelon.",
+    generatorTextTitle: "Design et hjerte med tekst",
+    generatorTextMetaDescription: "Skriv et navn eller en lille julehilsen, og få teksten flettet ind i et julehjerte. Vælg skrift, ramme og papirfarver, og hent en klippeskabelon.",
     generatorStartEyebrow: "Fra din idé til klip og flet",
     generatorStart: "Design dit eget julehjerte",
     generatorIntro: "Begynd med en figur, et navn eller et mønster, du kan lide.",
@@ -481,6 +486,9 @@ export const translations = {
     editHeart: 'Rediger hjerte',
     createNewHeartTitle: 'Lav nyt hjerte',
     editorMetaDescription: 'Tegn dit eget flettede julehjerte: form striberne, vælg farver og hent skabelonen som PDF i 100% størrelse.',
+    // Tegn on its Escher tab has an address of its own (/editor/escher/)
+    escherPageTitle: 'Tegn et hjerte som Escher',
+    escherMetaDescription: 'Tegn én flise, og se den gå igen over hele hjertet, som i M.C. Eschers mønstre. Vælg flisetype og farver, og hent skabelonen som PDF.',
     heartDetails: 'Hjertedetaljer',
     name: 'Navn',
     author: 'Forfatter',
@@ -1328,6 +1336,10 @@ export const translations = {
 
     generatorTitle: "Design your own heart",
     generatorMetaDescription: "Create a woven Christmas heart with figures or lettering. Choose a motif, frame and paper colours, then download a cutting template.",
+    generatorFigureTitle: "Design a heart with a figure",
+    generatorFigureMetaDescription: "Pick a figure, such as a star or a Christmas tree, and have it woven into a Christmas heart. Choose a frame and paper colours, then download a template.",
+    generatorTextTitle: "Design a heart with text",
+    generatorTextMetaDescription: "Write a name or a short greeting and have it woven into a Christmas heart. Choose a font, frame and paper colours, then download a cutting template.",
     generatorStartEyebrow: "From your idea to cutting and weaving",
     generatorStart: "Design your own Christmas heart",
     generatorIntro: "Start with a figure, a name or a pattern you like.",
@@ -1749,6 +1761,8 @@ export const translations = {
     editHeart: 'Edit heart',
     createNewHeartTitle: 'Create new heart',
     editorMetaDescription: 'Draw your own woven Christmas heart: shape the strips, pick the colours and download the template as a PDF at 100% size.',
+    escherPageTitle: 'Draw a heart like Escher',
+    escherMetaDescription: "Draw one tile and watch it repeat across the whole heart, as in M.C. Escher's patterns. Choose a type of tile and colours, and download the template.",
     heartDetails: 'Heart details',
     name: 'Name',
     author: 'Author',

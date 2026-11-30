@@ -1,6 +1,6 @@
 import { SITE_NAME, SITE_URL } from '$lib/config';
 import { t, type Language } from '$lib/i18n';
-import { ROUTES, heartPath, type RouteKey } from '$lib/i18n/routes';
+import { ROUTES, heartPath, type RouteKey, type SubPage } from '$lib/i18n/routes';
 import { FRONT_IMAGE_PATH, HEART_IMAGE_SIZE, heartImagePath } from '$lib/heartImage';
 import { ALL_HEART_IDS, categoryOfHeart, categoryTitle } from '$lib/data/categories';
 import { plainDescription } from '$lib/utils/descriptionLinks';
@@ -12,8 +12,12 @@ import { truncateAtSentence, truncateAtWord } from '$lib/utils/text';
  */
 export const ROBOTS_INDEX = 'index, follow, max-image-preview:large';
 
-/** Keep the browser title and social title in agreement on every public route. */
-export function pageTitle(route: RouteKey | null, lang: Language): string {
+/** Keep the browser title and social title in agreement on every public route. `under`: the page's own address
+ * under the design page or Tegn (see `subPageFromPathname`), which has a title of its own. */
+export function pageTitle(route: RouteKey | null, lang: Language, under?: SubPage): string {
+	if (under === 'figure') return `${t('generatorFigureTitle', lang)} | ${SITE_NAME}`;
+	if (under === 'text') return `${t('generatorTextTitle', lang)} | ${SITE_NAME}`;
+	if (under === 'escher') return `${t('escherPageTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'howTo') return `${t('howToBrowserTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'archive') return `${t('archiveTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'history') return `${t('historyBrowserTitle', lang)} | ${SITE_NAME}`;
@@ -22,6 +26,20 @@ export function pageTitle(route: RouteKey | null, lang: Language): string {
 	if (route === 'editor') return `${t('heroDesignHeart', lang)} | ${SITE_NAME}`;
 	if (route === 'paint') return `${t('paintPageTitle', lang)} | ${SITE_NAME}`;
 	return `${t('siteBrowserTitle', lang, { count: ALL_HEART_IDS.length })} | ${SITE_NAME}`;
+}
+
+/** A page's description for search results and shared links: its own, or the front page's where it has none. */
+export function pageDescription(route: RouteKey | null, lang: Language, under?: SubPage): string {
+	if (under === 'figure') return t('generatorFigureMetaDescription', lang);
+	if (under === 'text') return t('generatorTextMetaDescription', lang);
+	if (under === 'escher') return t('escherMetaDescription', lang);
+	if (route === 'archive') return t('archiveMetaDescription', lang);
+	if (route === 'generator') return t('generatorMetaDescription', lang);
+	if (route === 'howTo') return t('howToMetaDescription', lang);
+	if (route === 'history') return t('historyMetaDescription', lang);
+	if (route === 'about') return t('aboutMetaDescription', lang);
+	if (route === 'editor') return t('editorMetaDescription', lang);
+	return siteMetaDescription(lang);
 }
 
 /** The front page's description; it states how many hearts the gallery holds. */

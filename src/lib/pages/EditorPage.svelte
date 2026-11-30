@@ -775,7 +775,7 @@
 </script>
 
 <svelte:head>
-  <title>{pageTitle('editor', lang)}</title>
+  <title>{pageTitle('editor', lang, escherPage ? 'escher' : undefined)}</title>
 </svelte:head>
 
 <!--

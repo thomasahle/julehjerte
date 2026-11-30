@@ -797,7 +797,7 @@
 	}
 </script>
 
-<svelte:head><title>{pageTitle('generator', lang)}</title></svelte:head>
+<svelte:head><title>{pageTitle('generator', lang, pageMode)}</title></svelte:head>
 <PageHeader
 	{lang}
 	active="design"

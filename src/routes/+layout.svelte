@@ -5,9 +5,9 @@
 	import { afterNavigate } from "$app/navigation";
 	import { page } from "$app/stores";
 	import { SITE_NAME, SITE_KEYWORDS, SITE_URL, GA_MEASUREMENT_ID, PLAUSIBLE_SCRIPT_URL } from "$lib/config";
-	import { FRONT_PAGE_SOCIAL_IMAGE, ROBOTS_INDEX, pageTitle, siteMetaDescription, socialImage } from "$lib/seo";
+	import { FRONT_PAGE_SOCIAL_IMAGE, ROBOTS_INDEX, pageDescription, pageTitle, socialImage } from "$lib/seo";
 	import { langFromPathname, t } from "$lib/i18n";
-	import { alternatePaths, routeKeyFromPathname } from "$lib/i18n/routes";
+	import { alternatePaths, routeKeyFromPathname, subPageFromPathname } from "$lib/i18n/routes";
 	import PageFooter from "$lib/components/PageFooter.svelte";
 	import SavedToast from "$lib/components/SavedToast.svelte";
 	import { markAppStarted } from "$lib/hydration";
@@ -43,24 +43,12 @@
 	// pages (which write their own, per heart). The guide and about pages have
 	// their own description keys, so page components never need a second
 	// <meta name="description"> — two of them would be an SEO smell.
+	// An address under the design page or Tegn (making a figure or a text, the Escher tab) has its own.
+	let subPage = $derived(subPageFromPathname(pathname));
 	let routeKey = $derived(routeKeyFromPathname(pathname));
-	let metaDescription = $derived(
-		routeKey === "archive"
-			? t("archiveMetaDescription", lang)
-			: routeKey === "generator"
-			? t("generatorMetaDescription", lang)
-			: routeKey === "howTo"
-			? t("howToMetaDescription", lang)
-			: routeKey === "history"
-			? t("historyMetaDescription", lang)
-			: routeKey === "about"
-				? t("aboutMetaDescription", lang)
-				: routeKey === "editor"
-					? t("editorMetaDescription", lang)
-					: siteMetaDescription(lang),
-	);
+	let metaDescription = $derived(pageDescription(subPage?.key ?? routeKey, lang, subPage?.under));
 
-	let ogTitle = $derived(pageTitle(routeKey, lang));
+	let ogTitle = $derived(pageTitle(subPage?.key ?? routeKey, lang, subPage?.under));
 	// The front page shows gallery hearts (one card for both languages); the
 	// other pages keep the text card over the landscape.
 	let isHome = $derived(routeKey === "home");

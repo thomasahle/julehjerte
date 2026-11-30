@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import heartMeta from '$lib/data/heart-meta.json';
 import { ALL_HEART_IDS } from '$lib/data/categories';
 import { heartDescription } from '$lib/data/heartDescriptions';
-import { META_DESCRIPTION_MAX, heartMetaDescription, siteMetaDescription } from './seo';
+import { META_DESCRIPTION_MAX, heartMetaDescription, pageDescription, pageTitle, siteMetaDescription } from './seo';
+import { ROUTES, subPageFromPathname } from '$lib/i18n/routes';
 import { t, type Language } from '$lib/i18n';
 
 type Meta = { name: string; gridSize: { x: number; y: number } };
@@ -88,5 +89,37 @@ describe('heartMetaDescription', () => {
 describe('the front page description', () => {
 	it('fits what a search result shows', () => {
 		for (const lang of ['da', 'en'] as const) expect(siteMetaDescription(lang).length).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
+	});
+});
+
+describe('pages with an address under another page', () => {
+	// The design page making a figure or a text, and Tegn on its Escher tab, each have a canonical address:
+	// each gets a title and a description of its own, not its parent's and not the front page's.
+	const pages = [
+		{ path: 'figure/', parent: 'generator', under: 'figure' },
+		{ path: 'text/', parent: 'generator', under: 'text' },
+		{ path: 'escher/', parent: 'editor', under: 'escher' }
+	] as const;
+
+	it('are told from their addresses in both languages, and no other address is', () => {
+		for (const lang of ['da', 'en'] as const) {
+			for (const { path, parent, under } of pages) expect(subPageFromPathname(`${ROUTES[parent][lang]}${path}`)).toEqual({ key: parent, under });
+			for (const key of ['home', 'generator', 'editor', 'paint'] as const) expect(subPageFromPathname(ROUTES[key][lang])).toBeNull();
+		}
+		expect(subPageFromPathname('/hjerte/figure/')).toBeNull();
+	});
+
+	it('have titles and descriptions of their own that fit a search result', () => {
+		for (const lang of ['da', 'en'] as Language[]) {
+			const titles = new Set([pageTitle('home', lang), pageTitle('generator', lang), pageTitle('editor', lang)]);
+			const descriptions = new Set([siteMetaDescription(lang), pageDescription('generator', lang), pageDescription('editor', lang)]);
+			for (const { parent, under } of pages) {
+				const title = pageTitle(parent, lang, under), description = pageDescription(parent, lang, under);
+				expect(titles.has(title), title).toBe(false);
+				expect(descriptions.has(description), description).toBe(false);
+				expect(description.length, description).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
+				titles.add(title); descriptions.add(description);
+			}
+		}
 	});
 });

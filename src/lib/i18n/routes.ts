@@ -115,6 +115,19 @@ function withTrailingSlash(p: string): string {
 	return p.endsWith('/') ? p : `${p}/`;
 }
 
+/** A page with an address of its own under another: what the design page makes, Tegn's Escher tab. */
+export type SubPage = GeneratorMode | 'escher';
+
+/** The page a path under the design page or under Tegn shows, and which of them it is under; null for every other path. */
+export function subPageFromPathname(pathname: string, basePath = ''): { key: RouteKey; under: SubPage } | null {
+	const p = withTrailingSlash(stripBase(pathname, basePath));
+	for (const lang of LANGUAGES) {
+		for (const mode of GENERATOR_MODES) if (p === `${ROUTES.generator[lang]}${mode}/`) return { key: 'generator', under: mode };
+		if (p === `${ROUTES.editor[lang]}escher/`) return { key: 'editor', under: 'escher' };
+	}
+	return null;
+}
+
 /** The route key a path belongs to, in either language, or null. */
 export function routeKeyFromPathname(pathname: string, basePath = ''): RouteKey | null {
 	const p = withTrailingSlash(stripBase(pathname, basePath));
