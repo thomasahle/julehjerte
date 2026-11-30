@@ -172,6 +172,9 @@ describe('figures and complete templates', () => {
 		expect(motifLabel(catalog.find((i) => i.id === 'pin-reindeer')!, 'en')).toBe('Reindeer');
 		expect(motifLabel(catalog.find((i) => i.id === 'christmas-angel')!, 'en')).toBe('Christmas angel');
 		expect(motifLabel(catalog.find((i) => i.id === 'mc-moon-stars')!, 'en')).toBe('Moon and stars');
+		// Our own tree is the Christmas tree, as its Danish name says; an icon set's tree is a tree.
+		expect(motifLabel(catalog.find((i) => i.id === 'tree')!, 'en')).toBe('Christmas tree');
+		expect(motifLabel(catalog.find((i) => i.id === 'ph-tree')!, 'en')).toBe('Tree');
 		// Where the licence asks for a credit, the tooltip names the author.
 		expect(motifSource(catalog.find((i) => i.id === 'gi-swan')!)).toBe('Lorc, Game Icons');
 		expect(motifSource(catalog.find((i) => i.id === 'star')!)).toBe('Juleflet');

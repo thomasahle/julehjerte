@@ -187,11 +187,13 @@ const names = (id: string) =>
 	id.includes(':') ? undefined : (localNames[id] ?? localNames[bare(id)] ?? aliases[bare(id)]);
 /** English names for the figures whose id does not read as one. */
 const englishNames: Record<string, string> = { 'moon-stars': 'moon and stars' };
+/** And for our own figures, by their whole id: `tree` is the Christmas tree, the icon sets' trees are trees. */
+const ownEnglishNames: Record<string, string> = { tree: 'Christmas tree' };
 export function motifLabel(item: CatalogItem, lang: 'da' | 'en') {
 	if (lang === 'da') return names(item.id)?.[0] ?? danishName(item.name) ?? item.name;
 	// In English the id's own words, begun with a capital as the Danish names are; a name of its own where
 	// the id's words are not one.
-	const id = bare(item.id.split(':').pop()!), words = englishNames[id] ?? id.replaceAll('-', ' ');
+	const id = bare(item.id.split(':').pop()!), words = ownEnglishNames[item.id] ?? englishNames[id] ?? id.replaceAll('-', ' ');
 	return words.charAt(0).toLocaleUpperCase('en') + words.slice(1);
 }
 const normal = (s: string) =>
