@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 import heartMeta from '$lib/data/heart-meta.json';
 import { ALL_HEART_IDS, categoryOfHeart, siblingHeartIds, type CategoryId } from '$lib/data/categories';
+import { fetchGalleryDesign } from '$lib/data/galleryDesign';
 import type { DifficultyLevel } from '$lib/utils/difficulty';
 import type { HeartDesign, HeartNames } from '$lib/types/heart';
 import { heartName } from '$lib/utils/heartName';
@@ -78,9 +79,9 @@ export function entries() {
 // The related row is resolved here too — categoryOfHeart()/siblingHeartIds() are
 // synchronous lookups over hearts.jsonc — so "Flere {kategori}" is in the
 // prerendered HTML and its links are crawlable.
-export const load: PageLoad = async ({ params }) => {
-	// Imported lazily so the ~330 KB of design data gets its own cacheable chunk.
-	const { getGalleryDesign } = await import('$lib/data/heartDesigns');
+export const load: PageLoad = async ({ params, fetch }) => {
+	// The designs of this heart and of its row, each from a file of its own ($lib/data/galleryDesign):
+	// all the gallery's designs together are 1.2 MB of script, which this page does not need.
 	// Same reason: 55 hearts × two languages of prose (heart-descriptions.json)
 	// belong in that chunk, not in the bundle every page of the site loads.
 	const { heartDescription } = await import('$lib/data/heartDescriptions');
@@ -89,16 +90,18 @@ export const load: PageLoad = async ({ params }) => {
 	const movedTo = MOVED_HEARTS[params.id];
 	if (movedTo) redirect(308, heartPath(movedTo, lang));
 	const category = categoryOfHeart(params.id);
+	const [own, ...siblings] = await Promise.all(
+		[params.id, ...siblingHeartIds(params.id).slice(0, RELATED_LIMIT)].map((id) => fetchGalleryDesign(fetch, id))
+	);
 	const related: RelatedHeart[] = [];
-	for (const id of siblingHeartIds(params.id)) {
-		if (related.length >= RELATED_LIMIT) break;
-		const design = getGalleryDesign(id);
+	for (const [k, id] of siblingHeartIds(params.id).slice(0, RELATED_LIMIT).entries()) {
+		const design = siblings[k];
 		if (design) related.push({ id, name: HEART_META[id] ? heartName(HEART_META[id], lang) : id, design });
 	}
 
 	return {
 		meta: HEART_META[params.id] ?? null,
-		design: getGalleryDesign(params.id),
+		design: own ?? null,
 		/**
 		 * The written paragraph for a gallery heart, already in the language of this
 		 * URL — `/hjerte/<id>/` is Danish and `/en/hjerte/<id>/` English, and both are

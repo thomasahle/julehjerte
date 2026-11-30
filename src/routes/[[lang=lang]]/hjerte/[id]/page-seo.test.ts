@@ -32,6 +32,7 @@ const { default: stageSource } = await import('$lib/components/detail/HeartStage
 const { PAPER_KIND_CLASSES } = await import('$lib/stores/colors');
 const { COLOR_MODE_CLASS } = await import('$lib/stores/colorMode');
 const { load } = await import('./+page');
+import { designFetch } from '$lib/data/galleryDesign.test-helpers';
 
 type LoadEvent = Parameters<typeof load>[0];
 
@@ -47,7 +48,7 @@ async function render(id: string, lang?: string) {
 		url: new URL(`https://juleflet.dk${lang ? `/${lang}` : ''}/hjerte/${id}/`),
 		params: { id, lang }
 	}));
-	const data = await load({ params: { id, lang } } as unknown as LoadEvent);
+	const data = await load({ params: { id, lang }, fetch: designFetch } as unknown as LoadEvent);
 	const target = document.createElement('div');
 	document.body.appendChild(target);
 	const app = mount(HeartPage as Component<any>, { target, props: { data, params: { id, lang } } });
