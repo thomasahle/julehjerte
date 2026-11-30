@@ -3,7 +3,7 @@ import { Resvg } from '@resvg/resvg-js';
 import catalog from '$lib/data/heart-designs.json';
 import type { HeartDesign } from '$lib/types/heart';
 import { reverseSegments, splitBezierAt } from '$lib/geometry/bezierSegments';
-import { heartPaintPaths } from './heartPaint';
+import { heartPaintPaths, paintsAsChord } from './heartPaint';
 import { computeWeaveData } from './svgWeave';
 import { renderHeartSvgMarkup } from './heartSvg';
 
@@ -11,9 +11,24 @@ const classic = catalog['classic-3x3'] as HeartDesign;
 const weaveOf = (d: HeartDesign) => computeWeaveData(d.fingers, d.gridSize, d.weaveParity ?? 0);
 const paintOf = (d: HeartDesign) => heartPaintPaths(d.fingers, weaveOf(d));
 
+/** A path with its straight cubics written as lines, as the joined path writes them: resvg steps along a cubic and
+ * along a line differently, by a sixteenth of a pixel here and there, which is not what these tests are about. */
+function withLines(path: string, side: number) {
+	const tokens = path.match(/[MLCZ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/g) ?? [], out: string[] = [];
+	let at = { x: 0, y: 0 };
+	for (let i = 0; i < tokens.length;) {
+		const command = tokens[i]!, n = command === 'C' ? 6 : command === 'Z' ? 0 : 2, v = tokens.slice(i + 1, i + 1 + n).map(Number);
+		const end = n ? { x: v[n - 2]!, y: v[n - 1]! } : at;
+		if (command === 'C' && paintsAsChord(at, { x: v[0]!, y: v[1]! }, { x: v[2]!, y: v[3]! }, end, side)) out.push('L', ...tokens.slice(i + 5, i + 7));
+		else out.push(...tokens.slice(i, i + 1 + n));
+		at = end; i += 1 + n;
+	}
+	return out.join(' ');
+}
+
 function overlapPixels(d: HeartDesign, joined: boolean) {
 	const weave = weaveOf(d), o = weave.overlap;
-	const path = joined ? paintOf(d).right : [...weave.rightOnTopStrips, ...weave.leftOnTopStrips].map(s => s.pathData).join(' ');
+	const path = joined ? paintOf(d).right : withLines([...weave.rightOnTopStrips, ...weave.leftOnTopStrips].map(s => s.pathData).join(' '), Math.max(o.width, o.height));
 	// These SVGs contain only shapes; avoid scanning installed fonts per render.
 	return new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${o.left} ${o.top} ${o.width} ${o.height}"><rect x="${o.left}" y="${o.top}" width="${o.width}" height="${o.height}" fill="white"/><path d="${path}" fill="black" fill-rule="evenodd"/></svg>`, { fitTo: { mode: 'width', value: 384 }, font: { loadSystemFonts: false } }).render().pixels;
 }
@@ -48,6 +63,19 @@ describe('continuous lobe and weave fills', () => {
 			for (const weaveParity of [0, 1] as const) expectSameWeave({ ...raw, weaveParity } as HeartDesign);
 		});
 	}
+
+	it('writes a straight cut as a line and leaves a curved one a curve', () => {
+		// The classic heart's cuts are straight cubics; the page carries one such path for every card.
+		expect(paintOf(classic).right).not.toContain('C');
+		const curved = structuredClone(classic), bent = curved.fingers[1]!.segments[0]!;
+		bent.p1 = { x: bent.p1.x + 20, y: bent.p1.y + 20 };
+		expect(paintOf(curved).right.match(/C/g)).toHaveLength(1);
+		const a = { x: 0, y: 0 }, b = { x: 300, y: 0 };
+		expect(paintsAsChord(a, { x: 100, y: 0 }, { x: 200, y: .002 }, b, 300)).toBe(true);
+		expect(paintsAsChord(a, { x: 100, y: 0 }, { x: 200, y: .01 }, b, 300)).toBe(false);
+		// A handle past the end makes the curve run on and turn back: not the chord.
+		expect(paintsAsChord(a, { x: 100, y: 0 }, { x: 320, y: 0 }, b, 300)).toBe(false);
+	});
 
 	it('handles reversed, subdivided boundaries and rectangular overlaps without changing cuts', () => {
 		const d = structuredClone(classic);

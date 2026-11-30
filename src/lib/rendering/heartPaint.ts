@@ -4,6 +4,18 @@ import { createBezierLoopClipper, straightBezier } from '$lib/geometry/clipBezie
 import type { WeaveData } from './svgWeave';
 
 type Edge = { a: Vec; b: Vec; forward: string; backward: string };
+/** How far off its chord, in the overlap's sides, a cubic's handle may lie for the cubic to be painted as the chord: a hundredth of a pixel on a heart a thousand pixels wide. */
+const STRAIGHT = 1e-5;
+
+/** Whether a cubic's handles lie on its chord, so that it paints what the chord does. `side`: the longer side of the overlap. */
+export function paintsAsChord(a: Vec, p1: Vec, p2: Vec, b: Vec, side: number): boolean {
+	const off = Math.max(1, side) * STRAIGHT, dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+	return [p1, p2].every(p => {
+		if (length <= off) return Math.hypot(p.x - a.x, p.y - a.y) <= off;
+		const along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / length;
+		return Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / length <= off && along >= -off && along <= length + off;
+	});
+}
 
 /** Join the lobe and weave before rasterization. This changes fill contours,
  * never cutting curves. Even-odd parity lets us cancel common boundary edges
@@ -53,6 +65,9 @@ export function heartPaintPaths(fingers: Finger[], weave: WeaveData) {
 	const close = (a: Vec, b: Vec) => { if (!boundary([a, b])) line(a, b); };
 	const cubic = (a: Vec, p1: Vec, p2: Vec, b: Vec) => {
 		if (boundary([a, p1, p2, b])) return;
+		// Written as a line it is a third as long in the page, and cancels against the same straight cut of the
+		// other paper whatever handles that one has.
+		if (paintsAsChord(a, p1, p2, b, Math.max(o.width, o.height))) return line(a, b);
 		a = point(a); b = point(b);
 		edges.push({ a, b, forward: `C ${key(p1)} ${key(p2)} ${key(b)}`, backward: `C ${key(p2)} ${key(p1)} ${key(a)}` });
 	};
