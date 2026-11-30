@@ -6398,6 +6398,23 @@ Nunito uses all nine frames. The other fonts use woven, air and repeat. The ten-
 - Some complex or thin figures remain unavailable, including the authored `snow`, `ph-butterfly`, `ph-rabbit`, `ph-bicycle`, `ph-sun` and `tb-paw` motifs. Other figures work in only some frames.
 - Invalid constructions remain unavailable for export. Tests do not waive clearance, remove counters, replace fonts or redraw the source motif to raise the success rate.
 
+## The narrowed crown before the size ladder
+
+A sunburst whose motif crowds the circle, not built at the size asked, looked
+for the largest size below that could be (each size that cannot runs every
+last resort) and only then was made again at the size asked with its crown
+narrowed, which was kept whenever it reached that size: the sizes found
+below were thrown away. The narrowed crown is now tried at the size asked
+first, and the sizes below only where it does not reach it.
+
+Each of the fifty list figures in Strålekrans, made both ways in turn (121
+pairs: all at 80% and 90%, 21 at 100%): every heart the same. In all 5732 s
+became 3370 s; at 90% 1840 s became 1057 s. The santa hat at 90% takes 41 s
+for 146, the swan at 90% 48 s for 265, the polar star at 100% 89 s for 529.
+A motif that cannot have the size asked even so still waits for the ladder:
+the holly at 100% ends at 84% after eleven minutes (nineteen before), and
+the hearts found on the way are shown meanwhile.
+
 ## Reproduce
 
 See [the harness instructions](README.md). Run `npm run test:generator:robustness` for the full matrix. Per-case results go to `tmp/generator/report.json`, with timings, failure reasons and strip counts. The ordinary test suite includes 35 focused generation/export regressions.

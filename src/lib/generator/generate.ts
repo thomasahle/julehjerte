@@ -1897,7 +1897,7 @@ function generateTrimmed(request: GeneratorRequest): GeneratorResult {
 	// (a flower at 88% whose petals met the circle), its paper holding as well
 	// printed (a church at 84% hard to cut, not clean with two weak places).
 	const asked = request.scale ?? .7;
-	if ((!result || result.hardToCut || size(result) < asked - 1e-9) && request.mode === 'figure' && crowdsCrown(request)) try {
+	if ((!result || result.hardToCut || size(result) < asked - 1e-9) && request.mode === 'figure' && crowdsCrown(request) && !(result && narrowedAtSize.has(result.design))) try {
 		atSizeOnly = true;
 		const other = withNarrowCrown(() => generateAsAsked(request));
 		if (!result || size(other) > size(result) + 1e-9 || result.hardToCut && !other.hardToCut && size(other) >= size(result) - 1e-9 &&
@@ -1942,6 +1942,9 @@ function tipAtIslandPort(result: GeneratorResult, from: number): boolean {
 		return ports.some(q => distance(p, q) < .5);
 	});
 }
+/** The hearts made with the crown narrowed at the size asked before any smaller size was looked for (see
+ * `generateAtSizeOrSmaller`): not made so again. */
+const narrowedAtSize = new WeakSet<HeartDesign>();
 /** Set while a sunburst is made again with its crown narrowed (see
  * `generate`): at its own size only, the sizes below having been tried so
  * already (see `generateAtSizeOrSmaller`). */
@@ -1998,6 +2001,23 @@ function generateAtSizeOrSmaller(request: GeneratorRequest): GeneratorResult {
 	// What follows makes the heart at size after size, and each size that cannot be runs every last resort before it
 	// gives up: minutes, for a star at 100% in the sunburst. A heart had on the way is shown meanwhile (see `progress`).
 	progress(drawnSmaller);
+	// A motif that crowds the circle is first made with the crown narrowed at the size asked: `generateTrimmed` makes
+	// it so in the end and keeps that over any smaller size, so where it can be, the sizes below need not be looked
+	// for (a santa hat at 90%: 225 s of which 170 went to sizes then set aside). Where it cannot be, the exact retry
+	// it may have used is free again for the sizes below, as it was.
+	if (request.mode === 'figure' && crowdsCrown(request)) {
+		const exactly = triedExactly;
+		try {
+			const narrowed = withNarrowCrown(() => generateAtSizeOrLastResort(request));
+			if ((narrowed.scale ?? scale) >= scale - 1e-9) {
+				narrowedAtSize.add(narrowed.design);
+				return narrowed;
+			}
+		} catch (error) {
+			refusal(error);
+		}
+		triedExactly = exactly;
+	}
 	// Above the default size a frame takes a motif larger than its
 	// constructions were first made for. Where nothing at all can be built at
 	// that size, the motif keeps the largest size below that can be, of a fixed
