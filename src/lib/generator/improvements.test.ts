@@ -17,6 +17,7 @@ import {
 } from '$lib/utils/heartDesign';
 import { parseHeartFromSVG } from '$lib/utils/svgImport';
 import catalog from '../../../static/generator/catalog.json';
+import featured from '../../../static/generator/featured.json';
 import tree from '../../../static/generator/motifs/tree.json';
 import gift from '../../../static/generator/motifs/gift.json';
 import candle from '../../../static/generator/motifs/tb-candle.json';
@@ -148,6 +149,12 @@ describe('figures and complete templates', () => {
 		// The circle with a plain edge mostly repeated the rays or the checks.
 		expect(readGeneratorState(link({ ...state, style: 'plain' })).style).toBe('rays');
 	});
+	it('lists its figures from a file of their own, the same as the catalogue has them', () => {
+		// static/generator/featured.json (scripts/generator/featured.mjs): what the page shows before the catalogue is there.
+		expect(featured).toEqual(motifGroups(catalog).flatMap((g) => g.items));
+		expect(motifGroups(featured as typeof catalog)).toEqual(motifGroups(catalog));
+	});
+
 	it('starts with Christmas motifs, animals and shapes, and searches the full set', () => {
 		const groups = motifGroups(catalog);
 		expect(groups.map((g) => g.group)).toEqual(['jul', 'dyr', 'form']);

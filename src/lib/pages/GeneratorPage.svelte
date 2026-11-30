@@ -89,6 +89,8 @@
 	let config = $state<GeneratorState>({ ...defaults, ...(pageMode ? { mode: pageMode } : {}) });
 	let mounted = $state(false),
 		catalog = $state<CatalogItem[]>([]),
+		// Whether `catalog` is the whole catalogue, not only the listed figures: only then has a search found nothing.
+		catalogWhole = $state(false),
 		motifList = $state<HTMLDivElement>(), settingsPanel = $state<HTMLElement>(),
 		query = $state(''),
 		limit = $state(24),
@@ -497,9 +499,18 @@
 		void retry;
 		let live = true;
 		loadError = false;
+		// The listed figures first, from their own small file, so that the list is there at once; then the
+		// whole catalogue, forty times as large, which the search needs. Either may come first.
+		asset<CatalogItem[]>('featured.json')
+			.then((items) => {
+				if (live && !catalog.length) catalog = items;
+			})
+			.catch(() => {});
 		asset<CatalogItem[]>('catalog.json')
 			.then((items) => {
-				if (live) catalog = items;
+				if (!live) return;
+				catalog = items;
+				catalogWhole = true;
 			})
 			.catch(() => {
 				if (live) loadError = true;
@@ -921,7 +932,7 @@
 									item
 								)}{/each}
 						</div>
-						{#if catalog.length && !matches.length && !found.length && !finding}<p>
+						{#if catalogWhole && !matches.length && !found.length && !finding}<p>
 								{t('generatorNoMatches', lang)}
 							</p>{/if}
 						{#if matches.length > limit}<button
