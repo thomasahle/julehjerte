@@ -4,6 +4,7 @@ import { generate, onProgress } from './generate';
 import { generateComponentFigure } from './components';
 import { generateTextGrid } from './textGrid';
 import { cutTipCounts } from './cutQuality';
+import { templateScore } from './templateScore';
 import { convertValidatedCutGeometry } from '$lib/inverse/toHeartDesign';
 import type { Font, TextFrame, Ring } from './geometry';
 import { TEXT_TEMPLATES } from './templates';
@@ -262,6 +263,15 @@ describe('generator robustness regressions', () => {
 		} finally {
 			onProgress();
 		}
+	}, 20000);
+	slow('draws a text\'s hidden cuts short too, where its picture is known before its cuts', () => {
+		// JUL in Tern (the checkered text frame): one piece hung by under 2 mm beside a hidden cut that left a square's side in
+		// its middle; from the corner the cut is shorter and the piece holds.
+		const { design, hardToCut } = generate({ mode: 'text', name: 'JUL', text: 'JUL', font: fonts.nunito, textFrame: 'checkered', colors });
+		expect(hardToCut).toBeUndefined();
+		expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
+		expect(templateScore(design).terms.hidden).toBeLessThan(169);
+		validateHandoffs(design);
 	}, 20000);
 	slow('keeps the gift bow and both papers intact inside the sunburst frame', () => {
 		const { design } = generate({ mode: 'figure', name: 'Gift', contours: tablerGift.contours as Ring[], style: 'sunburst', colors });

@@ -443,6 +443,21 @@ of 300): hidden cuts 1496 → 1330 hundredths, hidden turns 11 → 1 quarter
 turns, hooked ends 12 → 1; none with a term, a tip or a tear more; pictures
 within 31 cells of 25 600. Finishing the second heart takes 0.4 s.
 
+Since 2026-11-30 a text's heart goes through the same pass, in the frames
+whose picture is known before the cuts are (Helt ind til teksten on equal
+checks, Tern, Cirkel med dobbelt bort; the pass leaves a heart without a
+picture alone, as it does a figure's). Its rule is the strict one: nothing
+may tear that held, no tip more, cuts shorter. On the 156 text hearts of the
+identity run in those frames and in Tekst i ternene (13 texts in three
+fonts): Helt ind til teksten 36 of 39 changed, sharp tips 68 → 14, needles
+14 → 7, pieces under 2 mm 195 → 151, hidden cuts 4231 → 3648 hundredths;
+Cirkel med dobbelt bort 21 of 39, pieces under 2 mm 37 → 18, hooked ends
+29 → 4, hidden cuts 2461 → 1954; Tern 22 of 39, pieces 125 → 117, hooked
+ends 159 → 131; Tekst i ternene none. No heart has a piece, tip or needle
+more; four in Helt ind til teksten end one hidden cut hooked where they lose
+two to five tips (the first round does not look at hooks). A text in Helt ind
+til teksten takes 0.8 s longer, one in Cirkel med dobbelt bort 0.5 s.
+
 A script that asks `generate` for a board heart has to ask as the page does
 (request.ts), or it measures hearts no visitor gets: `keepWhole` between 70%
 and the size the board's file divides the motif from, and the `layout` the

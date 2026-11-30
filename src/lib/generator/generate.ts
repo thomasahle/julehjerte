@@ -1144,7 +1144,7 @@ const SHORTEN_NEAR = 15;
 const SHORTEN_CLEAR = 1.2, SHORTEN_CLEAR_ENDS = 2.5;
 
 /**
- * A figure's heart with its hidden cuts drawn shorter and straighter, where
+ * A figure's heart, or a text's, with its hidden cuts drawn shorter and straighter, where
  * that cuts no worse: each hidden cut straight from end to end, where it ran
  * through bends, and each of its ends put on the next corner of the outline
  * it ends on (on a board the corner of a square where the circle meets its
@@ -1169,7 +1169,9 @@ const SHORTEN_CLEAR = 1.2, SHORTEN_CLEAR_ENDS = 2.5;
  */
 function shortened(request: GeneratorRequest, heart: GeneratorResult): GeneratorResult {
 	const construction = constructionOf(heart.design);
-	if (request.mode !== 'figure' || !construction || heart.hardToCut) return heart;
+	// A text's heart too, in the frames whose picture is known before the cuts are (Helt ind til teksten on equal
+	// checks, Tern, Cirkel med dobbelt bort): the letters' hidden cuts are its motifs'.
+	if (!construction || heart.hardToCut) return heart;
 	const shown = picture(spurless(request), knownOf(heart, request.scale ?? .7));
 	if (!shown?.rings.length) return heart;
 	const rings = shown.rings;
