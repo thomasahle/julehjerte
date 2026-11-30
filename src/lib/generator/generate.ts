@@ -1995,6 +1995,9 @@ function generateAtSizeOrSmaller(request: GeneratorRequest): GeneratorResult {
 		if (drawnSmaller) return drawnSmaller;
 		throw failure;
 	}
+	// What follows makes the heart at size after size, and each size that cannot be runs every last resort before it
+	// gives up: minutes, for a star at 100% in the sunburst. A heart had on the way is shown meanwhile (see `progress`).
+	progress(drawnSmaller);
 	// Above the default size a frame takes a motif larger than its
 	// constructions were first made for. Where nothing at all can be built at
 	// that size, the motif keeps the largest size below that can be, of a fixed
@@ -2029,10 +2032,12 @@ function generateAtSizeOrSmaller(request: GeneratorRequest): GeneratorResult {
 			// where 96% can be). One that can is quickly built; one that cannot
 			// runs the last resorts, so the first ends the search.
 			let largest = result;
+			progress(largest);
 			for (let percent = Math.round(size * 100) + 1; percent < Math.ceil(above * 100 - 1e-9); percent++) {
 				const larger = at(percent / 100);
 				if (!larger) break;
 				largest = larger;
+				progress(largest);
 			}
 			return largest;
 		}

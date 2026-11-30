@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { slow } from './slow.test-helpers';
-import { generate } from './generate';
+import { generate, onProgress } from './generate';
 import { generateComponentFigure } from './components';
 import { generateTextGrid } from './textGrid';
 import { cutTipCounts } from './cutQuality';
@@ -16,6 +16,7 @@ import { parseHeartFromSVG } from '$lib/utils/svgImport';
 import { rasterizeDesign } from '$lib/paint/rasterize';
 import type { HeartDesign } from '$lib/types/heart';
 import gift from '../../../static/generator/motifs/gift.json';
+import tree from '../../../static/generator/motifs/tree.json';
 import paw from '../../../static/generator/motifs/ph-paw-print.json';
 import tablerPaw from '../../../static/generator/motifs/tb-paw.json';
 import butterfly from '../../../static/generator/motifs/tb-butterfly.json';
@@ -247,6 +248,21 @@ describe('generator robustness regressions', () => {
 			expect(design.gridSize).toEqual({ x: 4, y: 4 });
 			validateHandoffs(design);
 		}, 20000);
+	slow('shows a heart had on the way while it looks for the largest size a sunburst can have', () => {
+		// The tree asked 100%: drawn at four fifths without the space asked for, then looked for larger with it.
+		const seen: number[] = [];
+		onProgress(heart => seen.push(heart.scale ?? 1));
+		try {
+			const heart = generate({ mode: 'figure', name: 'Tree', contours: tree.contours as Ring[], style: 'sunburst', scale: 1, gap: 3, colors });
+			expect(seen.length).toBeGreaterThan(0);
+			expect(seen[0]).toBeLessThan(1);
+			// Each one shown is as large as the one before, and the heart it ends with as large as any shown.
+			expect(seen).toEqual([...seen].sort((a, b) => a - b));
+			expect(heart.scale ?? 1).toBeGreaterThanOrEqual(seen.at(-1)! - 1e-9);
+		} finally {
+			onProgress();
+		}
+	}, 20000);
 	slow('keeps the gift bow and both papers intact inside the sunburst frame', () => {
 		const { design } = generate({ mode: 'figure', name: 'Gift', contours: tablerGift.contours as Ring[], style: 'sunburst', colors });
 		expect(design.gridSize).toEqual({ x: 5, y: 5 });
