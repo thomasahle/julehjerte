@@ -1712,8 +1712,11 @@
 		font-size: 11px;
 		color: #6b7a5d;
 	}
+	/* A finger's height to drag by, in the room it had: the track stays in the middle. */
 	input[type='range'] {
 		width: 100%;
+		min-height: 24px;
+		margin-block: -4px;
 		accent-color: #7a8d4d;
 	}
 	.frame-options {
