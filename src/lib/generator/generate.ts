@@ -1863,6 +1863,8 @@ function generateTrimmed(request: GeneratorRequest): GeneratorResult {
 	// smaller size, no harder, with fewer sharp tips.
 	const before = SECOND_TRIES.map(([, seen]) => seen());
 	let result: GeneratorResult | undefined, failure: unknown;
+	// Only what this making finds counts below: the request may be made again another way (see `generateMade`).
+	narrowedBefore.delete(request);
 	try {
 		result = generateAsAsked(request);
 	} catch (error) {
@@ -1899,7 +1901,11 @@ function generateTrimmed(request: GeneratorRequest): GeneratorResult {
 	const asked = request.scale ?? .7;
 	if ((!result || result.hardToCut || size(result) < asked - 1e-9) && request.mode === 'figure' && crowdsCrown(request) && !(result && narrowedAtSize.has(result.design))) try {
 		atSizeOnly = true;
-		const other = withNarrowCrown(() => generateAsAsked(request));
+		// Made so already, before the sizes below were looked for (see `generateAtSizeOrSmaller`): what it gave
+		// then, a heart drawn smaller or none, is what it gives now, and it is not made a second time.
+		const made = narrowedBefore.has(request) ? { heart: narrowedBefore.get(request) } : undefined;
+		if (made && !made.heart) throw new ConstructionError('topology', 'No narrowed crown at this size');
+		const other = made?.heart ?? withNarrowCrown(() => generateAsAsked(request));
 		if (!result || size(other) > size(result) + 1e-9 || result.hardToCut && !other.hardToCut && size(other) >= size(result) - 1e-9 &&
 			paperTears(exported(other).design) <= paperTears(exported(result).design)) result = other;
 	} catch (error) {
@@ -1945,6 +1951,9 @@ function tipAtIslandPort(result: GeneratorResult, from: number): boolean {
 /** The hearts made with the crown narrowed at the size asked before any smaller size was looked for (see
  * `generateAtSizeOrSmaller`): not made so again. */
 const narrowedAtSize = new WeakSet<HeartDesign>();
+/** What the narrowed crown gave at the size asked where it did not reach that size, by the request: a heart drawn
+ * smaller, or none where it was refused. */
+const narrowedBefore = new WeakMap<GeneratorRequest, GeneratorResult | undefined>();
 /** Set while a sunburst is made again with its crown narrowed (see
  * `generate`): at its own size only, the sizes below having been tried so
  * already (see `generateAtSizeOrSmaller`). */
@@ -2013,8 +2022,10 @@ function generateAtSizeOrSmaller(request: GeneratorRequest): GeneratorResult {
 				narrowedAtSize.add(narrowed.design);
 				return narrowed;
 			}
+			narrowedBefore.set(request, narrowed);
 		} catch (error) {
 			refusal(error);
+			narrowedBefore.set(request, undefined);
 		}
 		triedExactly = exactly;
 	}

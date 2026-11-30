@@ -6413,7 +6413,11 @@ became 3370 s; at 90% 1840 s became 1057 s. The santa hat at 90% takes 41 s
 for 146, the swan at 90% 48 s for 265, the polar star at 100% 89 s for 529.
 A motif that cannot have the size asked even so still waits for the ladder:
 the holly at 100% ends at 84% after eleven minutes (nineteen before), and
-the hearts found on the way are shown meanwhile.
+the hearts found on the way are shown meanwhile. What the narrowed crown
+gave there the first time, a heart drawn smaller or none, is kept for the
+end and not made again (the moon and stars at 100%, which paid for it twice:
+235 s, now 100 s for 109 before). With that, 70 pairs made in turn again:
+every heart the same, 4365 s became 2219 s.
 
 ## Reproduce
 
