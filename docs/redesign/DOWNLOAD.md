@@ -40,6 +40,12 @@ dialog does today. Settings, top to bottom:
    Six gallery hearts tear at 80 mm (23 Oct 2026): balls, davidsstjerne-circ,
    venus, fejlternet, lilje1 hold at 90–140 mm; kogle's outer scales touch
    the paper's edge, so its triangles there come loose at any width.
+   Since 30 Nov 2026 paper the check finds weak is looked at again on a
+   grid three times finer before the note shows (`paperReport`): the usual
+   grid of 0.2 mm reads a neck lying across its cells as 1.98 mm from 1.9 to
+   2.2 mm wide. Of the gallery's hearts lilje1 no longer has the note at
+   80 mm; balls, davidsstjerne-circ, penrose-stjerner, stjernefliser and
+   venus have it, and hold at 90–130 mm.
 3. **Antal hjerter** — existing `laserHearts` and `laserPiecesNote` ("Et hjerte
    er to stykker."), both modes. *As built: laser mode only; the printer PDF
    always gets one heart per design (`hearts: 1`).* A heart is two pieces in both: the printer PDF
