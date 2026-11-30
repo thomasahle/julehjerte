@@ -186,9 +186,10 @@ const bare = (id: string) => id.replace(/^(ph|tb|fa|gi|pin|mdi|ms|mc|hi|fe)-/, '
 const names = (id: string) =>
 	id.includes(':') ? undefined : (localNames[id] ?? localNames[bare(id)] ?? aliases[bare(id)]);
 export function motifLabel(item: CatalogItem, lang: 'da' | 'en') {
-	return lang === 'da'
-		? (names(item.id)?.[0] ?? danishName(item.name) ?? item.name)
-		: bare(item.id.split(':').pop()!).replaceAll('-', ' ');
+	if (lang === 'da') return names(item.id)?.[0] ?? danishName(item.name) ?? item.name;
+	// In English the id's own words, begun with a capital as the Danish names are.
+	const words = bare(item.id.split(':').pop()!).replaceAll('-', ' ');
+	return words.charAt(0).toLocaleUpperCase('en') + words.slice(1);
 }
 const normal = (s: string) =>
 	s

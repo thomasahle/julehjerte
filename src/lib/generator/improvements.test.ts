@@ -162,7 +162,8 @@ describe('figures and complete templates', () => {
 		expect(groups[1].items.some((i) => i.id === 'pin-cat')).toBe(true);
 		expect(motifLabel(catalog.find((i) => i.id === 'tb-bow')!, 'da')).toBe('Bue og pil');
 		expect(motifLabel(catalog.find((i) => i.id === 'pin-reindeer')!, 'da')).toBe('Rensdyr');
-		expect(motifLabel(catalog.find((i) => i.id === 'pin-reindeer')!, 'en')).toBe('reindeer');
+		expect(motifLabel(catalog.find((i) => i.id === 'pin-reindeer')!, 'en')).toBe('Reindeer');
+		expect(motifLabel(catalog.find((i) => i.id === 'christmas-angel')!, 'en')).toBe('Christmas angel');
 		// Where the licence asks for a credit, the tooltip names the author.
 		expect(motifSource(catalog.find((i) => i.id === 'gi-swan')!)).toBe('Lorc, Game Icons');
 		expect(motifSource(catalog.find((i) => i.id === 'star')!)).toBe('Juleflet');

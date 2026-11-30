@@ -77,7 +77,7 @@ describe('generatorRequest', () => {
 		});
 		expect(Object.keys(request)).toEqual(['mode', 'name', 'colors', 'text', 'frame', 'frameSize', 'scale', 'style', 'textFrame', 'fittedCells', 'gap', 'board', 'place', 'side', 'room', 'contours', 'recipes']);
 		expect(asked).toEqual(['motifs/star.json', 'recipes/index.json', 'recipes/rays.json', 'recipes/index.json']);
-		expect((await generatorRequest(figure(), 'en', given)).name).toBe('star');
+		expect((await generatorRequest(figure(), 'en', given)).name).toBe('Star');
 	});
 
 	it('asks for the motif in every frame as it does today', async () => {
