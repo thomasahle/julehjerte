@@ -1232,7 +1232,7 @@
 		letter-spacing: 0.13em;
 		font-size: 11px;
 		font-weight: 800;
-		color: #6c8066;
+		color: #62745d;
 	}
 	.workbench {
 		display: grid;
@@ -1284,7 +1284,7 @@
 		background: transparent;
 		padding: 9px;
 		font-size: 12px;
-		color: #65765c;
+		color: #607158;
 		font-weight: 750;
 	}
 	.mode-tabs button[aria-pressed='true'] {
@@ -1344,7 +1344,7 @@
 	}
 	.figure-credit {
 		font-size: 11px;
-		color: #6f7d68;
+		color: #6c7965;
 		margin: 12px 0 0;
 	}
 	/* The small links keep their look and get a finger's height to press: padding that the margin takes back. */
@@ -1356,7 +1356,7 @@
 	}
 	.search-hint {
 		font-size: 11px;
-		color: #6f7d68;
+		color: #6c7965;
 		margin: 14px 0 0;
 	}
 	.motifs button {
@@ -1407,7 +1407,7 @@
 	}
 	.credit {
 		font-size: 10px;
-		color: #84917c;
+		color: #6e7867;
 		display: inline-block;
 		padding-block: 7px;
 		margin-block: -7px;
@@ -1433,7 +1433,7 @@
 	}
 	.hint {
 		font-size: 11px;
-		color: #7b8674;
+		color: #6e7868;
 		line-height: 1.6;
 		margin: 8px 0 13px;
 	}
@@ -1679,7 +1679,7 @@
 	}
 	.range-label output {
 		font-size: 11px;
-		color: #7b8c6b;
+		color: #6b7a5d;
 	}
 	input[type='range'] {
 		width: 100%;
@@ -1776,7 +1776,7 @@
 		padding: 0 25px;
 	}
 	.generator-credit a {
-		color: #8c9683;
+		color: #6a7264;
 		font-size: 10px;
 		text-decoration: none;
 		display: inline-block;
