@@ -89,7 +89,7 @@
 	let config = $state<GeneratorState>({ ...defaults, ...(pageMode ? { mode: pageMode } : {}) });
 	let mounted = $state(false),
 		catalog = $state<CatalogItem[]>([]),
-		motifList = $state<HTMLDivElement>(),
+		motifList = $state<HTMLDivElement>(), settingsPanel = $state<HTMLElement>(),
 		query = $state(''),
 		limit = $state(24),
 		retry = $state(0);
@@ -913,6 +913,8 @@
 					<button class="btn btn-outline" onclick={() => retry++}
 						>{t('generatorRetry', lang)}</button
 					>{/if}
+				<!-- Shown when it takes focus: past the list's fifty figures, each a stop for the Tab key, to the frames. -->
+				<button class="skip-figures" onclick={() => settingsPanel?.focus()}>{t('generatorSkipFigures', lang)}</button>
 				<div class="motif-list" bind:this={motifList}>
 					{#if query.trim()}<div class="motifs">
 							{#each matches.slice(0, limit) as item (item.id)}{@render motifButton(
@@ -1056,6 +1058,8 @@
 		<section
 			class="panel settings"
 			aria-label={t('generatorPersonalise', lang)}
+			tabindex="-1"
+			bind:this={settingsPanel}
 		>
 			<h2>{t('generatorPersonalise', lang)}</h2>
 			<!-- The strips of a frame on a board, as buttons: the figure's frames on a board, and the letters in the checks. -->
@@ -1321,6 +1325,33 @@
 		background: transparent;
 		border: 0;
 		outline: none;
+	}
+	/* Out of sight until the Tab key reaches it. */
+	.skip-figures {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.skip-figures:focus-visible {
+		position: static;
+		width: auto;
+		height: auto;
+		clip-path: none;
+		margin-top: 12px;
+		padding: 7px 12px;
+		border: 1.5px solid var(--green);
+		border-radius: 10px;
+		background: #fff;
+		color: var(--green);
+		font-size: 13px;
+		font-weight: 600;
+	}
+	.settings:focus-visible {
+		outline: 3px solid #bd942b;
+		outline-offset: 3px;
 	}
 	.motif-list {
 		margin: 15px 0;
