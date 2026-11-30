@@ -2,7 +2,7 @@
  * The dialog's PDF draws the plan and the ear layout it shares with the
  * preview: each template's name in the header above it, on the paper, and its
  * address inside its rounded end, under the picture (DOWNLOAD.md). Read from
- * the uncompressed page stream jsPDF writes: text as `x y Td (…) Tj`, a
+ * the page stream jsPDF writes when asked not to deflate it (`compress: false`): text as `x y Td (…) Tj`, a
  * picture as `w 0 0 h x y cm /I… Do`, in points from the page's bottom left.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -40,12 +40,27 @@ function readPage(pdf: jsPDF, sheetHeightMm: number) {
 }
 
 describe('generateTemplatesPDF', () => {
+	it('writes each cut as one path of curves, and the file deflated unless asked not to', async () => {
+		const classic = loadHeart('classic-3x3'), options = { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'da' as const };
+		const plain = (await generateTemplatesPDF([classic], { ...options, compress: false })).output();
+		// One template serves both halves: its round end is two cubics and its straight cuts are lines; nothing is cut into twenty pieces.
+		expect(plain.match(/ c\n/g)).toHaveLength(2);
+		expect(plain.match(/ l\n/g)!.length).toBeLessThan(60);
+		const sent = (await generateTemplatesPDF([classic], options)).output();
+		expect(plain).not.toContain('/FlateDecode');
+		expect(sent).toContain('/FlateDecode');
+		expect(sent.length).toBeLessThan(plain.length);
+		// A wavy heart keeps its curves as curves.
+		const curved = (await generateTemplatesPDF([loadHeart('jul')], { ...options, compress: false })).output();
+		expect(curved.match(/ c\n/g)!.length).toBeGreaterThan(10);
+	});
+
 	const classic = loadHeart('classic-3x3');
 	const pieces = templatePieces([classic], 80, 1);
 	const [page] = planTemplatePages(pieces, { sheet: SHEETS.A4 }).pages;
 
 	it('prints each name above its template and its address inside it, under the picture', async () => {
-		const pdf = await generateTemplatesPDF([classic], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'da' });
+		const pdf = await generateTemplatesPDF([classic], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'da', compress: false });
 		expect(pdf.getNumberOfPages()).toBe(1);
 		const { texts, images } = readPage(pdf, 297);
 		// Both pieces are cut from the classic's one template, printed once.
@@ -70,7 +85,7 @@ describe('generateTemplatesPDF', () => {
 	});
 
 	it('moves the address up when the picture is off', async () => {
-		const pdf = await generateTemplatesPDF([classic], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, previewImage: false });
+		const pdf = await generateTemplatesPDF([classic], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, previewImage: false, compress: false });
 		const { texts, images } = readPage(pdf, 297);
 		expect(images).toHaveLength(0);
 		// The address about where the picture's middle was, 17 mm under the ear's top at y = 5 + 9.
@@ -80,7 +95,7 @@ describe('generateTemplatesPDF', () => {
 	});
 
 	it('prints the English page in an English PDF, as the English laser file links to', async () => {
-		const pdf = await generateTemplatesPDF([classic], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'en' });
+		const pdf = await generateTemplatesPDF([classic], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'en', compress: false });
 		const { texts } = readPage(pdf, 297);
 		expect(texts.filter((t) => t.text === 'juleflet.dk/en/hjerte/classic-3x3')).toHaveLength(1);
 		expect(texts.some((t) => t.text === 'juleflet.dk/hjerte/classic-3x3')).toBe(false);
@@ -88,7 +103,7 @@ describe('generateTemplatesPDF', () => {
 
 	it('names each half of an asymmetric heart above it, and prints the bare address in both', async () => {
 		const jul = loadHeart('jul');
-		const pdf = await generateTemplatesPDF([jul], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'da' });
+		const pdf = await generateTemplatesPDF([jul], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'da', compress: false });
 		const { texts } = readPage(pdf, 297);
 		expect(texts).toHaveLength(5);
 		const labels = texts.filter((t) => t.text.startsWith(jul.name));
@@ -107,15 +122,15 @@ describe('orientation marks in the PDF', () => {
 			pt(m[3]!, m[4]!)
 		]);
 		const starts = [...stream.matchAll(/([\d.]+) ([\d.]+) m/g)].map((m) => pt(m[1]!, m[2]!));
-		// The marks' 0.2 mm pen: nothing else on the page uses it.
-		const markPens = (stream.match(/0\.566929\d* w/g) ?? []).length;
+		// The marks' 0.2 mm pen: nothing else drawn on the page uses it (a page begins with it, before anything is drawn).
+		const markPens = (stream.slice(stream.indexOf('0.85 w')).match(/0\.567 w/g) ?? []).length;
 		return { lines, starts, markPens };
 	}
 	const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 0.01;
 
 	it('prints ⊗ on the left half and × on the right half of Jul, where the plan puts them', async () => {
 		const jul = loadHeart('jul');
-		const pdf = await generateTemplatesPDF([jul], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, previewImage: false });
+		const pdf = await generateTemplatesPDF([jul], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, previewImage: false, compress: false });
 		const pieces = templatePieces([jul], 80, 1);
 		const [placements] = planTemplatePages(pieces, { sheet: SHEETS.A4 }).pages;
 		const { lines, starts, markPens } = strokes(pdf, 297);
@@ -141,7 +156,7 @@ describe('orientation marks in the PDF', () => {
 	});
 
 	it('prints no mark for the classic heart', async () => {
-		const pdf = await generateTemplatesPDF([loadHeart('classic-3x3')], { widthMm: 80, hearts: 1, sheet: SHEETS.A4 });
+		const pdf = await generateTemplatesPDF([loadHeart('classic-3x3')], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, compress: false });
 		expect(strokes(pdf, 297).markPens).toBe(0);
 	});
 });

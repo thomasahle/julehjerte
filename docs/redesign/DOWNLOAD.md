@@ -259,6 +259,15 @@ Everything else in this file stands, including round 1.
   (Since SELECTION.md the front page uses this dialog and that path is gone;
   see "As built (several hearts)" below.)
 
+- **The file itself** (2026-11-30): each cut is one path of its own cubics, a
+  straight piece a line, the round end two cubics; the streams are deflated
+  and numbers written with three decimals of a point. Before, every cubic was
+  twenty separate straight strokes, sixteen decimals each, nothing deflated:
+  a gallery template was 600 KB on average (Falke 4 MB) and its lines showed
+  beaded where the strokes met. Now 24 KB on average (Falke 40 KB), the 100
+  files of `/skabelon/` 2.4 MB in all where they were 60, and the lines solid.
+  Corners are joined round at the line's own width.
+
 ### As built (several hearts, SELECTION.md)
 
 - **The front page opens this dialog** for the ticked hearts, from the gallery

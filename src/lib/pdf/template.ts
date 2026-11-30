@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import type { BezierSegment, HeartDesign, Vec } from '$lib/types/heart';
 import { prerenderHeartImages } from './heartRenderer';
 import { SITE_DOMAIN } from '$lib/config';
-import { bezierPointByPowers } from '$lib/geometry/cubic';
+import { paintsAsChord } from '$lib/rendering/heartPaint';
 import { inferOverlapRect as inferOverlapRectShared } from '$lib/utils/overlapRect';
 import { templateSegments } from '$lib/utils/templateSvg';
 import { markStrokes, type PlacedMark } from '$lib/utils/orientationMarks';
@@ -31,28 +31,33 @@ function inferOverlapRect(design: HeartDesign) {
   };
 }
 
-// Draw a cut, in template units, each cubic as 20 straight pieces.
+// Draw a cut, in template units, as one path of the cut's own curves (a straight piece as a line; `side`: the
+// square's side, for telling one): a printer draws a cubic exactly, and the file says each piece once.
 function drawCut(
   pdf: jsPDF,
   segments: BezierSegment[],
   offsetX: number,
   offsetY: number,
-  scale: number
+  scale: number,
+  side: number
 ) {
+  const at = (p: Vec): Vec => ({ x: offsetX + p.x * scale, y: offsetY + p.y * scale });
+  // jsPDF's `lines` takes each piece relative to where the one before it ended.
+  let start: Vec | undefined, last: Vec | undefined, pieces: number[][] = [];
+  const stroke = () => { if (start && pieces.length) pdf.lines(pieces, start.x, start.y, [1, 1], 'S', false); pieces = []; };
   for (const seg of segments) {
-    const points: Vec[] = [];
-    const pieces = 20;
-    for (let i = 0; i <= pieces; i++) {
-      const p = bezierPointByPowers(seg, i / pieces);
-      points.push({ x: offsetX + p.x * scale, y: offsetY + p.y * scale });
-    }
-    for (let i = 0; i < points.length - 1; i++) {
-      pdf.line(points[i].x, points[i].y, points[i + 1].x, points[i + 1].y);
-    }
+    const p0 = at(seg.p0), p1 = at(seg.p1), p2 = at(seg.p2), p3 = at(seg.p3);
+    // A cut is drawn whole; where its pieces do not meet, a new path begins.
+    if (!last || Math.hypot(p0.x - last.x, p0.y - last.y) > 1e-6) { stroke(); start = p0; }
+    pieces.push(paintsAsChord(seg.p0, seg.p1, seg.p2, seg.p3, side)
+      ? [p3.x - p0.x, p3.y - p0.y]
+      : [p1.x - p0.x, p1.y - p0.y, p2.x - p0.x, p2.y - p0.y, p3.x - p0.x, p3.y - p0.y]);
+    last = p3;
   }
+  stroke();
 }
 
-// Draw a semicircle arc
+// Draw a circular arc as cubics, a quarter turn at the most each: off the circle by under 0.03% of its radius.
 function drawArc(
   pdf: jsPDF,
   cx: number,
@@ -64,20 +69,20 @@ function drawArc(
   offsetY: number,
   scale: number
 ) {
-  const segments = 32;
-  const points: Vec[] = [];
-
-  for (let i = 0; i <= segments; i++) {
-    const angle = startAngle + ((endAngle - startAngle) * i) / segments;
-    points.push({
-      x: offsetX + (cx + radius * Math.cos(angle)) * scale,
-      y: offsetY + (cy + radius * Math.sin(angle)) * scale
-    });
+  const count = Math.max(1, Math.ceil(Math.abs(endAngle - startAngle) / (Math.PI / 2) - 1e-9)), step = (endAngle - startAngle) / count;
+  const handle = (4 / 3) * Math.tan(step / 4) * radius * scale, r = radius * scale;
+  const point = (angle: number): Vec => ({ x: offsetX + cx * scale + r * Math.cos(angle), y: offsetY + cy * scale + r * Math.sin(angle) });
+  const pieces: number[][] = [];
+  for (let i = 0; i < count; i++) {
+    const a = startAngle + i * step, b = a + step, from = point(a), to = point(b);
+    pieces.push([
+      -handle * Math.sin(a), handle * Math.cos(a),
+      to.x - from.x + handle * Math.sin(b), to.y - from.y - handle * Math.cos(b),
+      to.x - from.x, to.y - from.y
+    ]);
   }
-
-  for (let i = 0; i < points.length - 1; i++) {
-    pdf.line(points[i].x, points[i].y, points[i + 1].x, points[i + 1].y);
-  }
+  const first = point(startAngle);
+  pdf.lines(pieces, first.x, first.y, [1, 1], 'S', false);
 }
 
 /**
@@ -132,6 +137,8 @@ function drawLobeTemplateAt(
 
   pdf.setDrawColor(0);
   pdf.setLineWidth(0.3);
+  // A cut is one path now: its corners are rounded off at the line's own width, not drawn out to a point.
+  pdf.setLineJoin('round');
 
   if (lobe === 'left') {
     // Transform left lobe: rotate 90° counterclockwise
@@ -182,7 +189,7 @@ function drawLobeTemplateAt(
     const leftFingers = design.fingers.filter((f) => f.lobe === 'left');
     for (const finger of leftFingers) {
       const cut = templateSegments(finger.segments, rect.overlapTop, rect.overlapLeft, earRadius, 'left');
-      drawCut(pdf, cut, offsetX, offsetY, scale);
+      drawCut(pdf, cut, offsetX, offsetY, scale, Math.max(overlapWidth, overlapHeight));
     }
   } else {
     // Right lobe is already oriented correctly (ear at top)
@@ -232,7 +239,7 @@ function drawLobeTemplateAt(
     for (const finger of rightFingers) {
       // Transform to local coordinates
       const cut = templateSegments(finger.segments, rect.overlapTop, rect.overlapLeft, earRadius, 'right');
-      drawCut(pdf, cut, offsetX, offsetY, scale);
+      drawCut(pdf, cut, offsetX, offsetY, scale, Math.max(overlapWidth, overlapHeight));
     }
   }
 }
@@ -257,6 +264,8 @@ export interface TemplatesPDFOptions {
    * there is no browser to draw them in.
    */
   images?: Map<string, string>;
+  /** Write the file's streams deflated, as every reader reads them (the default); `false` leaves them to be read as text, for the tests. */
+  compress?: boolean;
 }
 
 /** jsPDF's own names for the two standard sheets, so a printer sees "A4", not 210 × 297 mm. */
@@ -286,7 +295,8 @@ export async function generateTemplatesPDF(designs: HeartDesign[], options: Temp
   if (!plan.fits) throw new Error('A template is larger than the page.');
 
   const { format, orientation } = pageFormat(options.sheet);
-  const pdf = new jsPDF({ orientation, unit: 'mm', format });
+  // Three decimals of a point are a third of a micrometre: no number in the file needs sixteen.
+  const pdf = new jsPDF({ orientation, unit: 'mm', format, compress: options.compress ?? true, floatPrecision: 3 });
 
   // One picture per design, rendered for the largest template it appears in;
   // the dialog's preview asks for the same rendering.
