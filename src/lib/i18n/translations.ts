@@ -1203,7 +1203,7 @@ export const translations = {
     aboutDesigners: 'Skabelonerne er tegnet af Thomas Ahle, Amy Young, Niels Thygesen, Torben Ægidius Mogensen, Gerth Stølting Brodal, Bjørn og andre – og en del er klassiske mønstre uden kendt ophav.',
     historyTitle: 'Julehjertets historie',
     historyBrowserTitle: 'Julehjertets historie – fra H.C. Andersen til i dag',
-    historyMetaDescription: 'Hvor gammelt er det flettede julehjerte? Fra H.C. Andersens hjerte til de første trykte skabeloner i 1916, 1922 og 1924 og frem til i dag, med de gamle sider og vores udgaver af deres hjerter.',
+    historyMetaDescription: 'Hvor gammelt er det flettede julehjerte? Fra H.C. Andersens hjerte til de første trykte skabeloner i 1916, 1922 og 1924, med de gamle sider.',
     historyLead: 'Det flettede julehjerte er en dansk skik, som er mindst 150 år gammel. Det ældste, man kender, flettede H.C. Andersen, og de første trykte skabeloner kom i 1910\'erne og 1920\'erne.',
     historyToGallery: 'Se alle skabelonerne',
     historyToGuide: 'Sådan fletter du et julehjerte',
@@ -2454,7 +2454,7 @@ export const translations = {
     howToIntro: 'A woven Christmas heart, also known as a woven heart basket or Danish heart basket, starts with two folded pieces of paper. Pass the strips alternately through and around each other to make a little basket. This guide uses the classic heart with three strips in each half.',
     /** {n} = preparation step number, 1-4 */
     howToStepLabel: 'Step {n}',
-    howToMetaDescription: 'Learn to weave a paper heart basket, the Danish Christmas heart, with illustrated steps: print, fold, cut and interlock the loops. Includes paper advice, sizing and troubleshooting.',
+    howToMetaDescription: 'Learn to weave a paper heart basket, the Danish Christmas heart, in illustrated steps: print, fold, cut and weave. With advice on paper and size.',
 
     // Labels drawn inside the guide illustrations (guideSvg() in the mockup generator)
     guideLabelFoldLine: 'dashed line on the fold',
@@ -2473,7 +2473,7 @@ export const translations = {
     aboutDesigners: 'The templates were drawn by Thomas Ahle, Amy Young, Niels Thygesen, Torben Ægidius Mogensen, Gerth Stølting Brodal, Bjørn and others – and some are classic patterns with no known author.',
     historyTitle: 'The history of the woven Christmas heart',
     historyBrowserTitle: 'The history of the woven Christmas heart – from H.C. Andersen to today',
-    historyMetaDescription: 'How old is the woven Christmas heart? From Hans Christian Andersen\'s heart to the first printed templates of 1916, 1922 and 1924 and on to today, with the old pages and our versions of their hearts.',
+    historyMetaDescription: 'How old is the woven Christmas heart? From Hans Christian Andersen\'s heart to the first printed templates of 1916, 1922 and 1924, with the old pages.',
     historyLead: 'The woven Christmas heart is a Danish custom at least 150 years old. The oldest one known was woven by Hans Christian Andersen, and the first printed templates came in the 1910s and 1920s.',
     historyToGallery: 'See all the templates',
     historyToGuide: 'How to weave a Christmas heart',

@@ -86,6 +86,17 @@ describe('heartMetaDescription', () => {
 	});
 });
 
+describe('every page description', () => {
+	it('fits what a search result shows, in both languages', () => {
+		// A longer one is cut off with an ellipsis in a search result (the history page's was, at 192 characters).
+		for (const lang of ['da', 'en'] as const) {
+			for (const route of ['home', 'generator', 'editor', 'howTo', 'history', 'about', 'archive'] as const) {
+				expect(pageDescription(route, lang).length, `${route} ${lang}`).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
+			}
+		}
+	});
+});
+
 describe('the front page description', () => {
 	it('fits what a search result shows', () => {
 		for (const lang of ['da', 'en'] as const) expect(siteMetaDescription(lang).length).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
