@@ -30,3 +30,14 @@ export function bentHeart(gap?: number): HeartDesign {
 	}
 	return { id: 'test', name: 'Test', gridSize: grid, weaveParity: 0, fingers } as HeartDesign;
 }
+
+/** The plain 3 × 3 heart with two of its left lobe's cuts bent to run side by side on the slant, `gap` mm apart for
+ * 8 mm: the strip between them hangs by a neck that lies across the grid's cells, not along them. */
+export function slantedHeart(gap: number): HeartDesign {
+	const plain = bentHeart(), y = (i: number) => rect.top + (i / 3) * rect.height, at = rect.left + .55 * rect.width, d = gap * mm / Math.SQRT2, run = 8 * mm / Math.SQRT2;
+	// L-1 dips down along the slant; L-2 rises to meet it and runs back down beside it, `gap` away across the slant.
+	const upper = [{ x: rect.right, y: y(1) }, { x: at, y: y(1) }, { x: at - 14 * mm, y: y(1) + 14 * mm }, { x: at - 15 * mm, y: y(1) }, { x: rect.left, y: y(1) }];
+	const from = { x: at - 3 * mm + d, y: y(1) + 3 * mm + d };
+	const lower = [{ x: rect.right, y: y(2) }, { x: from.x + 6 * mm, y: y(2) }, from, { x: from.x - run, y: from.y + run }, { x: from.x - run - 1 * mm, y: y(2) }, { x: rect.left, y: y(2) }];
+	return { ...plain, fingers: plain.fingers.map(f => f.id === 'L-1' ? cut('L-1', 'left', upper) : f.id === 'L-2' ? cut('L-2', 'left', lower) : f) };
+}

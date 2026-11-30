@@ -119,9 +119,21 @@ export function thinnestNeck(design: HeartDesign, options: PaperOptions & { at?:
 /** What the heart's paper is like printed `widthMm` wide, and the narrowest width up to `maxMm` where it would hold. */
 export type PaperReport = { widthMm: number; faults: PaperFaults; holdsMm: number | null };
 
-/** See `PaperReport`: the design page's worker's answer ($lib/generator/paperWorker). */
+/** The grid a weak piece is looked at again on before the page warns of it (see `paperReport`), in cells a millimetre. */
+const CONFIRM_PX_PER_MM = 15;
+
+/**
+ * See `PaperReport`: the design page's worker's answer ($lib/generator/paperWorker). Paper the usual grid finds weak
+ * is looked at again on a finer one before it is reported: a cut marked in cells a fifth of a millimetre wide lies up
+ * to a seventh of a millimetre off, and a neck lying across the cells reads 1.98 mm from 1.9 to 2.2 mm wide. Where the
+ * finer grid finds nothing weak, nothing is: the visitor is not warned of paper that holds.
+ */
 export function paperReport(design: HeartDesign, widthMm: number, maxMm: number): PaperReport {
-	const faults = paperFaults(design, { widthMm });
+	let faults = paperFaults(design, { widthMm });
+	if (faults.weak && !faults.loose) {
+		const finer = paperFaults(design, { widthMm, pxPerMm: CONFIRM_PX_PER_MM });
+		if (!finer.weak && !finer.loose) faults = finer;
+	}
 	return { widthMm, faults, holdsMm: faults.weak && !faults.loose ? holdingWidth(design, { widthMm, maxMm }) : null };
 }
 

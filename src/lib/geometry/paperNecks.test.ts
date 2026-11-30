@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { holdingWidth, paperFaults, paperHolds, paperReport, papersAt, thinnestNeck, type WeakPiece } from './paperNecks';
-import { bentHeart as heart } from './paperNecks.test-helpers';
+import { bentHeart as heart, slantedHeart } from './paperNecks.test-helpers';
 import { getCenteredRectParams } from '$lib/utils/overlapRect';
 import { middleNeedles } from '$lib/generator/cutQuality';
 import type { HeartDesign } from '$lib/types/heart';
@@ -58,6 +58,14 @@ describe('paper that holds once cut', () => {
 		expect(thinnestNeck(design, { pieceMm: 2.2 })).toBeGreaterThan(20);
 		// A piece wide enough keeps its neck: the bent cut's strip (see above).
 		expect(Math.abs(thinnestNeck(heart(1), { pieceMm: 2.2 }) - 1)).toBeLessThan(.3);
+	});
+
+	it('reports no weak piece where a neck across the grid only reads narrow, and the weak one that is', () => {
+		// 2.14 mm wide on the slant: the grid of a fifth of a millimetre reads it as 1.98 mm.
+		expect(paperFaults(slantedHeart(2.14))).toEqual({ weak: 1, loose: 0 });
+		expect(paperReport(slantedHeart(2.14), 80, 200)).toEqual({ widthMm: 80, faults: { weak: 0, loose: 0 }, holdsMm: null });
+		// 1.8 mm wide, it is weak on any grid.
+		expect(paperReport(slantedHeart(1.8), 80, 200).faults).toEqual({ weak: 1, loose: 0 });
 	});
 
 	it('finds the paper that comes loose where two cuts meet', () => {
