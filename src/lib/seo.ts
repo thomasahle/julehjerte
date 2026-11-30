@@ -23,7 +23,7 @@ export function pageTitle(route: RouteKey | null, lang: Language, under?: SubPag
 	if (route === 'history') return `${t('historyBrowserTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'about') return `${t('aboutTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'generator') return `${t('generatorTitle', lang)} | ${SITE_NAME}`;
-	if (route === 'editor') return `${t('heroDesignHeart', lang)} | ${SITE_NAME}`;
+	if (route === 'editor') return `${t('editorPageTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'paint') return `${t('paintPageTitle', lang)} | ${SITE_NAME}`;
 	return `${t('siteBrowserTitle', lang, { count: ALL_HEART_IDS.length })} | ${SITE_NAME}`;
 }

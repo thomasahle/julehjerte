@@ -485,6 +485,8 @@ export const translations = {
     // Editor: top bar, tool rail, panels and canvas notices
     editHeart: 'Rediger hjerte',
     createNewHeartTitle: 'Lav nyt hjerte',
+    // Tegn's title in the browser tab and in search results: the design page is "Design dit eget hjerte"
+    editorPageTitle: 'Tegn dit eget hjerte',
     editorMetaDescription: 'Tegn dit eget flettede julehjerte: form striberne, vælg farver og hent skabelonen som PDF i 100% størrelse.',
     // Tegn on its Escher tab has an address of its own (/editor/escher/)
     escherPageTitle: 'Tegn et hjerte som Escher',
@@ -1760,6 +1762,7 @@ export const translations = {
     // Editor: top bar, tool rail, panels and canvas notices
     editHeart: 'Edit heart',
     createNewHeartTitle: 'Create new heart',
+    editorPageTitle: 'Draw your own heart',
     editorMetaDescription: 'Draw your own woven Christmas heart: shape the strips, pick the colours and download the template as a PDF at 100% size.',
     escherPageTitle: 'Draw a heart like Escher',
     escherMetaDescription: "Draw one tile and watch it repeat across the whole heart, as in M.C. Escher's patterns. Choose a type of tile and colours, and download the template.",
