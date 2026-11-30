@@ -1,6 +1,6 @@
 import { SITE_URL } from '$lib/config';
 import { ALL_HEART_IDS } from '$lib/data/categories';
-import { ROUTES, heartPath, type RouteKey } from '$lib/i18n/routes';
+import { GENERATOR_MODES, ROUTES, heartPath, type RouteKey } from '$lib/i18n/routes';
 import { FRONT_PAGE_IMAGE, heartImageUrl } from '$lib/seo';
 import { readLastModified } from '$lib/server/lastModified';
 import { TEMPLATE_PDF_HEARTS, templatePdfPath } from '$lib/templatePdf';
@@ -16,9 +16,14 @@ export const prerender = true;
 // ($lib/heartImage): a heart's picture also listed under the front page was shown in image
 // search as the front page's, and "Visit" led there.
 
-const staticPages: { key: RouteKey; priority: string }[] = [
+// A page under one of these with an address of its own (the design page making a figure
+// or a text, Tegn on its Escher tab) is named by `under`, the last part of that address.
+const staticPages: { key: RouteKey; under?: string; priority: string }[] = [
 	{ key: 'home', priority: '1.0' },
+	{ key: 'generator', priority: '0.8' },
+	...GENERATOR_MODES.map((mode) => ({ key: 'generator' as const, under: `${mode}/`, priority: '0.7' })),
 	{ key: 'editor', priority: '0.8' },
+	{ key: 'editor', under: 'escher/', priority: '0.6' },
 	{ key: 'paint', priority: '0.7' },
 	{ key: 'howTo', priority: '0.7' },
 	{ key: 'history', priority: '0.6' },
@@ -34,9 +39,9 @@ export const GET: RequestHandler = async () => {
 
 	// One entry per page, carrying both language variants of that page.
 	const pages = [
-		...staticPages.map(({ key, priority }) => ({
-			da: ROUTES[key].da,
-			en: ROUTES[key].en,
+		...staticPages.map(({ key, under = '', priority }) => ({
+			da: `${ROUTES[key].da}${under}`,
+			en: `${ROUTES[key].en}${under}`,
 			priority,
 			lastmod: key === 'home' ? (dates?.gallery ?? null) : null,
 			images: key === 'home' ? [FRONT_PAGE_IMAGE] : []

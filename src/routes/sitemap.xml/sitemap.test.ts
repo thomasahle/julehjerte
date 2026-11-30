@@ -51,6 +51,14 @@ describe('sitemap.xml images', () => {
 		expect(doc.documentElement.getAttribute('xmlns:image')).toBe(IMAGE_NS);
 	});
 
+	it('lists the design page, what it makes, and Tegn with its Escher tab, in both languages', async () => {
+		// Each has an address and a canonical link of its own (src/lib/i18n/routes.ts).
+		const pages = imagesByPage(await sitemap());
+		for (const path of ['design/', 'design/figure/', 'design/text/', 'editor/', 'editor/escher/']) {
+			for (const prefix of ['/', '/en/']) expect(pages.has(`https://juleflet.dk${prefix}${path}`), prefix + path).toBe(true);
+		}
+	});
+
 	it('gives each heart page exactly its square picture', async () => {
 		const pages = imagesByPage(await sitemap());
 		for (const id of ALL_HEART_IDS) {
