@@ -91,6 +91,8 @@
 		catalog = $state<CatalogItem[]>([]),
 		// Whether `catalog` is the whole catalogue, not only the listed figures: only then has a search found nothing.
 		catalogWhole = $state(false),
+		// Whether the whole catalogue has been asked for (see the effect that fetches it).
+		wholeWanted = $state(false),
 		motifList = $state<HTMLDivElement>(), settingsPanel = $state<HTMLElement>(),
 		query = $state(''),
 		limit = $state(24),
@@ -499,13 +501,32 @@
 		void retry;
 		let live = true;
 		loadError = false;
-		// The listed figures first, from their own small file, so that the list is there at once; then the
-		// whole catalogue, forty times as large, which the search needs. Either may come first.
+		// The listed figures, from their own small file, so that the list is there at once. The whole
+		// catalogue is forty times as large (300 KB as sent) and only a search reads it: see below.
 		asset<CatalogItem[]>('featured.json')
 			.then((items) => {
 				if (live && !catalog.length) catalog = items;
 			})
-			.catch(() => {});
+			.catch(() => {
+				// Without the list's own file the whole catalogue has to do.
+				if (live) wholeWanted = true;
+			});
+		return () => {
+			live = false;
+		};
+	});
+	// The whole catalogue, when it is wanted: the search field has taken focus or holds a word, or the chosen
+	// figure (a link's, a saved heart's) is one of the catalogue's that the list does not show.
+	$effect(() => {
+		if (!mounted || config.mode !== 'figure' || catalogWhole) return;
+		const unlisted = catalog.length > 0 && !isIconId(config.motif) && !catalog.some((item) => item.id === config.motif);
+		if (query.trim() || unlisted) wholeWanted = true;
+	});
+	$effect(() => {
+		if (!mounted || config.mode !== 'figure' || !wholeWanted || catalogWhole) return;
+		void retry;
+		let live = true;
+		loadError = false;
 		asset<CatalogItem[]>('catalog.json')
 			.then((items) => {
 				if (!live) return;
@@ -917,6 +938,7 @@
 						placeholder={t('generatorSearch', lang)}
 						aria-label={t('generatorSearch', lang)}
 						bind:value={query}
+						onfocus={() => (wholeWanted = true)}
 						oninput={() => (limit = 24)}
 					/></label
 				>
