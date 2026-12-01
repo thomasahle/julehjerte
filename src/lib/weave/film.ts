@@ -199,7 +199,7 @@ async function download(
 ): Promise<ArrayBuffer> {
 	const trial = trialAsked();
 	if (trial) {
-		const small = await fetch(`${base}/weave/${trial}/${id}.jhb?v=${entry.v}`).catch(() => null);
+		const small = await fetch(`${base}/weave/${trial}/${id}.jhb?v=${entry.v}-2`).catch(() => null);
 		if (small?.ok) {
 			const buffer = await small.arrayBuffer();
 			progress(1);

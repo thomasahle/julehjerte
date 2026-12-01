@@ -1,29 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { foretold, frameReader, walk } from '../../../static/weave/unpack.js';
+import { codeFrames, frameReader, rangeReader, unpackMesh, walk } from '../../../static/weave/unpack.js';
+import { rangeWriter } from '../../../scripts/weave/rangeWriter.mjs';
 
 /**
  * A small recording's frames ('JHB2'), written here as scripts/weave/repack.mjs writes them and read
  * with the player's reader (static/weave/unpack.js).
  */
-function written(faces: Uint16Array, nv: number, rest: Float32Array | null, frames: number[][]) {
-	const per = nv * 3, row = Math.ceil(nv / 8), { order, from, weight } = walk(faces, nv, rest);
-	const bits = new Uint8Array((frames.length - 1) * row), small: number[][] = [[], [], []], big: number[][] = [[], [], []];
-	for (let j = 1; j < frames.length; j++) {
-		const step = Int32Array.from(frames[j], (value, k) => value - frames[j - 1][k]);
-		for (let i = 0; i < nv; i++) {
-			const x = order[i];
-			if (!step[3 * x] && !step[3 * x + 1] && !step[3 * x + 2]) continue;
-			bits[(j - 1) * row + (i >> 3)] |= 1 << (i & 7);
-			for (let axis = 0; axis < 3; axis++) {
-				const miss = step[3 * x + axis] - foretold(step, from, weight, x, axis);
-				if (miss > -128 && miss < 128) small[axis].push(miss);
-				else { small[axis].push(-128); big[axis].push(miss); }
-			}
-		}
-	}
-	const parts: Record<string, ArrayBuffer> = { first: Uint16Array.from(frames[0]).buffer, bits: bits.buffer };
-	for (let k = 0; k < 3; k++) { parts['small' + k] = Int8Array.from(small[k]).buffer; parts['big' + k] = Int16Array.from(big[k]).buffer; }
-	return { hd: { nv, nframes: frames.length, faces, rest }, part: (name: string) => parts[name], per, sent: small.reduce((sum, list) => sum + list.length, 0) };
+function written(faces: Uint16Array, nv: number, rest: Float32Array, frames: number[][]) {
+	const per = nv * 3, mesh = { nv, ...walk(faces, nv, rest) }, writer = rangeWriter(), big: number[][] = [[], [], []], step = new Int32Array(per);
+	const truth = (k: number) => { for (let i = 0; i < per; i++) step[i] = frames[k][i] - (k ? frames[k - 1][i] : 0); return step; };
+	const small: number[][] = [[], [], []];
+	const moves = codeFrames(writer, mesh, frames.length, { bits: new Uint8Array(frames.length * Math.ceil(nv / 8)), small, big }, truth);
+	const coded = writer.bytes(), parts: Record<string, ArrayBuffer> = { coded: coded.buffer as ArrayBuffer };
+	for (let k = 0; k < 3; k++) parts['big' + k] = Int32Array.from(big[k]).buffer;
+	return { hd: { nv, nframes: frames.length, moves, faces, rest }, part: (name: string) => parts[name], small, big, bytes: coded.length };
 }
 
 // A strip of paper two squares wide and six long, each square two triangles, and a triangle of its own beside it.
@@ -63,10 +53,11 @@ describe('a small recording', () => {
 		for (let j = 1; j < 40; j++) frames.push(frames[j - 1].map((value, k) => {
 			const x = Math.floor(k / 3);
 			if (j % 5 === 0 || (x + j) % 4 === 0) return value;                      // a frame where nothing moves; points that stay
-			if (j === 17 && x === 9) return value + (k % 3 ? -9000 : 9000);            // a jump too long for one byte
+			if (j === 17 && x === 9) return value + (k % 3 ? -9000 : 9000);            // a jump too long for a small number
 			return value + Math.floor(roll() * 9) - 4 + (k % 3 === 0 ? j % 7 : 0);
 		}));
-		const { hd, part } = written(faces, nv, rest, frames);
+		const { hd, part, big } = written(faces, nv, rest, frames);
+		expect(big.flat().length).toBeGreaterThan(3);
 		expect(read(hd, part)).toEqual(frames.flat());
 	});
 
@@ -83,18 +74,42 @@ describe('a small recording', () => {
 		}
 	});
 
-	it('tells a strip that bends as one from its first three points', () => {
-		// Every point moved by the same plane's step over its flat place: the points told across a triangle miss by a rounding at most.
-		const { faces, nv, rest } = strip(), per = nv * 3, first = Array.from({ length: per }, () => 30000);
+	it('tells flat paper, and paper that bends as one, from its first points', () => {
+		// The first frame is the strip lying flat, the second every point moved by one plane's step over its flat place:
+		// the points told across a triangle miss by a rounding at most, in both.
+		const { faces, nv, rest } = strip(), first: number[] = [];
+		for (let x = 0; x < nv; x++) first.push(Math.round(30000 + 900 * rest[2 * x]), Math.round(20000 + 900 * rest[2 * x + 1]), 500);
 		const next = first.map((value, k) => { const x = Math.floor(k / 3); return x < 21 ? value + Math.round(40 + 300 * rest[2 * x] - 200 * rest[2 * x + 1]) : value; });
-		const { hd, part } = written(faces, nv, rest, [first, next]);
-		const misses = [0, 1, 2].flatMap(k => [...new Int8Array(part('small' + k))]);
-		expect(misses.filter(miss => Math.abs(miss) > 1).length).toBeLessThanOrEqual(9);       // the first three points, on three axes
+		const { hd, part, small } = written(faces, nv, rest, [first, next]);
+		const starts = 6 * 3;           // the points not told across a triangle, on three axes
+		expect(small.flat().filter(miss => Math.abs(miss) > 1).length).toBeLessThanOrEqual(2 * starts);
 		expect(read(hd, part)).toEqual([...first, ...next]);
 	});
 
-	it('walks a mesh without a flat sheet by carrying each triangle over', () => {
-		const { faces, nv } = strip(), { weight, from } = walk(faces, nv, null);
-		for (let x = 0; x < nv; x++) if (from[3 * x + 2] >= 0) expect([weight[3 * x], weight[3 * x + 1], weight[3 * x + 2]]).toEqual([1, 1, -1]);
+	it('writes what it has learnt to expect in little room', () => {
+		// A hundred frames in which one end of the strip creeps by a step: far under a byte a moving point.
+		const { faces, nv, rest } = strip(), per = nv * 3, frames = [Array.from({ length: per }, (_, k) => 1000 + 13 * Math.floor(k / 3))];
+		for (let j = 1; j < 100; j++) frames.push(frames[j - 1].map((value, k) => (Math.floor(k / 3) < 9 && k % 3 === 0 ? value + 1 : value)));
+		const { hd, part, bytes } = written(faces, nv, rest, frames);
+		expect(read(hd, part)).toEqual(frames.flat());
+		expect(bytes).toBeLessThan(400);
+	});
+
+	it('reads the range coder\'s bits back, likely and unlikely ones and plain numbers', () => {
+		const writer = rangeWriter(), roll = dice(3), odds = new Uint16Array(4).fill(1024), sent: number[] = [];
+		for (let i = 0; i < 5000; i++) { const bit = roll() < (i % 4 === 0 ? .5 : .03) ? 1 : 0; sent.push(bit); writer.bit(odds, i % 4, bit); if (i % 97 === 0) { const value = Math.floor(roll() * 128); sent.push(value); writer.direct(7, value); } }
+		const reader = rangeReader(writer.bytes()), back = new Uint16Array(4).fill(1024), got: number[] = [];
+		for (let i = 0; i < 5000; i++) { got.push(reader.bit(back, i % 4, 0)); if (i % 97 === 0) got.push(reader.direct(7, 0)); }
+		expect(got).toEqual(sent);
+	});
+
+	it('unpacks the mesh: triangles from their differences, the flat sheet from its steps', () => {
+		const nf = 3, told = Uint16Array.from([2, 0, 5, 1, 4, 2, 3, 1, 9]);        // first corners 2 2 7; then each one's second and third from its first
+		const hd: Parameters<typeof unpackMesh>[0] = { nv: 20, nf, mesh: { rest: .5, kd: .25, kf: .125 } };
+		const parts: Record<string, ArrayBuffer> = { faces: told.buffer, piece: new Uint8Array(20).buffer, sign: new Int8Array(20).buffer, kc: new Int8Array(20).buffer,
+			rest: Int16Array.from([2, -3]).buffer, kd: Int16Array.from([4]).buffer, kf: Int16Array.from([8]).buffer };
+		unpackMesh(hd, name => parts[name]);
+		expect([...hd.faces]).toEqual([2, 3, 5, 2, 6, 3, 7, 9, 16]);
+		expect([[...hd.rest], [...hd.kd], [...hd.kf]]).toEqual([[1, -1.5], [1], [1]]);
 	});
 });

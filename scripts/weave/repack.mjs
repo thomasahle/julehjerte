@@ -1,13 +1,15 @@
 // node scripts/weave/repack.mjs IN.jhb OUT.jhb [--every K | --under BYTES] [--xy STEP] [--z STEP] [--report]
 //
-// A recording (pack.py's 'JHB1') written small ('JHB2', read by static/weave/unpack.js): the same film on a coarser lattice (a step
-// in plan, a finer one in height, where the layers of paper lie close), only the points that move told, and each one's step told
-// against its neighbours'. --every K keeps every K-th frame (the player draws between frames by a straight line); --under BYTES
+// A recording (pack.py's 'JHB1') written small ('JHB2', read by static/weave/unpack.js, which says how): the same film on a coarser
+// lattice (a step in plan, a finer one in height, where the layers of paper lie close), only the points that move told, each
+// one's step told against its neighbours', all of it through a range coder that knows what the reader knows by then, and the
+// mesh on whole steps. --every K keeps every K-th frame (the player draws between frames by a straight line); --under BYTES
 // takes the smallest K of 1 2 3 4 6 8 whose file is under that. The file is read back with the player's own code and compared
 // with what was meant before it is written. --report writes nothing and prints a line of sizes for every K.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { foretold, frameReader, walk } from '../../static/weave/unpack.js';
+import { codeFrames, frameReader, unpackMesh, walk } from '../../static/weave/unpack.js';
+import { rangeWriter } from './rangeWriter.mjs';
 
 const args = process.argv.slice(2), opt = (name, fallback) => { const i = args.indexOf(name); if (i < 0) return fallback; const [, v] = args.splice(i, 2); return v; };
 const flag = name => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -16,6 +18,25 @@ const XY = Number(opt('--xy', .0064)), Z = Number(opt('--z', .0016)), EVERY = op
 const [input, output] = args, STEPS = [1, 2, 3, 4, 6, 8];
 /** A stored number moves only when the film's is this many steps off, so that paper lying still stays still. */
 const BAND = 2;
+/** The steps the flat sheet's places, the cuts' offsets and the places along a cut are written in (the scene's units; a share of the cut). */
+const MESH = { rest: .0002, kd: .0001, kf: 1 / 8192 };
+
+/** The mesh's sections written small (static/weave/unpack.js, `unpackMesh`, reads them): what goes in the file. */
+function meshSections({ hd, sections }) {
+	for (const name of ['faces', 'piece', 'sign', 'rest', 'kc', 'kd', 'kf']) if (!sections[name]) throw new Error(`the recording has no ${name}`);
+	if (!hd.film) throw new Error('the recording has no film settings');
+	const own = name => new Uint8Array(sections[name]).buffer;
+	const faces = hd.idx === 2 ? new Uint16Array(own('faces')) : new Uint32Array(own('faces')), nf = faces.length / 3, triangles = [];
+	// Each triangle from its lowest corner on, the same way round; the triangles by that corner.
+	for (let t = 0; t < nf; t++) { const v = [faces[3 * t], faces[3 * t + 1], faces[3 * t + 2]], k = v.indexOf(Math.min(...v)); triangles.push([v[k], v[(k + 1) % 3], v[(k + 2) % 3]]); }
+	triangles.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
+	const told = hd.nv > 65535 ? new Uint32Array(3 * nf) : new Uint16Array(3 * nf);
+	triangles.forEach((v, t) => { told[t] = v[0] - (t ? triangles[t - 1][0] : 0); told[nf + t] = v[1] - v[0]; told[2 * nf + t] = v[2] - v[0]; });
+	const steps = (name, size) => { const from = new Float32Array(own(name)), to = new Int16Array(from.length);
+		from.forEach((v, i) => { const w = Math.round(v / size); if (w < -32768 || w > 32767) throw new Error(`${name} does not fit its steps`); to[i] = w; });
+		return Buffer.from(to.buffer); };
+	return { faces: Buffer.from(told.buffer), piece: sections.piece, sign: sections.sign, rest: steps('rest', MESH.rest), kc: sections.kc, kd: steps('kd', MESH.kd), kf: steps('kf', MESH.kf) };
+}
 
 /** A 'JHB1' recording: its header, its sections' bytes, its frames as scene positions. */
 function read(file) {
@@ -55,42 +76,27 @@ function pack(film, every) {
 			if (Q[i] < 0 || Q[i] > 65535) throw new Error('a position off the lattice');
 			off[k % 3] = Math.max(off[k % 3], Math.abs(min[k % 3] + q[k % 3] * Q[i] - P[i]));
 		}
-	const faces = hd.idx === 2 ? new Uint16Array(new Uint8Array(sections.faces).buffer) : new Uint32Array(new Uint8Array(sections.faces).buffer);
-	const rest = sections.rest && hd.film ? new Float32Array(new Uint8Array(sections.rest).buffer) : null;
-	const { order, from, weight } = walk(faces, nv, rest), row = Math.ceil(nv / 8), bits = new Uint8Array((m - 1) * row);
-	const small = [[], [], []], big = [[], [], []], step = new Int32Array(per);
-	let moving = 0;
-	for (let j = 1; j < m; j++) {
-		const a = (j - 1) * per, b = j * per, line = (j - 1) * row;
-		for (let k = 0; k < per; k++) step[k] = Q[b + k] - Q[a + k];
-		for (let i = 0; i < nv; i++) {
-			const x = order[i];
-			if (!step[3 * x] && !step[3 * x + 1] && !step[3 * x + 2]) continue;
-			bits[line + (i >> 3)] |= 1 << (i & 7);
-			moving++;
-			for (let axis = 0; axis < 3; axis++) {
-				const miss = step[3 * x + axis] - foretold(step, from, weight, x, axis);
-				if (miss > -128 && miss < 128) small[axis].push(miss);
-				else { if (miss < -32768 || miss > 32767) throw new Error('a step too long to write'); small[axis].push(-128); big[axis].push(miss); }
-			}
-		}
-	}
-	const first = new Uint16Array(per);
-	for (let k = 0; k < per; k++) first[k] = Q[k];
+	// The mesh as the reader will have it (the triangles in their written order, the flat sheet on its steps): the walk is over that one.
+	const packed = meshSections(film), mesh = { nv, nf: hd.nf, mesh: MESH };
+	unpackMesh(mesh, name => new Uint8Array(packed[name]).buffer);
+	// The frames, through the range coder: the one routine the reader runs too (static/weave/unpack.js). The first frame's steps are from nothing.
+	const walked = { nv, ...walk(mesh.faces, nv, mesh.rest) }, step = new Int32Array(per), writer = rangeWriter(), big = [[], [], []];
+	const truth = j => { const b = j * per, a = b - per; for (let k = 0; k < per; k++) step[k] = Q[b + k] - (j ? Q[a + k] : 0); return step; };
+	const moving = codeFrames(writer, walked, m, { bits: new Uint8Array(m * Math.ceil(nv / 8)), small: [[], [], []], big }, truth), coded = writer.bytes();
 	const body = [], at = {};
 	let length = 0;
 	const add = (name, bytes) => { const pad = (4 - length % 4) % 4; if (pad) { body.push(Buffer.alloc(pad)); length += pad; } at[name] = [length, bytes.length]; body.push(bytes); length += bytes.length; };
-	for (const [name, bytes] of Object.entries(sections)) add(name, bytes);
-	add('first', Buffer.from(first.buffer));
-	add('bits', Buffer.from(bits.buffer));
-	for (let k = 0; k < 3; k++) { add('small' + k, Buffer.from(Int8Array.from(small[k]).buffer)); add('big' + k, Buffer.from(Int16Array.from(big[k]).buffer)); }
-	const whole = Buffer.concat(body), span = hd.span ?? (hd.nframes - 1) / hd.fps;
-	const head = { ...hd, nframes: m, fps: m > 1 ? (m - 1) / span : hd.fps, span, q, min, sections: at, body: whole.length };
+	for (const [name, bytes] of Object.entries(packed)) add(name, bytes);
+	add('coded', Buffer.from(coded.buffer));
+	for (let k = 0; k < 3; k++) add('big' + k, Buffer.from(Int32Array.from(big[k]).buffer));
+	const span = hd.span ?? (hd.nframes - 1) / hd.fps;
+	const head = { ...hd, nframes: m, fps: m > 1 ? (m - 1) / span : hd.fps, span, q, min, mesh: MESH, moves: moving, sections: at };
+	delete head.idx;
 	let json = Buffer.from(JSON.stringify(head));
 	json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, ' ')]);
 	const size = Buffer.alloc(4);
 	size.writeUInt32LE(json.length);
-	const file = Buffer.concat([Buffer.from('JHB2', 'latin1'), size, json, zlib.deflateSync(whole, { level: 9 })]);
+	const file = Buffer.concat([Buffer.from('JHB2', 'latin1'), size, zlib.deflateSync(Buffer.concat([json, ...body]), { level: 9 })]);
 	return { file, Q, m, off, moving, head, between: every > 1 ? between(film, Q, m, min, q) : null };
 }
 
@@ -117,11 +123,9 @@ function between({ hd, lattice }, Q, m, min, q) {
 
 /** The file read back as the player reads it: an error unless its frames are the ones meant. */
 function check({ file, Q, m }) {
-	const hl = file.readUInt32LE(4), hd = JSON.parse(file.toString('utf8', 8, 8 + hl)), body = zlib.inflateSync(file.subarray(8 + hl));
-	if (body.length !== hd.body) throw new Error('the body is not as long as its header says');
-	const part = name => { const [at, length] = hd.sections[name]; return new Uint8Array(body.subarray(at, at + length)).buffer; };
-	hd.faces = hd.idx === 2 ? new Uint16Array(part('faces')) : new Uint32Array(part('faces'));
-	hd.rest = hd.film && hd.sections.rest ? new Float32Array(part('rest')) : null;
+	const hl = file.readUInt32LE(4), whole = zlib.inflateSync(file.subarray(8)), hd = JSON.parse(whole.toString('utf8', 0, hl));
+	const part = name => { const [at, length] = hd.sections[name]; return new Uint8Array(whole.subarray(hl + at, hl + at + length)).buffer; };
+	unpackMesh(hd, part);
 	if (hd.nframes !== m) throw new Error('read back with another number of frames');
 	const back = frameReader(hd, part), per = hd.nv * 3;
 	const same = k => { back.pair(k); const next = Math.min(m - 1, k + 1); for (let i = 0; i < per; i++) if (back.a[i] !== Q[k * per + i] || back.b[i] !== Q[next * per + i]) throw new Error(`read back wrong at frame ${k}`); };
