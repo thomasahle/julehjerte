@@ -109,11 +109,6 @@
 			 */
 			panelExtra?: Snippet;
 			/**
-			 * A trial (`?loupe=1` on the editor's address): while a finger drags a cut or one of its points, the
-			 * place under the finger is shown enlarged in a round glass lifted clear of it.
-			 */
-			touchLoupe?: boolean;
-			/**
 			 * One more notice for the stack above the heart, over the ones this
 			 * component raises itself. The editor route uses it for the "continue
 			 * your draft?" prompt. This component supplies the notice box, so an
@@ -155,7 +150,6 @@
 			notice,
 			initialPattern = undefined,
 			initialEscherTab = false,
-			touchLoupe = false,
 			onFingersChange
 		}: Props = $props();
 
@@ -2678,7 +2672,7 @@
 
 	/** The glass's radius and how far it is lifted off the finger, in screen pixels, and how much it enlarges. */
 	const LOUPE_RADIUS_PX = 58, LOUPE_LIFT_PX = 104, LOUPE_ZOOM = 2.2;
-	/** The glass while a finger drags (`touchLoupe`), in the drawing's own units: what it looks at, where it is, its radius. */
+	/** The glass while a finger or a pen drags, in the drawing's own units: what it looks at, where it is, its radius. */
 	let loupe = $state<{ x: number; y: number; cx: number; cy: number; r: number } | null>(null);
 	function showLoupe(e: PointerEvent) {
 		const ctm = svgEl?.getScreenCTM?.();
@@ -2958,7 +2952,7 @@
 		if (multiTouch) return;
 		if (activePointerId == null || e.pointerId !== activePointerId) return;
 		if (!dragTarget) return;
-		if (touchLoupe && e.pointerType !== 'mouse') showLoupe(e);
+		if (e.pointerType !== 'mouse') showLoupe(e);
 		const p = localPointFromClient(e.clientX, e.clientY);
 		if (!p) return;
 		dragTo(p);
@@ -4162,7 +4156,7 @@
 						<rect x={BASE_CANVAS_SIZE / 4} y={BASE_CANVAS_SIZE / 4} width={BASE_CANVAS_SIZE / 2} height={BASE_CANVAS_SIZE / 2} fill="#eee" />
 					{/if}
 					{#if loupe && weaveData}
-						<!-- The glass (`touchLoupe`): the drawing itself once more, enlarged about the place under the finger,
+						<!-- The glass over a finger's drag: the drawing itself once more, enlarged about the place under the finger,
 						     so it shows the drag as it goes. It takes no touch. -->
 						<g class="loupe" pointer-events="none" aria-hidden="true">
 							<defs>
@@ -4532,7 +4526,7 @@
 			height: 100%;
 		}
 
-		/* The glass shown over a finger's drag (the `touchLoupe` trial). */
+		/* The glass shown over a finger's drag. */
 		.loupe-ground {
 			fill: var(--sky);
 		}

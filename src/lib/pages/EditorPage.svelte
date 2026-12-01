@@ -123,10 +123,9 @@
     fromSession: boolean;
     isEditMode: boolean;
     escher: boolean;
-    loupe: boolean;
   } {
     if (!browser) {
-      return { design: null, fromId: null, fromSession: false, isEditMode: false, escher: false, loupe: false };
+      return { design: null, fromId: null, fromSession: false, isEditMode: false, escher: false };
     }
     const query = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -147,9 +146,7 @@
       fromSession,
       isEditMode: design !== null && get('edit') === 'true',
       // `/editor/escher/`, or an older link's `?tab=escher`, opens Tegn on that tab.
-      escher: escherPage || get('tab') === 'escher',
-      // A trial: `?loupe=1` shows a magnifying glass over a finger's drag (PaperHeart's `touchLoupe`).
-      loupe: get('loupe') === '1'
+      escher: escherPage || get('tab') === 'escher'
     };
   }
 
@@ -159,8 +156,7 @@
     fromId: urlFromId,
     fromSession: urlFromSession,
     isEditMode: urlEditMode,
-    escher: urlEscher,
-    loupe: urlLoupe
+    escher: urlEscher
   } = getEditorUrlInput();
 
   // The heart Mal found, taken exactly once, before the first render so the
@@ -961,7 +957,6 @@
         initialWeaveParity={currentWeaveParity}
         initialPattern={currentPattern}
         initialEscherTab={urlEscher}
-        touchLoupe={urlLoupe}
         panelExtra={isNarrow ? undefined : heartPanels}
         notice={pendingDraft ? draftNotice : undefined}
       />
