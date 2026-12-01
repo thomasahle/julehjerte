@@ -82,7 +82,10 @@ function pack(film, every) {
 	// The frames, through the range coder: the one routine the reader runs too (static/weave/unpack.js). The first frame's steps are from nothing.
 	const walked = { nv, ...walk(mesh.faces, nv, mesh.rest) }, step = new Int32Array(per), writer = rangeWriter(), big = [[], [], []];
 	const truth = j => { const b = j * per, a = b - per; for (let k = 0; k < per; k++) step[k] = Q[b + k] - (j ? Q[a + k] : 0); return step; };
-	const moving = codeFrames(writer, walked, m, { bits: new Uint8Array(m * Math.ceil(nv / 8)), small: [[], [], []], big }, truth), coded = writer.bytes();
+	const coding = codeFrames(writer, walked, m, { bits: new Uint8Array(m * Math.ceil(nv / 8)), small: [[], [], []], big }, truth);
+	let turn = coding.next();
+	while (!turn.done) turn = coding.next();
+	const moving = turn.value, coded = writer.bytes();
 	const body = [], at = {};
 	let length = 0;
 	const add = (name, bytes) => { const pad = (4 - length % 4) % 4; if (pad) { body.push(Buffer.alloc(pad)); length += pad; } at[name] = [length, bytes.length]; body.push(bytes); length += bytes.length; };
@@ -122,12 +125,12 @@ function between({ hd, lattice }, Q, m, min, q) {
 }
 
 /** The file read back as the player reads it: an error unless its frames are the ones meant. */
-function check({ file, Q, m }) {
+async function check({ file, Q, m }) {
 	const hl = file.readUInt32LE(4), whole = zlib.inflateSync(file.subarray(8)), hd = JSON.parse(whole.toString('utf8', 0, hl));
 	const part = name => { const [at, length] = hd.sections[name]; return new Uint8Array(whole.subarray(hl + at, hl + at + length)).buffer; };
 	unpackMesh(hd, part);
 	if (hd.nframes !== m) throw new Error('read back with another number of frames');
-	const back = frameReader(hd, part), per = hd.nv * 3;
+	const back = await frameReader(hd, part), per = hd.nv * 3;
 	const same = k => { back.pair(k); const next = Math.min(m - 1, k + 1); for (let i = 0; i < per; i++) if (back.a[i] !== Q[k * per + i] || back.b[i] !== Q[next * per + i]) throw new Error(`read back wrong at frame ${k}`); };
 	// As the film plays, frame after frame; then as a visitor drags the film's slider, here and there.
 	for (let k = 0; k < m; k++) same(k);
@@ -138,7 +141,7 @@ const film = read(input), SQ = film.hd.film?.SQ ?? 3, ZI = film.hd.film?.ZI ?? .
 const told = made => `${made.m} frames, ${made.file.length} bytes; at most ${(Math.hypot(made.off[0], made.off[1]) * px).toFixed(2)} px off in plan (of a 400 px heart), ${(made.off[2] / ZI).toFixed(2)} of the layer gap in height`
 	+ (made.between ? `; between kept frames 999 of 1000 points within ${(made.between.most * px).toFixed(1)} px, the farthest ${(made.between.worst * px).toFixed(0)} px` : '');
 if (REPORT) {
-	const all = STEPS.map(every => { const made = pack(film, every); check(made); return made; });
+	const all = []; for (const every of STEPS) { const made = pack(film, every); await check(made); all.push(made); }
 	console.log(JSON.stringify({ file: input.split('/').pop(), bytes: film.bytes, nv: film.hd.nv, nframes: film.hd.nframes, fps: film.hd.fps, rest: !!(film.sections.rest && film.hd.film),
 		sizes: Object.fromEntries(STEPS.map((every, k) => [every, all[k].file.length])), between: Object.fromEntries(STEPS.map((every, k) => [every, all[k].between && [Number((all[k].between.most * px).toFixed(2)), Number((all[k].between.worst * px).toFixed(1))]])) }));
 } else {
@@ -147,7 +150,7 @@ if (REPORT) {
 		made = pack(film, every);
 		if (!UNDER || made.file.length < Number(UNDER)) break;
 	}
-	check(made);
+	await check(made);
 	fs.writeFileSync(output, made.file);
 	console.log(`${output}: ${film.hd.nframes} frames, ${film.bytes} bytes -> ${told(made)}`);
 }

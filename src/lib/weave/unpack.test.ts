@@ -10,7 +10,10 @@ function written(faces: Uint16Array, nv: number, rest: Float32Array, frames: num
 	const per = nv * 3, mesh = { nv, ...walk(faces, nv, rest) }, writer = rangeWriter(), big: number[][] = [[], [], []], step = new Int32Array(per);
 	const truth = (k: number) => { for (let i = 0; i < per; i++) step[i] = frames[k][i] - (k ? frames[k - 1][i] : 0); return step; };
 	const small: number[][] = [[], [], []];
-	const moves = codeFrames(writer, mesh, frames.length, { bits: new Uint8Array(frames.length * Math.ceil(nv / 8)), small, big }, truth);
+	const coding = codeFrames(writer, mesh, frames.length, { bits: new Uint8Array(frames.length * Math.ceil(nv / 8)), small, big }, truth);
+	let turn = coding.next();
+	while (!turn.done) turn = coding.next();
+	const moves = turn.value;
 	const coded = writer.bytes(), parts: Record<string, ArrayBuffer> = { coded: coded.buffer as ArrayBuffer };
 	for (let k = 0; k < 3; k++) parts['big' + k] = Int32Array.from(big[k]).buffer;
 	return { hd: { nv, nframes: frames.length, moves, check: lastFrameCheck(frames[frames.length - 1]), faces, rest }, part: (name: string) => parts[name], small, big, bytes: coded.length };
@@ -27,8 +30,8 @@ function strip() {
 }
 
 /** Every frame of a written recording, read in order. */
-function read(hd: Parameters<typeof frameReader>[0], part: (name: string) => ArrayBuffer): number[] {
-	const reader = frameReader(hd, part, 4), all: number[] = [];
+async function read(hd: Parameters<typeof frameReader>[0], part: (name: string) => ArrayBuffer): Promise<number[]> {
+	const reader = await frameReader(hd, part, 4), all: number[] = [];
 	for (let k = 0; k < hd.nframes; k++) { reader.pair(k); all.push(...reader.a); }
 	return all;
 }
@@ -51,7 +54,7 @@ describe('a small recording', () => {
 		for (const x of wide) expect([...weight.subarray(FIT * x, FIT * x + FIT)].reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 4);
 	});
 
-	it('reads back the frames that were written: still points, a frame where nothing moves, a long jump', () => {
+	it('reads back the frames that were written: still points, a frame where nothing moves, a long jump', async () => {
 		const { faces, nv, rest } = strip(), roll = dice(7), per = nv * 3;
 		const frames = [Array.from({ length: per }, () => 20000 + Math.floor(roll() * 20000))];
 		for (let j = 1; j < 40; j++) frames.push(frames[j - 1].map((value, k) => {
@@ -62,14 +65,14 @@ describe('a small recording', () => {
 		}));
 		const { hd, part, big } = written(faces, nv, rest, frames);
 		expect(big.flat().length).toBeGreaterThan(3);
-		expect(read(hd, part)).toEqual(frames.flat());
+		expect(await read(hd, part)).toEqual(frames.flat());
 	});
 
-	it('gives any frame and the one after it, whatever was asked for before', () => {
+	it('gives any frame and the one after it, whatever was asked for before', async () => {
 		const { faces, nv, rest } = strip(), roll = dice(11), per = nv * 3;
 		const frames = [Array.from({ length: per }, () => 100 + Math.floor(roll() * 60000))];
 		for (let j = 1; j < 50; j++) frames.push(frames[j - 1].map((value, k) => ((Math.floor(k / 3) * 5 + j) % 3 ? (value + Math.floor(roll() * 400) - 200 + 65536) % 65536 : value)));
-		const { hd, part } = written(faces, nv, rest, frames), reader = frameReader(hd, part, 8);
+		const { hd, part } = written(faces, nv, rest, frames), reader = await frameReader(hd, part, 8);
 		// Played, stepped back, dragged far, the last frame (its own neighbour), and the first again.
 		for (const k of [0, 1, 2, 3, 2, 40, 41, 17, 16, 49, 48, 49, 0, 33, 9, 8, 7, 49, 0]) {
 			reader.pair(k);
@@ -78,7 +81,7 @@ describe('a small recording', () => {
 		}
 	});
 
-	it('tells flat paper, and paper that bends as one, from its first points', () => {
+	it('tells flat paper, and paper that bends as one, from its first points', async () => {
 		// The first frame is the strip lying flat, the second every point moved by one plane's step over its flat place:
 		// the points told across a triangle miss by a rounding at most, in both.
 		const { faces, nv, rest } = strip(), first: number[] = [];
@@ -87,24 +90,36 @@ describe('a small recording', () => {
 		const { hd, part, small } = written(faces, nv, rest, [first, next]);
 		const starts = 6 * 3;           // the points not told across a triangle, on three axes
 		expect(small.flat().filter(miss => Math.abs(miss) > 1).length).toBeLessThanOrEqual(2 * starts);
-		expect(read(hd, part)).toEqual([...first, ...next]);
+		expect(await read(hd, part)).toEqual([...first, ...next]);
 	});
 
-	it('refuses a recording that does not end as it was written', () => {
+	it('refuses a recording that does not end as it was written', async () => {
 		const { faces, nv, rest } = strip(), per = nv * 3, frames = [Array.from({ length: per }, (_, k) => 500 + k), Array.from({ length: per }, (_, k) => 507 + 2 * k)];
 		const { hd, part } = written(faces, nv, rest, frames);
-		expect(() => frameReader({ ...hd, check: hd.check + 1 }, part)).toThrow(/not read as it was written/);
+		await expect(frameReader({ ...hd, check: hd.check + 1 }, part)).rejects.toThrow(/not read as it was written/);
 		// A flat sheet moved a hair: other weights, another film.
 		const moved = Float32Array.from(rest, (v, i) => (i === 20 ? v + .03 : v));
-		expect(() => frameReader({ ...hd, rest: moved }, part)).toThrow(/not read as it was written/);
+		await expect(frameReader({ ...hd, rest: moved }, part)).rejects.toThrow(/not read as it was written/);
 	});
 
-	it('writes what it has learnt to expect in little room', () => {
+	it('lays a recording out a little at a time, giving the page its turn', async () => {
+		const { faces, nv, rest } = strip(), roll = dice(5), per = nv * 3, frames = [Array.from({ length: per }, () => 1000 + Math.floor(roll() * 5000))];
+		for (let j = 1; j < 400; j++) frames.push(frames[j - 1].map(value => value + Math.floor(roll() * 5) - 2));
+		const { hd, part } = written(faces, nv, rest, frames);
+		let turns = 0;
+		const timer = setInterval(() => turns++, 0), reader = await frameReader(hd, part, 16, 0);
+		clearInterval(timer);
+		expect(turns).toBeGreaterThan(3);
+		reader.pair(399);
+		expect([...reader.a]).toEqual(frames[399]);
+	});
+
+	it('writes what it has learnt to expect in little room', async () => {
 		// A hundred frames in which one end of the strip creeps by a step: far under a byte a moving point.
 		const { faces, nv, rest } = strip(), per = nv * 3, frames = [Array.from({ length: per }, (_, k) => 1000 + 13 * Math.floor(k / 3))];
 		for (let j = 1; j < 100; j++) frames.push(frames[j - 1].map((value, k) => (Math.floor(k / 3) < 9 && k % 3 === 0 ? value + 1 : value)));
 		const { hd, part, bytes } = written(faces, nv, rest, frames);
-		expect(read(hd, part)).toEqual(frames.flat());
+		expect(await read(hd, part)).toEqual(frames.flat());
 		expect(bytes).toBeLessThan(400);
 	});
 

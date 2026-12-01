@@ -63,7 +63,7 @@ function parse(buf){var dv=new DataView(buf),hl=dv.getUint32(4,true);
   // a small recording: the header and the sections are deflated together, the lattice has a step for each axis, and the frames are read as they are shown
   if(dv.getUint8(3)===50)return inflate(new Uint8Array(buf,8)).then(function(raw){var hd=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,0,hl))),s=hd.sections;
     function part(n){return raw.slice(hl+s[n][0],hl+s[n][0]+s[n][1]);}
-    unpackMesh(hd,part);hd.frames=frameReader(hd,part);return hd;});
+    unpackMesh(hd,part);return frameReader(hd,part).then(function(fr){hd.frames=fr;return hd;});});
   var hd=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hl))),base=8+hl,s=hd.sections;
   function part(n){return buf.slice(base+s[n][0],base+s[n][0]+s[n][1]);}
   hd.faces=hd.idx===2?new Uint16Array(part('faces')):new Uint32Array(part('faces'));hd.piece=new Uint8Array(part('piece'));hd.sign=s.sign?new Int8Array(part('sign')):new Int8Array(hd.nv);

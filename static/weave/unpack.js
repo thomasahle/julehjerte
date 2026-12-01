@@ -213,14 +213,17 @@ function codeMiss(coder, odds, setting, way, value) {
  * The frames, written or read: for each, which points move (a bit for each run of 32 points in the walk's order, then one for
  * each point of a run that has any), and each moving point's misses. A reader fills `plain` (`bits`: a row a frame; `small`:
  * room for every moving point; `big` given); a writer is handed each frame's steps by `truth(k)` (the first frame's from
- * nothing) and fills `plain` as well, `big` too. Gives the number of moving points, all frames together.
+ * nothing) and fills `plain` as well, `big` too. After each frame `seen` hears which points moved (`list`, `count` of them) and
+ * by how much (`step`), and where the misses stand (`at`, `bigAt`); then the routine yields, so that a caller can do a little
+ * at a time. Returns the number of moving points, all frames together.
  * @param {Coder} coder
  * @param {{ nv: number, order: Uint32Array, from: Int32Array, weight: Float64Array }} mesh
  * @param {number} n the number of frames
  * @param {{ bits: Uint8Array, small: (Int8Array | number[])[], big: (Int32Array | number[])[] }} plain
  * @param {((k: number) => Int32Array) | null} truth
+ * @param {(k: number, list: Uint32Array, count: number, step: Int32Array, at: number[], bigAt: number[]) => void} [seen]
  */
-export function codeFrames(coder, { nv, order, from, weight }, n, plain, truth) {
+export function* codeFrames(coder, { nv, order, from, weight }, n, plain, truth, seen) {
 	const row = Math.ceil(nv / 8), per = nv * 3, runs = Math.ceil(nv / RUN);
 	const runOdds = new Uint16Array(4).fill(EVEN), pointOdds = new Uint16Array(16).fill(EVEN), missOdds = new Uint16Array(SETTINGS * SHAPE).fill(EVEN);
 	// By point: this frame's steps so far, whether it moves in this frame. By its place in the walk: whether it moved in the frame before.
@@ -249,7 +252,7 @@ export function codeFrames(coder, { nv, order, from, weight }, n, plain, truth) 
 				let earlier = 0;
 				for (let axis = 0; axis < 3; axis++) {
 					let near = 0;
-					for (let at = x * FIT, end = at + FIT; at < end && from[at] >= 0; at++) near = Math.max(near, Math.abs(step[3 * from[at] + axis]));
+					for (let p = x * FIT, stop = p + FIT; p < stop && from[p] >= 0; p++) near = Math.max(near, Math.abs(step[3 * from[p] + axis]));
 					const told = foretold(step, from, weight, x, axis), was = before[j + axis];
 					const setting = (((axis * 7 + band(near)) * 7 + (was >= 0 ? was : 3 - was)) * 3 + (earlier > 2 ? 2 : earlier)) * 7 + band(Math.abs(told));
 					let miss;
@@ -266,9 +269,11 @@ export function codeFrames(coder, { nv, order, from, weight }, n, plain, truth) 
 				}
 			}
 		}
+		if (seen) seen(k, list, count, step, at, bigAt);
 		for (let i = 0; i < countBefore; i++) { const j = 3 * listBefore[i]; before[j] = before[j + 1] = before[j + 2] = 0; }
 		for (let i = 0; i < count; i++) { const x = list[i], j = 3 * x; step[j] = step[j + 1] = step[j + 2] = 0; moves[x] = 0; }
 		[before, now, listBefore, list, countBefore] = [now, before, list, listBefore, count];
+		yield k;
 	}
 	return at[0];
 }
@@ -288,24 +293,38 @@ export function lastFrameCheck(frame) {
  * numbers each; the last frame twice at the end). The film is never unpacked whole (a long one is 280 MB that way): which
  * points move and their misses are laid out plain, once, from the coded ones; every `every`-th frame is kept with its place in
  * them, and a frame is reached from the nearest of those, or from the frame before it, which is what playing asks for.
- * Throws where the last frame is not the one the packer wrote (`check`, `lastFrameCheck`).
+ * Laying them out takes a third of a second to a second: it is done a little at a time (`slice` milliseconds, then the page
+ * gets its turn), so that the page does not stand still meanwhile.
  * `part(name)` gives a section's bytes (an ArrayBuffer of its own); `hd` has the mesh read already (`unpackMesh`).
+ * Fails where the last frame is not the one the packer wrote (`check`, `lastFrameCheck`).
  * @param {{ nv: number, nframes: number, moves: number, check: number, faces: Uint16Array | Uint32Array, rest: Float32Array }} hd
  * @param {(name: string) => ArrayBuffer} part
  * @param {number} [every]
+ * @param {number} [slice]
  */
-export function frameReader(hd, part, every = 16) {
+export async function frameReader(hd, part, every = 16, slice = 30) {
 	const nv = hd.nv, n = hd.nframes, per = nv * 3, row = Math.ceil(nv / 8);
 	const { order, from, weight } = walk(hd.faces, nv, hd.rest), big = [0, 1, 2].map(k => new Int32Array(part('big' + k)));
 	const bits = new Uint8Array(n * row), small = [0, 1, 2].map(() => new Int8Array(hd.moves));
-	codeFrames(rangeReader(new Uint8Array(part('coded'))), { nv, order, from, weight }, n, { bits, small, big }, null);
-	const step = new Int32Array(per), moved = new Uint32Array(nv);
 	/** A frame (the one before the first is nothing, at -1) and where the plain misses stand after it. @typedef {{ k: number, frame: Uint16Array, at: number[], bigAt: number[] }} Place */
 	const copy = (/** @type {Place} */ to, /** @type {Place} */ of) => {
 		to.k = of.k; to.frame.set(of.frame);
 		for (let axis = 0; axis < 3; axis++) { to.at[axis] = of.at[axis]; to.bigAt[axis] = of.bigAt[axis]; }
 	};
 	const place = () => ({ k: -1, frame: new Uint16Array(per), at: [0, 0, 0], bigAt: [0, 0, 0] });
+	const a = place(), b = place(), /** @type {Place[]} */ marks = [];
+	// The coded frames laid out plain, and every `every`-th frame kept on the way.
+	const frames = codeFrames(rangeReader(new Uint8Array(part('coded'))), { nv, order, from, weight }, n, { bits, small, big }, null, (k, list, count, step, at, bigAt) => {
+		for (let i = 0; i < count; i++) { const j = 3 * list[i]; a.frame[j] += step[j]; a.frame[j + 1] += step[j + 1]; a.frame[j + 2] += step[j + 2]; }
+		a.k = k;
+		for (let axis = 0; axis < 3; axis++) { a.at[axis] = at[axis]; a.bigAt[axis] = bigAt[axis]; }
+		if (k % every === 0) { const mark = place(); copy(mark, a); marks.push(mark); }
+	});
+	for (let since = Date.now(); !frames.next().done; ) if (Date.now() - since >= slice) { await new Promise(resolve => setTimeout(resolve, 0)); since = Date.now(); }
+	// Read otherwise than it was written (a browser whose numbers differ from the packer's in some last digit, a damaged file): say so,
+	// and no film of scrambled paper is shown.
+	if (lastFrameCheck(a.frame) !== hd.check) throw new Error('the recording was not read as it was written');
+	const step = new Int32Array(per), moved = new Uint32Array(nv);
 	/** The next frame, in place. */
 	const advance = (/** @type {Place} */ p) => {
 		const line = (p.k + 1) * row, frame = p.frame;
@@ -327,14 +346,6 @@ export function frameReader(hd, part, every = 16) {
 		}
 		p.k++;
 	};
-	const a = place(), b = place(), marks = [];
-	for (let k = 0; k < n; k++) {
-		advance(a);
-		if (k % every === 0) { const mark = place(); copy(mark, a); marks.push(mark); }
-	}
-	// Read otherwise than it was written (a browser whose numbers differ from the packer's in some last digit, a damaged file): say so,
-	// and no film of scrambled paper is shown.
-	if (lastFrameCheck(a.frame) !== hd.check) throw new Error('the recording was not read as it was written');
 	copy(a, marks[0]);
 	copy(b, a);
 	if (n > 1) advance(b);
