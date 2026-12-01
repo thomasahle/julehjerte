@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foretold, unpackFrames, walk } from '../../../static/weave/unpack.js';
+import { foretold, frameReader, walk } from '../../../static/weave/unpack.js';
 
 /**
  * A small recording's frames ('JHB2'), written here as scripts/weave/repack.mjs writes them and read
@@ -36,6 +36,13 @@ function strip() {
 	return { faces: Uint16Array.from(faces), nv: 24, rest: Float32Array.from(rest) };
 }
 
+/** Every frame of a written recording, read in order. */
+function read(hd: Parameters<typeof frameReader>[0], part: (name: string) => ArrayBuffer): number[] {
+	const reader = frameReader(hd, part, 4), all: number[] = [];
+	for (let k = 0; k < hd.nframes; k++) { reader.pair(k); all.push(...reader.a); }
+	return all;
+}
+
 /** The same whole numbers every run. */
 function dice(seed: number) {
 	return () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -59,9 +66,21 @@ describe('a small recording', () => {
 			if (j === 17 && x === 9) return value + (k % 3 ? -9000 : 9000);            // a jump too long for one byte
 			return value + Math.floor(roll() * 9) - 4 + (k % 3 === 0 ? j % 7 : 0);
 		}));
-		const { hd, part } = written(faces, nv, rest, frames), back = unpackFrames(hd, part);
-		expect(back).toHaveLength(frames.length * per);
-		expect([...back]).toEqual(frames.flat());
+		const { hd, part } = written(faces, nv, rest, frames);
+		expect(read(hd, part)).toEqual(frames.flat());
+	});
+
+	it('gives any frame and the one after it, whatever was asked for before', () => {
+		const { faces, nv, rest } = strip(), roll = dice(11), per = nv * 3;
+		const frames = [Array.from({ length: per }, () => 100 + Math.floor(roll() * 60000))];
+		for (let j = 1; j < 50; j++) frames.push(frames[j - 1].map((value, k) => ((Math.floor(k / 3) * 5 + j) % 3 ? (value + Math.floor(roll() * 400) - 200 + 65536) % 65536 : value)));
+		const { hd, part } = written(faces, nv, rest, frames), reader = frameReader(hd, part, 8);
+		// Played, stepped back, dragged far, the last frame (its own neighbour), and the first again.
+		for (const k of [0, 1, 2, 3, 2, 40, 41, 17, 16, 49, 48, 49, 0, 33, 9, 8, 7, 49, 0]) {
+			reader.pair(k);
+			expect([...reader.a]).toEqual(frames[k]);
+			expect([...reader.b]).toEqual(frames[Math.min(49, k + 1)]);
+		}
 	});
 
 	it('tells a strip that bends as one from its first three points', () => {
@@ -71,7 +90,7 @@ describe('a small recording', () => {
 		const { hd, part } = written(faces, nv, rest, [first, next]);
 		const misses = [0, 1, 2].flatMap(k => [...new Int8Array(part('small' + k))]);
 		expect(misses.filter(miss => Math.abs(miss) > 1).length).toBeLessThanOrEqual(9);       // the first three points, on three axes
-		expect([...unpackFrames(hd, part)]).toEqual([...first, ...next]);
+		expect(read(hd, part)).toEqual([...first, ...next]);
 	});
 
 	it('walks a mesh without a flat sheet by carrying each triangle over', () => {

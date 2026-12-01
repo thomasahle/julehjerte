@@ -11,7 +11,7 @@
  * It lives here, served as it is and loaded when a film is first asked for ($lib/weave/film.ts), like Mal's engine in static/inverse.
  * THREE is three.js r128 (vendor/three.min.js beside this file).
  */
-import {unpackFrames} from './unpack.js?v=1';
+import {frameReader} from './unpack.js?v=2';
 export function createWeaveFilm(THREE,cv,st_,on,opt){
 var PI=Math.PI;
 function sm(t){t=t<0?0:t>1?1:t;return t*t*(3-2*t);}
@@ -66,11 +66,13 @@ function parse(buf){var dv=new DataView(buf),hl=dv.getUint32(4,true),hd=JSON.par
   // a small recording: everything after the header is deflated together, and the lattice has a step for each axis
   if(dv.getUint8(3)===50)return inflate(new Uint8Array(buf,base)).then(function(body){
     function part(n){return body.slice(s[n][0],s[n][0]+s[n][1]);}
-    mesh(part);hd.frames=unpackFrames(hd,part);return hd;});
+    mesh(part);hd.frames=frameReader(hd,part);return hd;});
   function part(n){return buf.slice(base+s[n][0],base+s[n][0]+s[n][1]);}
   mesh(part);hd.q=[hd.q,hd.q,hd.q];
   return inflate(new Uint8Array(part('frames'))).then(function(raw){var b=new Uint8Array(raw),n=hd.nframes*hd.nv*3,fr=new Uint16Array(n),per=hd.nv*3,i;
-    for(i=0;i<per;i++)fr[i]=b[i]|(b[n+i]<<8);for(i=per;i<n;i++)fr[i]=(fr[i-per]+(b[i]|(b[n+i]<<8)))&65535;hd.frames=fr;return hd;});}
+    for(i=0;i<per;i++)fr[i]=b[i]|(b[n+i]<<8);for(i=per;i<n;i++)fr[i]=(fr[i-per]+(b[i]|(b[n+i]<<8)))&65535;
+    // the frames as the small recording's reader gives them: frame k in `a`, the next in `b`
+    hd.frames={a:null,b:null,pair:function(k){var l=Math.min(hd.nframes-1,k+1);this.a=fr.subarray(k*per,k*per+per);this.b=fr.subarray(l*per,l*per+per);}};return hd;});}
 
 /* ---- ribbons: pencil lines, offcuts, the handle ---- */
 function ribbon(nSec,material,parent){
@@ -309,8 +311,9 @@ function updateTools(st){
 var curState=null,P0=null,lastCh=-2;
 /* A film without frames (src/lib/weave/sketch.ts) says where its points are itself. */
 function poseInto(P,t,pk){B.pose(P,t);if(pk>0)for(var j=0,k=0,sg=B.sign;j<P.length;j+=3,k++)if(sg[k]!==0)P[j+2]+=sg[k]*pocket(P[j],P[j+1],pk);}
-function frameInto(P,t,pk){if(B.pose)return poseInto(P,t,pk);var n=B.nframes,f=clamp(t*B.fps,0,n-1),i0=Math.floor(f),i1=Math.min(n-1,i0+1),u=f-i0,per=B.nv*3,a=i0*per,b=i1*per,fr=B.frames,qq=B.q,mn=B.min,sg=B.sign;
-  for(var j=0,k=0;j<per;j+=3,k++){var x=mn[0]+qq[0]*(fr[a+j]+(fr[b+j]-fr[a+j])*u),y=mn[1]+qq[1]*(fr[a+j+1]+(fr[b+j+1]-fr[a+j+1])*u),z=mn[2]+qq[2]*(fr[a+j+2]+(fr[b+j+2]-fr[a+j+2])*u);
+function frameInto(P,t,pk){if(B.pose)return poseInto(P,t,pk);var n=B.nframes,f=clamp(t*B.fps,0,n-1),i0=Math.floor(f),u=f-i0,per=B.nv*3,fr=B.frames,qq=B.q,mn=B.min,sg=B.sign;
+  fr.pair(i0);var a=fr.a,b=fr.b;
+  for(var j=0,k=0;j<per;j+=3,k++){var x=mn[0]+qq[0]*(a[j]+(b[j]-a[j])*u),y=mn[1]+qq[1]*(a[j+1]+(b[j+1]-a[j+1])*u),z=mn[2]+qq[2]*(a[j+2]+(b[j+2]-a[j+2])*u);
     if(pk>0&&sg[k]!==0)z+=sg[k]*pocket(x,y,pk);P[j]=x;P[j+1]=y;P[j+2]=z;}}
 function apply(st){
   var L=st.lay,P=pos.array,j;

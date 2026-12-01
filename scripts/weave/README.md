@@ -23,7 +23,9 @@ at a time and may pass through each other on the way. It never refuses a heart.
   the points that move, each one's step told against its neighbours across the mesh; a quarter of
   the size with every frame kept). `node scripts/weave/repack.mjs IN.jhb OUT.jhb [--every K | --under BYTES]`;
   `--report` prints the sizes for every frame step. It reads its file back with the player's own
-  reader (`static/weave/unpack.js`) before writing it. ON TRIAL (December 2026): four hearts have
+  reader (`static/weave/unpack.js`) before writing it. The player never unpacks such a film whole:
+  it keeps every 16th frame and reads the others as they are shown (the longest film holds 22 MB
+  that way; unpacked it is 280 MB, which is what a recording as pack.py writes it takes). ON TRIAL (December 2026): four hearts have
   small recordings in `static/weave/small` (under 1 MB) and `static/weave/every` (every frame), shown
   with `?film=small` and `?film=every` on the heart's page; the recordings themselves are as before.
 - `viewer.html`: the simulator's own viewer, kept as the reference `static/weave/film.js` (the

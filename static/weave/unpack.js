@@ -1,5 +1,5 @@
 /*
- * The frames of a small recording ('JHB2', written by scripts/weave/repack.mjs), unpacked: for the player (film.js) and for the
+ * The frames of a small recording ('JHB2', written by scripts/weave/repack.mjs), read: for the player (film.js) and for the
  * packer itself, which reads its own file back with this very code before it lets it go.
  *
  * A frame is told as its difference from the one before, and only for the points that moved (`bits`: one bit a point, in the
@@ -91,30 +91,75 @@ export function foretold(step, from, weight, x, axis) {
 }
 
 /**
- * A small recording's frames: nframes x nv x 3 lattice numbers, as the player keeps them. `part(name)` gives a section's bytes
- * (an ArrayBuffer of its own); `hd` has the mesh (`faces`, `rest`) read already.
+ * A small recording's frames, read as they are asked for: `pair(k)` puts frame k in `a` and the one after it in `b` (nv x 3 lattice
+ * numbers each; the last frame twice at the end). The film is never unpacked whole (a long one is 280 MB that way): every
+ * `every`-th frame is kept with its place in the streams, and a frame is reached from the nearest of those, or from the frame
+ * before it, which is what playing asks for. `part(name)` gives a section's bytes (an ArrayBuffer of its own); `hd` has the mesh
+ * (`faces`, `rest`) read already.
  * @param {{ nv: number, nframes: number, faces: Uint16Array | Uint32Array, rest?: Float32Array | null }} hd
  * @param {(name: string) => ArrayBuffer} part
+ * @param {number} [every]
  */
-export function unpackFrames(hd, part) {
-	const nv = hd.nv, n = hd.nframes, per = nv * 3, frames = new Uint16Array(n * per), row = Math.ceil(nv / 8);
-	frames.set(new Uint16Array(part('first')));
+export function frameReader(hd, part, every = 16) {
+	const nv = hd.nv, n = hd.nframes, per = nv * 3, row = Math.ceil(nv / 8);
 	const bits = new Uint8Array(part('bits')), { order, from, weight } = walk(hd.faces, nv, hd.rest);
 	const small = [0, 1, 2].map(k => new Int8Array(part('small' + k))), big = [0, 1, 2].map(k => new Int16Array(part('big' + k)));
-	const at = [0, 0, 0], bigAt = [0, 0, 0], step = new Int32Array(per);
-	for (let k = 1; k < n; k++) {
-		step.fill(0);
-		const line = (k - 1) * row;
+	const step = new Int32Array(per), moved = new Uint32Array(nv);
+	/** A frame and where the streams stand after it. @typedef {{ k: number, frame: Uint16Array, at: number[], bigAt: number[] }} Place */
+	const copy = (/** @type {Place} */ to, /** @type {Place} */ of) => {
+		to.k = of.k; to.frame.set(of.frame);
+		for (let axis = 0; axis < 3; axis++) { to.at[axis] = of.at[axis]; to.bigAt[axis] = of.bigAt[axis]; }
+	};
+	const place = () => ({ k: 0, frame: new Uint16Array(per), at: [0, 0, 0], bigAt: [0, 0, 0] });
+	/** The next frame, in place. */
+	const advance = (/** @type {Place} */ p) => {
+		const line = p.k * row, frame = p.frame;
+		let count = 0;
 		for (let i = 0; i < nv; i++) {
 			if (!(bits[line + (i >> 3)] >> (i & 7) & 1)) continue;
 			const x = order[i];
+			moved[count++] = x;
 			for (let axis = 0; axis < 3; axis++) {
-				let miss = small[axis][at[axis]++];
-				if (miss === -128) miss = big[axis][bigAt[axis]++];
+				let miss = small[axis][p.at[axis]++];
+				if (miss === -128) miss = big[axis][p.bigAt[axis]++];
 				step[3 * x + axis] = foretold(step, from, weight, x, axis) + miss;
 			}
 		}
-		for (let j = 0, a = (k - 1) * per, b = k * per; j < per; j++) frames[b + j] = frames[a + j] + step[j];
+		for (let i = 0; i < count; i++) {
+			const j = 3 * moved[i];
+			frame[j] += step[j]; frame[j + 1] += step[j + 1]; frame[j + 2] += step[j + 2];
+			step[j] = step[j + 1] = step[j + 2] = 0;
+		}
+		p.k++;
+	};
+	const a = place(), b = place(), marks = [];
+	a.frame.set(new Uint16Array(part('first')));
+	for (let k = 0; k < n; k++) {
+		if (k % every === 0) { const mark = place(); copy(mark, a); marks.push(mark); }
+		if (k < n - 1) advance(a);
 	}
-	return frames;
+	copy(a, marks[0]);
+	copy(b, a);
+	if (n > 1) advance(b);
+	const reader = {
+		a: a.frame,
+		b: b.frame,
+		/** @param {number} k */
+		pair(k) {
+			k = Math.max(0, Math.min(n - 1, Math.floor(k)));
+			if (a.k !== k) {
+				if (b.k === k) copy(a, b);
+				else {
+					if (k < a.k || k - a.k > every) copy(a, marks[Math.floor(k / every)]);
+					while (a.k < k) advance(a);
+				}
+			}
+			const next = Math.min(n - 1, k + 1);
+			if (b.k !== next) {
+				copy(b, a);
+				if (next > k) advance(b);
+			}
+		}
+	};
+	return reader;
 }

@@ -7,7 +7,7 @@
 // with what was meant before it is written. --report writes nothing and prints a line of sizes for every K.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { foretold, unpackFrames, walk } from '../../static/weave/unpack.js';
+import { foretold, frameReader, walk } from '../../static/weave/unpack.js';
 
 const args = process.argv.slice(2), opt = (name, fallback) => { const i = args.indexOf(name); if (i < 0) return fallback; const [, v] = args.splice(i, 2); return v; };
 const flag = name => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -122,9 +122,12 @@ function check({ file, Q, m }) {
 	const part = name => { const [at, length] = hd.sections[name]; return new Uint8Array(body.subarray(at, at + length)).buffer; };
 	hd.faces = hd.idx === 2 ? new Uint16Array(part('faces')) : new Uint32Array(part('faces'));
 	hd.rest = hd.film && hd.sections.rest ? new Float32Array(part('rest')) : null;
-	const back = unpackFrames(hd, part);
-	if (back.length !== Q.length || hd.nframes !== m) throw new Error('read back with another number of frames');
-	for (let i = 0; i < Q.length; i++) if (back[i] !== Q[i]) throw new Error(`read back wrong at frame ${Math.floor(i / (hd.nv * 3))}`);
+	if (hd.nframes !== m) throw new Error('read back with another number of frames');
+	const back = frameReader(hd, part), per = hd.nv * 3;
+	const same = k => { back.pair(k); const next = Math.min(m - 1, k + 1); for (let i = 0; i < per; i++) if (back.a[i] !== Q[k * per + i] || back.b[i] !== Q[next * per + i]) throw new Error(`read back wrong at frame ${k}`); };
+	// As the film plays, frame after frame; then as a visitor drags the film's slider, here and there.
+	for (let k = 0; k < m; k++) same(k);
+	for (let i = 0, k = 7; i < 200; i++, k = (k * 7919 + 13) % m) same(k);
 }
 
 const film = read(input), SQ = film.hd.film?.SQ ?? 3, ZI = film.hd.film?.ZI ?? .012, px = 400 / (2 * SQ);
