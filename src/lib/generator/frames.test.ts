@@ -35,7 +35,8 @@ import candle from '../../../static/generator/motifs/ms-candle.json';
 import sleigh from '../../../static/generator/motifs/fa-sleigh.json';
 import houseMotif from '../../../static/generator/motifs/house.json';
 import snowflake from '../../../static/generator/motifs/ph-snowflake.json';
-import gift from '../../../static/generator/motifs/gift.json';
+// The gift as it was drawn until December 2026, its bow two open loops over a hairline slit: nested contours and a hair of paper, which these tests are about.
+import gift from './fixtures/gift-open-bow.json';
 import female from '../../../static/generator/motifs/ph-gender-female.json';
 import sun from '../../../static/generator/motifs/ph-sun.json';
 import bicycle from '../../../static/generator/motifs/ph-bicycle.json';

@@ -16,7 +16,8 @@ import { normalizeHeartDesign, serializeHeartDesign, serializeHeartToSVG } from 
 import { parseHeartFromSVG } from '$lib/utils/svgImport';
 import { rasterizeDesign } from '$lib/paint/rasterize';
 import type { HeartDesign } from '$lib/types/heart';
-import gift from '../../../static/generator/motifs/gift.json';
+// The gift as it was drawn until December 2026, its bow two open loops over a hairline slit: nested contours and a hair of paper, which these tests are about.
+import gift from './fixtures/gift-open-bow.json';
 import tree from '../../../static/generator/motifs/tree.json';
 import paw from '../../../static/generator/motifs/ph-paw-print.json';
 import tablerPaw from '../../../static/generator/motifs/tb-paw.json';

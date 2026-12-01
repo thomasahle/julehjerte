@@ -19,7 +19,8 @@ import { parseHeartFromSVG } from '$lib/utils/svgImport';
 import catalog from '../../../static/generator/catalog.json';
 import featured from '../../../static/generator/featured.json';
 import tree from '../../../static/generator/motifs/tree.json';
-import gift from '../../../static/generator/motifs/gift.json';
+// The gift as it was drawn until December 2026, its bow two open loops over a hairline slit: nested contours and a hair of paper, which these tests are about.
+import gift from './fixtures/gift-open-bow.json';
 import candle from '../../../static/generator/motifs/tb-candle.json';
 import stars from '../../../static/generator/motifs/tb-stars.json';
 import tablerTree from '../../../static/generator/motifs/tb-christmas-tree.json';
