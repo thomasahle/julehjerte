@@ -86,7 +86,7 @@ export interface WeaveFilmEntry {
 }
 
 // Bumped when film.js or three.js changes, so a browser never pairs an old player with a new page.
-const PLAYER_VERSION = '3';
+const PLAYER_VERSION = '4';
 
 /** Whether this browser can unpack a recording at all. */
 export function canPlayWeaveFilm(recorded = true): boolean {
@@ -126,6 +126,17 @@ export async function createWeaveFilm(
 	return module.createWeaveFilm(THREE, canvas, stage, on, options);
 }
 
+/**
+ * TRIAL: with `?film=small` or `?film=every` in the address, a heart's recording is its small version where
+ * there is one (static/weave/small: under 1 MB, the long films with every second to fourth frame;
+ * static/weave/every: every frame), so they can be looked at beside the recording as it is. Written by
+ * scripts/weave/repack.mjs, read by static/weave/unpack.js.
+ */
+function trialAsked(): 'small' | 'every' | null {
+	const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('film');
+	return asked === 'small' || asked === 'every' ? asked : null;
+}
+
 const recordings = new Map<string, ArrayBuffer>();
 /** Recordings on their way, with everyone who wants to hear how far they are. */
 const arriving = new Map<
@@ -143,7 +154,7 @@ export function fetchWeaveRecording(
 	entry: WeaveFilmEntry,
 	progress?: (fraction: number) => void
 ): Promise<ArrayBuffer> {
-	const key = `${id}@${entry.v}`;
+	const key = recordingKey(id, entry);
 	const kept = recordings.get(key);
 	if (kept) return Promise.resolve(kept);
 	let coming = arriving.get(key);
@@ -174,7 +185,11 @@ export function fetchWeaveRecording(
 
 /** A heart's recording if it has already arrived, without fetching anything. */
 export function weaveRecordingReady(id: string, entry: WeaveFilmEntry): ArrayBuffer | null {
-	return recordings.get(`${id}@${entry.v}`) ?? null;
+	return recordings.get(recordingKey(id, entry)) ?? null;
+}
+
+function recordingKey(id: string, entry: WeaveFilmEntry): string {
+	return `${id}@${entry.v}@${trialAsked() ?? ''}`;
 }
 
 async function download(
@@ -182,6 +197,15 @@ async function download(
 	entry: WeaveFilmEntry,
 	progress: (fraction: number) => void
 ): Promise<ArrayBuffer> {
+	const trial = trialAsked();
+	if (trial) {
+		const small = await fetch(`${base}/weave/${trial}/${id}.jhb?v=${entry.v}`).catch(() => null);
+		if (small?.ok) {
+			const buffer = await small.arrayBuffer();
+			progress(1);
+			return buffer;
+		}
+	}
 	const response = await fetch(`${base}/weave/${id}.jhb?v=${entry.v}`);
 	if (!response.ok) throw new Error(`recording ${id}: ${response.status}`);
 	if (!response.body) return response.arrayBuffer();

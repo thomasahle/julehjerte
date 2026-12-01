@@ -19,6 +19,13 @@ at a time and may pass through each other on the way. It never refuses a heart.
   crossing by crossing; played backwards that is the weaving. `NOTES.md` says how it works.
 - `pack.py`: turns a run into the compact recording the page fetches (`.jhb`: quantised
   positions, delta-coded and deflated, with the steps' times and tags).
+- `repack.mjs`: a recording written small ('JHB2': a coarser lattice with its own step in height, only
+  the points that move, each one's step told against its neighbours across the mesh; a quarter of
+  the size with every frame kept). `node scripts/weave/repack.mjs IN.jhb OUT.jhb [--every K | --under BYTES]`;
+  `--report` prints the sizes for every frame step. It reads its file back with the player's own
+  reader (`static/weave/unpack.js`) before writing it. ON TRIAL (December 2026): four hearts have
+  small recordings in `static/weave/small` (under 1 MB) and `static/weave/every` (every frame), shown
+  with `?film=small` and `?film=every` on the heart's page; the recordings themselves are as before.
 - `viewer.html`: the simulator's own viewer, kept as the reference `static/weave/film.js` (the
   page's player) was made from.
 - `films.mjs`: makes the films of the gallery's hearts and keeps `films.json`.

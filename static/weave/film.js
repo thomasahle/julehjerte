@@ -11,6 +11,7 @@
  * It lives here, served as it is and loaded when a film is first asked for ($lib/weave/film.ts), like Mal's engine in static/inverse.
  * THREE is three.js r128 (vendor/three.min.js beside this file).
  */
+import {unpackFrames} from './unpack.js?v=1';
 export function createWeaveFilm(THREE,cv,st_,on,opt){
 var PI=Math.PI;
 function sm(t){t=t<0?0:t>1?1:t;return t*t*(3-2*t);}
@@ -56,12 +57,18 @@ var YAW0=0.1,TILT0=0.6;
 var B=null,pos=null,meshes=[],T=0,playing=false,speed=1,yaw=YAW0,tilt=TILT0,zoom=1,pan=new THREE.Vector3(),wake=0,gone=false,padT=0,padB=0;
 var SQ=3,RAD=1.5,ZI=0.012,ZM=-0.032,FILM=null;
 
-/* ---- file format (see pack.py) ---- */
+/* ---- file format (see pack.py; a small recording, 'JHB2': scripts/weave/repack.mjs and unpack.js) ---- */
 function inflate(u8){return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();}
 function parse(buf){var dv=new DataView(buf),hl=dv.getUint32(4,true),hd=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hl))),base=8+hl,s=hd.sections;
+  function mesh(part){
+    hd.faces=hd.idx===2?new Uint16Array(part('faces')):new Uint32Array(part('faces'));hd.piece=new Uint8Array(part('piece'));hd.sign=s.sign?new Int8Array(part('sign')):new Int8Array(hd.nv);
+    if(hd.film&&s.rest){hd.rest=new Float32Array(part('rest'));hd.kc=new Int8Array(part('kc'));hd.kd=new Float32Array(part('kd'));hd.kf=new Float32Array(part('kf'));}else hd.film=null;}
+  // a small recording: everything after the header is deflated together, and the lattice has a step for each axis
+  if(dv.getUint8(3)===50)return inflate(new Uint8Array(buf,base)).then(function(body){
+    function part(n){return body.slice(s[n][0],s[n][0]+s[n][1]);}
+    mesh(part);hd.frames=unpackFrames(hd,part);return hd;});
   function part(n){return buf.slice(base+s[n][0],base+s[n][0]+s[n][1]);}
-  hd.faces=hd.idx===2?new Uint16Array(part('faces')):new Uint32Array(part('faces'));hd.piece=new Uint8Array(part('piece'));hd.sign=s.sign?new Int8Array(part('sign')):new Int8Array(hd.nv);
-  if(hd.film&&s.rest){hd.rest=new Float32Array(part('rest'));hd.kc=new Int8Array(part('kc'));hd.kd=new Float32Array(part('kd'));hd.kf=new Float32Array(part('kf'));}else hd.film=null;
+  mesh(part);hd.q=[hd.q,hd.q,hd.q];
   return inflate(new Uint8Array(part('frames'))).then(function(raw){var b=new Uint8Array(raw),n=hd.nframes*hd.nv*3,fr=new Uint16Array(n),per=hd.nv*3,i;
     for(i=0;i<per;i++)fr[i]=b[i]|(b[n+i]<<8);for(i=per;i<n;i++)fr[i]=(fr[i-per]+(b[i]|(b[n+i]<<8)))&65535;hd.frames=fr;return hd;});}
 
@@ -303,7 +310,7 @@ var curState=null,P0=null,lastCh=-2;
 /* A film without frames (src/lib/weave/sketch.ts) says where its points are itself. */
 function poseInto(P,t,pk){B.pose(P,t);if(pk>0)for(var j=0,k=0,sg=B.sign;j<P.length;j+=3,k++)if(sg[k]!==0)P[j+2]+=sg[k]*pocket(P[j],P[j+1],pk);}
 function frameInto(P,t,pk){if(B.pose)return poseInto(P,t,pk);var n=B.nframes,f=clamp(t*B.fps,0,n-1),i0=Math.floor(f),i1=Math.min(n-1,i0+1),u=f-i0,per=B.nv*3,a=i0*per,b=i1*per,fr=B.frames,qq=B.q,mn=B.min,sg=B.sign;
-  for(var j=0,k=0;j<per;j+=3,k++){var x=mn[0]+qq*(fr[a+j]+(fr[b+j]-fr[a+j])*u),y=mn[1]+qq*(fr[a+j+1]+(fr[b+j+1]-fr[a+j+1])*u),z=mn[2]+qq*(fr[a+j+2]+(fr[b+j+2]-fr[a+j+2])*u);
+  for(var j=0,k=0;j<per;j+=3,k++){var x=mn[0]+qq[0]*(fr[a+j]+(fr[b+j]-fr[a+j])*u),y=mn[1]+qq[1]*(fr[a+j+1]+(fr[b+j+1]-fr[a+j+1])*u),z=mn[2]+qq[2]*(fr[a+j+2]+(fr[b+j+2]-fr[a+j+2])*u);
     if(pk>0&&sg[k]!==0)z+=sg[k]*pocket(x,y,pk);P[j]=x;P[j+1]=y;P[j+2]=z;}}
 function apply(st){
   var L=st.lay,P=pos.array,j;
