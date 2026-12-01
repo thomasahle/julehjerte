@@ -41,6 +41,8 @@ const PYTHON = process.env.WEAVE_PYTHON || 'python3';
 // strip width squared, 5 solver rounds a frame; every 2nd frame is kept, 7.5 a second.
 const SIM_ARGS = ['--area', '0.03', '--iters', '5'];
 const PACK_EVERY = '2';
+// How repack.mjs writes the recording small: every frame kept. (['--under', '1000000'] keeps fewer frames in a film until it is under 1 MB.)
+const SMALL_ARGS = [];
 const MIN_FREE_GB = 15;
 
 const args = process.argv.slice(2);
@@ -195,10 +197,19 @@ async function make(id) {
   const recording = path.join(root, FILMS_DIR, `${id}.jhb`);
   const fresh = path.join(work, `${id}.jhb`);
   const packLog = path.join(work, 'pack.log');
-  const pack = await run(PYTHON, ['pack.py', npz, fresh, PACK_EVERY, '--log', logFile], packLog);
+  const packed = path.join(work, `${id}.packed.jhb`);
+  const pack = await run(PYTHON, ['pack.py', npz, packed, PACK_EVERY, '--log', logFile], packLog);
   if (stopping) return;
   if (pack.code !== 0) {
     const reason = `pack.py: ${lastLine(fs.readFileSync(packLog, 'utf8'))}`;
+    return had ? kept(reason) : note({ outcome: 'failed', reason });
+  }
+  // The recording as the page fetches it: written small (repack.mjs), which reads its file back before it lets it go.
+  const smallLog = path.join(work, 'repack.log');
+  const small = await run(process.execPath, [path.join(here, 'repack.mjs'), packed, fresh, ...SMALL_ARGS], smallLog);
+  if (stopping) return;
+  if (small.code !== 0) {
+    const reason = `repack.mjs: ${lastLine(fs.readFileSync(smallLog, 'utf8'))}`;
     return had ? kept(reason) : note({ outcome: 'failed', reason });
   }
 

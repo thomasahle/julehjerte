@@ -29,9 +29,8 @@ at a time and may pass through each other on the way. It never refuses a heart.
   it. The player never unpacks such a film whole: it keeps every 16th frame and reads the others as
   they are shown (the longest film holds 28 MB that way; unpacked it is 280 MB, which is what a
   recording as pack.py writes it takes). A recording that does not end as it was written is
-  refused, and the page shows the film worked out from the cuts. ON TRIAL (December 2026): four hearts have small recordings
-  in `static/weave/small` (under 1 MB) and `static/weave/every` (every frame), shown with
-  `?film=small` and `?film=every` on the heart's page; the recordings themselves are as before.
+  refused, and the page shows the film worked out from the cuts. `films.mjs` writes every new recording this way (`SMALL_ARGS`), and
+  `shrink.mjs` wrote the ones made before December 2026 small in place.
 - `viewer.html`: the simulator's own viewer, kept as the reference `static/weave/film.js` (the
   page's player) was made from.
 - `films.mjs`: makes the films of the gallery's hearts and keeps `films.json`.

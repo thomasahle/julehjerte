@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 export const FILMS_JSON = 'scripts/weave/films.json';
 export const FILMS_DIR = 'static/weave';
@@ -66,14 +67,16 @@ export function filmFor(root, films, id, svgText) {
   return { film: { v: entry.v, bytes: entry.bytes }, why: null };
 }
 
-/** A recording's header (see pack.py). */
+/** A recording's header (see pack.py; a small recording, repack.mjs, has its header deflated with its body). */
 export function readRecordingHeader(file) {
   const fd = fs.openSync(file, 'r');
   try {
     const head = Buffer.alloc(8);
     fs.readSync(fd, head, 0, 8, 0);
-    if (head.toString('latin1', 0, 4) !== 'JHB1') throw new Error(`${file} is not a recording`);
-    const json = Buffer.alloc(head.readUInt32LE(4));
+    const magic = head.toString('latin1', 0, 4), length = head.readUInt32LE(4);
+    if (magic === 'JHB2') return JSON.parse(zlib.inflateSync(fs.readFileSync(file).subarray(8)).toString('utf8', 0, length));
+    if (magic !== 'JHB1') throw new Error(`${file} is not a recording`);
+    const json = Buffer.alloc(length);
     fs.readSync(fd, json, 0, json.length, 8);
     return JSON.parse(json.toString('utf8'));
   } finally {
