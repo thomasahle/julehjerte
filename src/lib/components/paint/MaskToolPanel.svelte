@@ -702,6 +702,12 @@
 		outline-offset: 2px;
 	}
 
+	/* The keyboard's place, inside the swatch so it never meets the chosen paper's ring: blue then white, one of
+	   which shows on any paper colour. */
+	.swatches :global([data-slot='toggle-group-item']:focus-visible) {
+		box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px var(--white);
+	}
+
 	.swatches :global([data-slot='toggle-group-item']:disabled) {
 		opacity: 0.35;
 		cursor: not-allowed;

@@ -316,6 +316,13 @@
 		color: var(--white);
 	}
 
+	/* The keyboard's place: the ring the base rule's `box-shadow: none` took away, drawn inside the segment as in
+	   Tegn's tab groups and the download dialog, so the neighbours do not cover it. */
+	.segmented :global([data-slot='toggle-group-item']:focus-visible) {
+		outline: none;
+		box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px var(--white);
+	}
+
 	.segmented :global([data-slot='toggle-group-item']:disabled) {
 		opacity: 0.35;
 		cursor: not-allowed;
