@@ -8,7 +8,7 @@
 // with what was meant before it is written. --report writes nothing and prints a line of sizes for every K.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { codeFrames, frameReader, unpackMesh, walk } from '../../static/weave/unpack.js';
+import { codeFrames, frameReader, lastFrameCheck, unpackMesh, walk } from '../../static/weave/unpack.js';
 import { rangeWriter } from './rangeWriter.mjs';
 
 const args = process.argv.slice(2), opt = (name, fallback) => { const i = args.indexOf(name); if (i < 0) return fallback; const [, v] = args.splice(i, 2); return v; };
@@ -90,7 +90,7 @@ function pack(film, every) {
 	add('coded', Buffer.from(coded.buffer));
 	for (let k = 0; k < 3; k++) add('big' + k, Buffer.from(Int32Array.from(big[k]).buffer));
 	const span = hd.span ?? (hd.nframes - 1) / hd.fps;
-	const head = { ...hd, nframes: m, fps: m > 1 ? (m - 1) / span : hd.fps, span, q, min, mesh: MESH, moves: moving, sections: at };
+	const head = { ...hd, nframes: m, fps: m > 1 ? (m - 1) / span : hd.fps, span, q, min, mesh: MESH, moves: moving, check: lastFrameCheck(Q.subarray((m - 1) * per)), sections: at };
 	delete head.idx;
 	let json = Buffer.from(JSON.stringify(head));
 	json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, ' ')]);

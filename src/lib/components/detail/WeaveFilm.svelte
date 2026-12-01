@@ -98,6 +98,8 @@
 	let player: WeaveFilmPlayer | null = null;
 	/** Whether the film shown is the heart's recording. */
 	let recorded = false;
+	/** The recording arrived and could not be read: the film is worked out from the cuts for the rest of the visit. */
+	let unreadable = false;
 	let gone = false;
 	/** Whether the film goes on playing when it comes back into view. */
 	let resume = false;
@@ -126,12 +128,12 @@
 		setTimeout(() => (slow = true), 600);
 		// The recording if it is already here; the film never waits for it. Until it has arrived
 		// (the page fetches it in the background) the film is worked out here from the cuts.
-		const kept = entry && canPlayWeaveFilm(true) ? weaveRecordingReady(id, entry) : null;
+		const kept = entry && !unreadable && canPlayWeaveFilm(true) ? weaveRecordingReady(id, entry) : null;
 		if (!canPlayWeaveFilm(!!kept) || (!kept && !design)) {
 			status = 'no3d';
 			return;
 		}
-		if (entry && !kept) preloadWeaveFilm(id, entry);
+		if (entry && !kept && !unreadable) preloadWeaveFilm(id, entry);
 		recorded = !!kept;
 		const drawn = design;
 		const recording = kept
@@ -181,7 +183,14 @@
 			if (shown) made.play(play);
 			else resume = play;
 		} catch {
-			if (!gone) status = 'failed';
+			if (gone) return;
+			// A recording that was not read as it was written (damaged on the way, or a browser that reads it
+			// otherwise than the packer wrote it): the film worked out from the cuts, as before it arrives.
+			if (recorded && design && !unreadable) {
+				unreadable = true;
+				return load();
+			}
+			status = 'failed';
 		}
 	}
 

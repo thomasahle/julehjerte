@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeFrames, frameReader, rangeReader, unpackMesh, walk } from '../../../static/weave/unpack.js';
+import { FIT, codeFrames, frameReader, lastFrameCheck, rangeReader, unpackMesh, walk } from '../../../static/weave/unpack.js';
 import { rangeWriter } from '../../../scripts/weave/rangeWriter.mjs';
 
 /**
@@ -13,7 +13,7 @@ function written(faces: Uint16Array, nv: number, rest: Float32Array, frames: num
 	const moves = codeFrames(writer, mesh, frames.length, { bits: new Uint8Array(frames.length * Math.ceil(nv / 8)), small, big }, truth);
 	const coded = writer.bytes(), parts: Record<string, ArrayBuffer> = { coded: coded.buffer as ArrayBuffer };
 	for (let k = 0; k < 3; k++) parts['big' + k] = Int32Array.from(big[k]).buffer;
-	return { hd: { nv, nframes: frames.length, moves, faces, rest }, part: (name: string) => parts[name], small, big, bytes: coded.length };
+	return { hd: { nv, nframes: frames.length, moves, check: lastFrameCheck(frames[frames.length - 1]), faces, rest }, part: (name: string) => parts[name], small, big, bytes: coded.length };
 }
 
 // A strip of paper two squares wide and six long, each square two triangles, and a triangle of its own beside it.
@@ -42,9 +42,13 @@ describe('a small recording', () => {
 	it('walks every point once, each told from points told before it', () => {
 		const { faces, nv, rest } = strip(), { order, from } = walk(faces, nv, rest), place = new Map([...order].map((x, i) => [x, i]));
 		expect(place.size).toBe(nv);
-		for (let x = 0; x < nv; x++) for (let k = 0; k < 3; k++) if (from[3 * x + k] >= 0) expect(place.get(from[3 * x + k])!).toBeLessThan(place.get(x)!);
-		// Two points start the strip and three the lone triangle; every other is told across a whole triangle.
-		expect([...Array(nv).keys()].filter(x => from[3 * x + 2] < 0)).toHaveLength(6);
+		for (let x = 0; x < nv; x++) for (let k = 0; k < FIT; k++) if (from[FIT * x + k] >= 0) expect(place.get(from[FIT * x + k])!).toBeLessThan(place.get(x)!);
+		// Three points start the strip and three the lone triangle with fewer than three to be told from; every other has three or more.
+		expect([...Array(nv).keys()].filter(x => from[FIT * x + 2] < 0)).toHaveLength(6);
+		// Far enough into the strip a point is told from more than its triangle, by weights that add up to one.
+		const wide = [...Array(nv).keys()].filter(x => from[FIT * x + 3] >= 0), { weight } = walk(faces, nv, rest);
+		expect(wide.length).toBeGreaterThan(10);
+		for (const x of wide) expect([...weight.subarray(FIT * x, FIT * x + FIT)].reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 4);
 	});
 
 	it('reads back the frames that were written: still points, a frame where nothing moves, a long jump', () => {
@@ -84,6 +88,15 @@ describe('a small recording', () => {
 		const starts = 6 * 3;           // the points not told across a triangle, on three axes
 		expect(small.flat().filter(miss => Math.abs(miss) > 1).length).toBeLessThanOrEqual(2 * starts);
 		expect(read(hd, part)).toEqual([...first, ...next]);
+	});
+
+	it('refuses a recording that does not end as it was written', () => {
+		const { faces, nv, rest } = strip(), per = nv * 3, frames = [Array.from({ length: per }, (_, k) => 500 + k), Array.from({ length: per }, (_, k) => 507 + 2 * k)];
+		const { hd, part } = written(faces, nv, rest, frames);
+		expect(() => frameReader({ ...hd, check: hd.check + 1 }, part)).toThrow(/not read as it was written/);
+		// A flat sheet moved a hair: other weights, another film.
+		const moved = Float32Array.from(rest, (v, i) => (i === 20 ? v + .03 : v));
+		expect(() => frameReader({ ...hd, rest: moved }, part)).toThrow(/not read as it was written/);
 	});
 
 	it('writes what it has learnt to expect in little room', () => {

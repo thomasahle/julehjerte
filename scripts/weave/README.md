@@ -22,13 +22,14 @@ at a time and may pass through each other on the way. It never refuses a heart.
 - `repack.mjs`: a recording written small ('JHB2'; `static/weave/unpack.js` reads it and says how it is
   laid out): a coarser lattice with its own step in height, only the points that move, each one's
   step told against its neighbours across the mesh, all through a range coder (`rangeWriter.mjs`),
-  and the mesh on whole steps. A sixth of the size with every frame kept: the 97 films go from
-  366 MB to 56 MB, 92 of them under 1 MB.
+  and the mesh on whole steps. Under a seventh of the size with every frame kept: the 97 films go
+  from 366 MB to 49 MB, 95 of them under 1 MB.
   `node scripts/weave/repack.mjs IN.jhb OUT.jhb [--every K | --under BYTES]`; `--report` prints the
   sizes for every frame step. It reads its file back with the player's own reader before writing
   it. The player never unpacks such a film whole: it keeps every 16th frame and reads the others as
-  they are shown (the longest film holds 27 MB that way; unpacked it is 280 MB, which is what a
-  recording as pack.py writes it takes). ON TRIAL (December 2026): four hearts have small recordings
+  they are shown (the longest film holds 28 MB that way; unpacked it is 280 MB, which is what a
+  recording as pack.py writes it takes). A recording that does not end as it was written is
+  refused, and the page shows the film worked out from the cuts. ON TRIAL (December 2026): four hearts have small recordings
   in `static/weave/small` (under 1 MB) and `static/weave/every` (every frame), shown with
   `?film=small` and `?film=every` on the heart's page; the recordings themselves are as before.
 - `viewer.html`: the simulator's own viewer, kept as the reference `static/weave/film.js` (the
