@@ -137,6 +137,9 @@
 
 	.pattern-turn input[type='range'] {
 		width: 100%;
+		/* A finger's height, in the room it had (as the sliders of Design). */
+		min-height: 24px;
+		margin-block: -4px;
 		accent-color: var(--green);
 	}
 

@@ -98,6 +98,9 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
+		/* A finger's height, in the room it had. */
+		padding-block: 3px;
+		margin-block: -3px;
 		font-size: 14px;
 		font-weight: 600;
 		color: var(--green);

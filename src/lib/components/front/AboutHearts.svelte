@@ -81,6 +81,9 @@
 	}
 
 	a {
+		/* A finger's height, in the room it had. */
+		padding-block: 2px;
+		margin-block: -2px;
 		color: var(--green);
 		font-size: 15px;
 		font-weight: 600;

@@ -771,11 +771,13 @@
     }
 
     /* A phone has it on the plain sky: no pill, centred under the row. */
+    /* Three pixels of padding above and below, taken back from the margins: a finger's height where it stood. */
     .guide-link {
       order: 0;
       align-self: center;
-      margin-top: -6px;
-      padding: 0;
+      margin-top: -9px;
+      margin-bottom: -3px;
+      padding: 3px 0;
       background: none;
     }
 
