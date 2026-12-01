@@ -528,7 +528,9 @@
 	.first {
 		display: block;
 		width: fit-content;
-		margin: 19px auto 0;
+		/* Four pixels of padding above and below, taken back from the margins: a finger's height where it stood. */
+		padding-block: 4px;
+		margin: 15px auto -4px;
 		color: var(--muted);
 		font-size: 12px;
 		text-decoration: underline;
@@ -731,7 +733,7 @@
 			height: 11px;
 		}
 		.first {
-			margin-top: 18px;
+			margin-top: 14px;
 		}
 	}
 	@media (max-width: 360px) {
