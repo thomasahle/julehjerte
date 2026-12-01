@@ -445,7 +445,8 @@
 	.film-bar input {
 		flex: 1;
 		min-width: 0;
-		height: 22px;
+		/* As tall as the buttons beside it: a finger's target, with the thin line drawn in its middle. */
+		height: 36px;
 		margin: 0 8px;
 		background: none;
 		appearance: none;
