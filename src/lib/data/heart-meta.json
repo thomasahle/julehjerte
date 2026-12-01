@@ -2940,7 +2940,10 @@
       "sharedTemplate": false
     },
     "photo": null,
-    "film": null
+    "film": {
+      "v": "8fdb94cecd",
+      "bytes": 1084688
+    }
   },
   "god-jul": {
     "name": "GOD JUL",
