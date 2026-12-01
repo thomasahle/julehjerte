@@ -235,6 +235,15 @@
 		color: var(--white);
 	}
 
+	/* Keyboard focus, as the download dialog's segments have it: an inset blue ring with a white line inside it
+	   (`box-shadow: none` above cancels the component's own ring, and the group clips an outline). */
+	.symmetry-row :global([data-slot='toggle-group-item']:focus-visible) {
+		outline: none;
+		box-shadow:
+			inset 0 0 0 3px var(--blue),
+			inset 0 0 0 5px var(--white);
+	}
+
 	/* The tooltip trigger stands in for the control it wraps, so it is the flex
 	   item and hands its whole width on to the group inside it. */
 	.tooltip-wrapper {

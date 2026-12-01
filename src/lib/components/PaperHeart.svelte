@@ -5289,6 +5289,16 @@
 		color: var(--white);
 	}
 
+	/* Keyboard focus, as the download dialog's segments have it: `box-shadow: none` above cancels the ring the
+	   component draws, and the group clips an outline, so the ring is drawn inset: blue, with a white line inside
+	   it that carries the contrast on the green tab. */
+	.symmetry-tabs :global([data-slot='toggle-group-item']:focus-visible) {
+		outline: none;
+		box-shadow:
+			inset 0 0 0 3px var(--blue),
+			inset 0 0 0 5px var(--white);
+	}
+
 	.canvas-notice.drag-stop {
 		color: var(--ink);
 	}

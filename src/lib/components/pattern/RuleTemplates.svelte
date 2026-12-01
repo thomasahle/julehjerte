@@ -223,6 +223,15 @@
 		color: var(--white);
 	}
 
+	/* Keyboard focus, as the download dialog's segments have it: an inset blue ring with a white line inside it
+	   (`box-shadow: none` above cancels the component's own ring). */
+	.standard :global([data-slot='toggle-group-item']:focus-visible) {
+		outline: none;
+		box-shadow:
+			inset 0 0 0 3px var(--blue),
+			inset 0 0 0 5px var(--white);
+	}
+
 	/* The glyph keeps its own white ground on the chosen, green segment. */
 	.standard :global([data-slot='toggle-group-item'] .template) {
 		border-radius: 8px;
@@ -374,6 +383,14 @@
 		border-color: var(--green);
 		background: var(--white);
 		box-shadow: 0 0 0 1px var(--green);
+	}
+
+	/* Keyboard focus on a glyph of the table: the same ring, after the chosen one's shadow so that it shows there too. */
+	.table :global([data-slot='toggle-group-item']:focus-visible) {
+		outline: none;
+		box-shadow:
+			inset 0 0 0 3px var(--blue),
+			inset 0 0 0 5px var(--white);
 	}
 
 	.compact .table {
