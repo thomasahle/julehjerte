@@ -1476,9 +1476,11 @@ describe('frames from real hearts', () => {
   expect(size(.7)).toBeCloseTo(49);
   expect(80 / 2 - size(1) * reach).toBeCloseTo(1.5);
   for (const scale of [.75, .8, .85, .9, .95, 1]) expect(size(scale)).toBeGreaterThan(size(scale - .05));
-  const { scale, design } = generate({ ...request, scale: 1 });
+  // Built at 100% it is that size, and says of no smaller one that it was made at it. The house's corners reach as
+  // far past the circle, and its heart is made in two thirds of the gift's time.
+  const { scale, design } = generate({ ...request, name: 'House', contours: houseMotif.contours as Ring[], scale: 1 });
   expect(scale).toBeUndefined();
-  expect(design.gridSize).toEqual({ x: 7, y: 7 });
+  expect(design.gridSize).toEqual({ x: 8, y: 8 });
  });
  slow('sizes the motif on a board frame by the visitor\'s size', () => {
   for (const style of ['squares', 'motifs', 'board'] as const) {

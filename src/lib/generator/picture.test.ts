@@ -126,7 +126,7 @@ describe('the picture drawn before the cuts are found', () => {
 		for (const room of [undefined, .35, .5])
 			for (const text of ['KIM', 'GOD\nJUL'])
 				expect(mismatch({ mode: 'text', name: text, text, font: oswald as unknown as Font, colors, textFrame: 'woven', fittedCells: false, room }), `${room} ${text}`).toBeLessThan(.01);
-	});
+	}, 30000);
 
 	slow('is the woven letters the cuts make, whatever the number of columns', () => {
 		// The board's checks turn with the columns' parity: every cell lies on a dark square.

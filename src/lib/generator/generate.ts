@@ -1129,6 +1129,9 @@ function refined<T extends Drawing & { m: number[] }>(request: GeneratorRequest,
 
 /** How many hearts are drawn at most to shorten one's hidden cuts, and how many of them not kept (see `shortened`). */
 const SHORTEN_DRAWS = 6, SHORTEN_FAILS = 3, WEIGHED_FAILS = 2;
+/** What a cut drawn anew alone must promise, in the sheet's units, to be drawn by weight (see `shortened`): a heart
+ * drawn is most of the pass's time, and less than this is seldom kept once the rest of the heart is weighed. */
+const WEIGHED_GAIN = 2;
 /** How far along its outline, in the sheet's units, a hidden cut's end is slid to a corner (see `shortened`). */
 const SHORTEN_REACH = 30;
 /** The least a hidden cut drawn anew must gain, in the sheet's units (see `shortened`). */
@@ -1411,7 +1414,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		// (By weight it is given up one failure sooner: it is the second way there, and a heart drawn is most of the pass's time.)
 		while (draws < SHORTEN_DRAWS && fails < (weighed ? WEIGHED_FAILS : SHORTEN_FAILS)) {
 			// Ways that only put an end on a corner are drawn with the others at once, above: not a heart each.
-			const top = ranked().find(({ way }) => way.shorter >= SHORTEN_GAIN);
+			const top = ranked().find(({ way }) => way.shorter >= (weighed ? WEIGHED_GAIN : SHORTEN_GAIN));
 			if (!top) break;
 			const made = applied(best.edges, top.cut.points, top.way, !best.m[1]), next = made && draw(made.edges);
 			if (made) draws++;
@@ -1428,6 +1431,11 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		}
 		return best;
 	};
+	// Whether each paper's lines are the other's mirror image, and the shared cuts their own, within `near`.
+	const mirrored = (edges: Edge[], near = MIRROR_NEAR) => edges.every(e => {
+		const mid = flip([(e.from[0] + e.to[0]) / 2, (e.from[1] + e.to[1]) / 2]), other = e.family === 'A' ? 'B' : e.family === 'B' ? 'A' : 'AB';
+		return edges.some(o => o.family === other && pointDistance(mid, o.from, o.to) < near);
+	});
 	// Fewer hidden cuts. One with both its ends on the same outline is a way round for both papers' lines, which may
 	// as well follow the outline (see `withoutCut`; a candy cane in the circle on a board at 80% had two such among
 	// its sixteen), and two that join the same two outlines side by side can go together (see `withoutPair`). With
@@ -1448,13 +1456,12 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			&& (!lobesShareTemplate(best.heart.design.fingers, best.heart.design.gridSize) || lobesShareTemplate(drawn.heart.design.fingers, drawn.heart.design.gridSize));
 		// The edges without one cut, and without its image where the lobes share a template (none left where it is its own).
 		const single = (edges: Edge[], cut: Point[], shared: boolean): Edge[] | undefined => {
-			// A cut its own image stays where the lobes share a template: round either side of it the papers' lines
-			// would no longer be each other's images.
-			if (shared && imageOf([cut], cut)) return;
+			// Where the lobes share a template, only so that each paper's lines stay the other's mirror image (within
+			// two units: a heart drawn a unit off its image is woven as the mean of the two).
 			for (const made of withoutCut(edges, cut)) {
 				const image = shared ? imageOf(sharedCuts(made), cut) : undefined;
-				if (!image) { if (checked(made)) return made; continue; }
-				for (const both of withoutCut(made, image)) if (checked(both)) return both;
+				if (!image) { if ((!shared || mirrored(made, 2 * MIRROR_NEAR)) && checked(made)) return made; continue; }
+				for (const both of withoutCut(made, image)) if (mirrored(both, 2 * MIRROR_NEAR) && checked(both)) return both;
 			}
 		};
 		const pair = (edges: Edge[], one: Point[], other: Point[], shared: boolean): Edge[] | undefined => {
@@ -1573,7 +1580,8 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 				moved = true;
 			}
 			// For the one template only: cuts a little straighter on a heart that still needs two are not this step's.
-			const next = moved ? draw(edges) : undefined;
+			// So drawn only where each paper's lines are now the other's mirror image, which the template to share asks.
+			const next = moved && mirrored(edges) ? draw(edges) : undefined;
 			return next && lobesShareTemplate(next.heart.design.fingers, next.heart.design.gridSize) && lighter(next, from) ? next : undefined;
 		};
 		return attempt(true) ?? attempt(false) ?? from;
