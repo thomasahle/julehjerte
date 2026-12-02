@@ -935,7 +935,11 @@
       "mirrorSymmetry": true,
       "sharedTemplate": true
     },
-    "photo": null,
+    "photo": {
+      "src": "/hearts/photos/lilje1.jpg",
+      "width": 580,
+      "height": 580
+    },
     "film": {
       "v": "7dca473f1e",
       "bytes": 470901
@@ -965,7 +969,11 @@
       "mirrorSymmetry": true,
       "sharedTemplate": true
     },
-    "photo": null,
+    "photo": {
+      "src": "/hearts/photos/lilje2.jpg",
+      "width": 580,
+      "height": 580
+    },
     "film": {
       "v": "28740082e7",
       "bytes": 637245
