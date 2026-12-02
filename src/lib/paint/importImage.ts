@@ -158,9 +158,11 @@ const SVG_PICTURE_SIDE = 1200;
 /**
  * An SVG as a picture of itself, for the ones the engine does not read as a
  * drawing (it takes one closed even-odd path on a square viewBox; a logo of
- * several shapes, strokes or groups is none): drawn by the browser at its own
- * proportions, on white, or on black where the drawing itself is light, so a
- * shape with no background stands out from it. Null if it will not draw.
+ * several shapes, strokes or groups, or one on a viewBox not square, is none):
+ * drawn by the browser at its own proportions in the middle of a square, so
+ * the whole picture can be taken as the woven square as it is; on white, or on
+ * black where the drawing itself is light, so a shape with no background
+ * stands out from it. Null if it will not draw.
  */
 export async function svgAsPicture(decoded: DecodedImage): Promise<DecodedImage | null> {
 	const image = new Image();
@@ -172,13 +174,12 @@ export async function svgAsPicture(decoded: DecodedImage): Promise<DecodedImage 
 	}
 	const natural = Math.max(image.naturalWidth, image.naturalHeight), scale = natural ? SVG_PICTURE_SIDE / natural : 0;
 	const width = Math.round(image.naturalWidth * scale) || SVG_PICTURE_SIDE, height = Math.round(image.naturalHeight * scale) || SVG_PICTURE_SIDE;
-	const canvas = document.createElement('canvas');
-	canvas.width = width;
-	canvas.height = height;
+	const side = Math.max(width, height), canvas = document.createElement('canvas');
+	canvas.width = canvas.height = side;
 	const context = canvas.getContext('2d', { willReadFrequently: true });
 	if (!context) return null;
-	context.drawImage(image, 0, 0, width, height);
-	const drawn = context.getImageData(0, 0, width, height).data;
+	context.drawImage(image, (side - width) / 2, (side - height) / 2, width, height);
+	const drawn = context.getImageData(0, 0, side, side).data;
 	let light = 0, weight = 0;
 	for (let i = 0; i < drawn.length; i += 4) {
 		const alpha = drawn[i + 3]!;
@@ -192,7 +193,12 @@ export async function svgAsPicture(decoded: DecodedImage): Promise<DecodedImage 
 		for (let k = 0; k < 3; k++) drawn[i + k] = Math.round(drawn[i + k]! * alpha + ground * (1 - alpha));
 		drawn[i + 3] = 255;
 	}
-	return { input: { type: 'pixels', rgba: drawn, imageWidth: width, imageHeight: height }, name: decoded.name, url: decoded.url, pixels: { width, height } };
+	const url = await new Promise<string | null>(resolve => {
+		context.putImageData(new ImageData(drawn, side, side), 0, 0);
+		canvas.toBlob(blob => resolve(blob && URL.createObjectURL(blob)), 'image/png');
+	});
+	if (!url) return null;
+	return { input: { type: 'pixels', rgba: drawn, imageWidth: side, imageHeight: side }, name: decoded.name, url, pixels: { width: side, height: side } };
 }
 
 /** Twice the signed area of the triangle `a b c`; the sign is the turn's direction. */

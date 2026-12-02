@@ -630,6 +630,7 @@
 			const picture = !failed && source.type === 'svg' && decoded ? await svgAsPicture(decoded) : null;
 			if (mine !== generation) return;
 			if (picture) {
+				if (decoded) URL.revokeObjectURL(decoded.url);
 				decoded = picture;
 				await findCorners();
 				return;
