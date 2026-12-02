@@ -12,6 +12,7 @@ import { englishWords } from './danishWords';
 import type { Ring } from './geometry';
 import { isIconId } from './iconId';
 import { contourArt, iconOutline } from './iconOutline';
+import { uploadContours } from './uploadedFigure';
 
 export const ICON_API = 'https://api.iconify.design';
 
@@ -134,6 +135,8 @@ export async function findIcons(query: string, signal?: AbortSignal, fetcher: Fe
 export async function iconContours(id: string, fetcher: Fetch = fetch): Promise<Ring[]> {
 	const known = outlines.get(id);
 	if (known) return known;
+	// A figure of the visitor's own is kept in the browser, not in a set.
+	if (id.startsWith('upload:')) return uploadContours(id);
 	if (!isIconId(id)) throw new Error('Not an icon');
 	const [prefix, name] = id.split(':'), icon = (await bodies(fetcher, prefix, [name]))(name);
 	if (!icon) throw new Error('Icon not found');

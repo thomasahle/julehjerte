@@ -12,6 +12,8 @@
 	} from '$lib/generator/catalog';
 	import { findIcons, iconCredit, iconItem, iconSetUrl } from '$lib/generator/iconSearch';
 	import { isIconId } from '$lib/generator/iconId';
+	import { isUploadId, keepUpload, uploadOutline, UPLOAD_LIMIT } from '$lib/generator/uploadedFigure';
+	import { contourArt } from '$lib/generator/iconOutline';
 	import {
 		DEFAULT_COLORS,
 		DEFAULT_COLORS_HEX,
@@ -67,7 +69,7 @@
 		PencilIcon,
 		SaveIcon
 	} from '$lib/components/icons';
-	import { Search as SearchIcon } from '@lucide/svelte';
+	import { Search as SearchIcon, Upload as UploadIcon } from '@lucide/svelte';
 	/** `mode`: the page's own address makes a figure or a text (`/design/figure/`), not the start. */
 	let { lang, art, mode: pageMode }: { lang: Language; art: StartArt; mode?: GeneratorMode } = $props();
 	const fonts = [
@@ -358,7 +360,25 @@
 	};
 	const requestFor = (snapshot: GeneratorState) =>
 		generatorRequest(snapshot, lang, { asset, font: fontFor, made: cache, readingFont: () => jobs.warm() });
-	const label = (item: CatalogItem) => motifLabel(item, lang);
+	const label = (item: CatalogItem) => (isUploadId(item.id) ? t('generatorOwnFigure', lang) : motifLabel(item, lang));
+	/** A figure of the visitor's own: an SVG file outlined here, kept in this browser (see `uploadedFigure`). */
+	let uploadError = $state(false);
+	async function uploadFigure(input: HTMLInputElement) {
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		uploadError = false;
+		try {
+			if (file.size > UPLOAD_LIMIT) throw new Error('too large');
+			const { contours } = uploadOutline(await file.text());
+			const id = keepUpload(contours);
+			linked = { id, name: id, art: contourArt(contours), box: 100 };
+			query = '';
+			config.motif = id;
+		} catch {
+			uploadError = true;
+		}
+	}
 	let matches = $derived(matchingMotifs(catalog, query));
 	let groups = $derived(motifGroups(catalog));
 	/**
@@ -428,6 +448,7 @@
 		const id = config.motif;
 		credit = null;
 		if (config.mode !== 'figure') return;
+		if (isUploadId(id)) return;
 		const href = isIconId(id) ? iconSetUrl(id) : `${base}/generator/SOURCES.txt`;
 		if (!isIconId(id)) {
 			const item = catalog.find((i) => i.id === id);
@@ -946,6 +967,14 @@
 					<button class="btn btn-outline" onclick={() => retry++}
 						>{t('generatorRetry', lang)}</button
 					>{/if}
+				<label class="upload"
+					><UploadIcon size={15} />{t('generatorUpload', lang)}<input
+						type="file"
+						accept=".svg,image/svg+xml"
+						onchange={(event) => uploadFigure(event.currentTarget)}
+					/></label
+				>
+				{#if uploadError}<p class="search-hint" role="alert">{t('generatorUploadError', lang)}</p>{/if}
 				<!-- Shown when it takes focus: past the list's fifty figures, each a stop for the Tab key, to the frames. -->
 				<button class="skip-figures" onclick={() => settingsPanel?.focus()}>{t('generatorSkipFigures', lang)}</button>
 				<div class="motif-list" bind:this={motifList}>
@@ -1358,6 +1387,30 @@
 		background: transparent;
 		border: 0;
 		outline: none;
+	}
+	.upload {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 8px;
+		font-size: 12px;
+		font-weight: 700;
+		color: #3f5a3c;
+		cursor: pointer;
+		border-radius: 6px;
+	}
+	.upload:hover {
+		text-decoration: underline;
+	}
+	.upload input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+	}
+	.upload:focus-within {
+		outline: 2px solid #3f5a3c;
+		outline-offset: 2px;
 	}
 	/* Out of sight until the Tab key reaches it. */
 	.skip-figures {

@@ -4,6 +4,7 @@ import { BOARD_STRIPS } from './boardMotif';
 import { geometryKey } from './cache';
 import { motifLabel } from './catalog';
 import { isIconId } from './iconId';
+import { isUploadId } from './uploadedFigure';
 import { iconContours } from './iconSearch';
 import type { BoardLayout, GeneratorRequest } from './generate';
 import type { Font, Ring } from './geometry';
@@ -77,7 +78,9 @@ export async function generatorRequest(
 		name:
 			snapshot.mode === 'text'
 				? snapshot.text
-				: motifLabel(
+				: isUploadId(snapshot.motif)
+					? (lang === 'da' ? 'Egen figur' : 'Own figure')
+					: motifLabel(
 						{ id: snapshot.motif, name: snapshot.motif, art: '', box: 24 },
 						lang
 					),
