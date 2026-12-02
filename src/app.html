@@ -2,6 +2,14 @@
 <html lang="%lang%" class="no-js">
 	<head>
 		<meta charset="utf-8" />
+		<!--
+			An address typed with a slash too many (juleflet.dk//hjerte/lilje2/) is served as the page, but the
+			page then works its own root out as "/" and asks for "//weave/…": another host. The weaving film
+			did not load there. Such an address goes to the one meant, before anything else is fetched.
+		-->
+		<script>
+			if (/\/\//.test(location.pathname)) location.replace(location.pathname.replace(/\/{2,}/g, '/') + location.search + location.hash);
+		</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
