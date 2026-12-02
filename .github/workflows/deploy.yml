@@ -112,6 +112,35 @@ jobs:
         env:
           NODE_ENV: production
 
+      # A page's scripts and styles are named by their content (_app/immutable), and a deploy
+      # replaces the whole site: a page fetched before a deploy then asked for scripts that were
+      # gone, and showed the error page instead of itself. Googlebot fetches a page and runs its
+      # scripts later, so it met this often (Search Console, 2026-12-02: 36 pages "excluded by
+      # noindex", 6 "soft 404", all real pages). So each deploy also carries the hashed files
+      # of the builds of the last week.
+      - name: Restore the hashed files of earlier builds
+        uses: actions/cache/restore@v4
+        with:
+          path: .immutable-kept
+          key: immutable-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: immutable-
+
+      - name: Keep the hashed files of earlier builds
+        run: |
+          mkdir -p .immutable-kept
+          find .immutable-kept -type f -mtime +7 -delete
+          # This build's files are dated now; those only earlier builds had keep their date.
+          cp -R build/_app/immutable/. .immutable-kept/
+          find build/_app/immutable -type f | sed 's#^build/_app/immutable/##' | (cd .immutable-kept && xargs touch)
+          rsync -a --ignore-existing .immutable-kept/ build/_app/immutable/
+          echo "Hashed files: $(find build/_app/immutable -type f | wc -l) in the site, $(du -sh .immutable-kept | cut -f1) kept"
+
+      - name: Save the hashed files for later builds
+        uses: actions/cache/save@v4
+        with:
+          path: .immutable-kept
+          key: immutable-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
