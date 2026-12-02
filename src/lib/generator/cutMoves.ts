@@ -226,6 +226,122 @@ export function sharedCuts(edges: Edge[]): Point[][] {
 	return cuts;
 }
 
+/**
+ * Two shared cuts (see `sharedCuts`) taken out together, where they join the same two outlines side by side: at
+ * each outline the stretch between their ends, which one paper cut, is given to the other, so that each paper's
+ * line runs straight on where it turned into a cut. The picture stays as it was: it shows a visible cut whichever
+ * paper cuts it. None where an outline has other cuts between the two ends, or only these two ends at all (one
+ * paper would then cut all round it, and the piece fall out). A frame's own lines are outlines here, as in
+ * `slideToCorner`. Whether every strip is still whole is for the builder's checks.
+ */
+export function withoutPair(edges: Edge[], first: Point[], second: Point[]): Edge[] | undefined {
+	const near = incidence(edges);
+	// Where a line of each paper and a shared cut meet, and nothing else: on the motif's outline or on the frame's own lines.
+	const end = (p: Point) => { const ids = near.get(key(p)); return ids?.length === 3 && ids.map(i => edges[i]!.family).sort().join(' ') === 'A AB B' ? ids : undefined; };
+	// The outline from the cut's end `from` to the cut's end `to`, where it runs on alone between them: its edges and the paper that cuts them.
+	const between = (from: Point, to: Point): { passed: number[]; family: 'A' | 'B' } | undefined => {
+		const ids = end(from);
+		if (!ids || !end(to)) return;
+		const found: { passed: number[]; family: 'A' | 'B' }[] = [];
+		for (const towards of ['A', 'B'] as const) {
+			const passed: number[] = [];
+			let point = from, edge = ids.find(i => edges[i]!.family === towards)!;
+			for (;;) {
+				const e = edges[edge]!, far = same(e.from, point) ? e.to : e.from;
+				passed.push(edge);
+				if (same(far, to)) {
+					found.push({ passed, family: towards });
+					break;
+				}
+				const next = near.get(key(far))!.filter(i => i !== edge);
+				if (next.length !== 1 || edges[next[0]!]!.family !== towards) break;
+				point = far;
+				edge = next[0]!;
+			}
+		}
+		return found.length === 1 ? found[0] : undefined;
+	};
+	const piece = (e: Edge, points: Point[]) => e.family === 'AB' && points.some((p, k) => k + 1 < points.length
+		&& ((same(e.from, p) && same(e.to, points[k + 1]!)) || (same(e.to, p) && same(e.from, points[k + 1]!))));
+	const [a, b] = [first[0]!, first[first.length - 1]!], [c, d] = [second[0]!, second[second.length - 1]!];
+	for (const [p, q, r, t] of [[a, c, b, d], [a, d, b, c]]) {
+		const one = between(p!, q!), other = between(r!, t!);
+		if (!one || !other || one.passed.some(i => other.passed.includes(i))) continue;
+		const given = new Map<number, 'A' | 'B'>();
+		for (const stretch of [one, other]) for (const i of stretch.passed) given.set(i, stretch.family === 'A' ? 'B' : 'A');
+		return edges.map((e, i) => given.has(i) ? { ...e, family: given.get(i)! } : e).filter(e => !piece(e, first) && !piece(e, second));
+	}
+	return undefined;
+}
+
+/** How many closed rings a paper's lines make (its own and the shared cuts): paper cut all round falls out. */
+function rings(edges: Edge[]): number {
+	let count = 0;
+	for (const family of ['A', 'B'] as const) {
+		const at = new Map<string, string[]>();
+		for (const e of edges) if (e.family === family || e.family === 'AB') for (const [p, q] of [[e.from, e.to], [e.to, e.from]] as const) {
+			if (!at.has(key(p))) at.set(key(p), []);
+			at.get(key(p))!.push(key(q));
+		}
+		const seen = new Set<string>();
+		for (const first of at.keys()) {
+			if (seen.has(first)) continue;
+			// The lines joined to this point: a ring where every point of them has two lines and no more.
+			let ring = true;
+			const stack = [first];
+			seen.add(first);
+			while (stack.length) {
+				const k = stack.pop()!, next = at.get(k)!;
+				if (next.length !== 2) ring = false;
+				for (const n of next) if (!seen.has(n)) { seen.add(n); stack.push(n); }
+			}
+			if (ring) count++;
+		}
+	}
+	return count;
+}
+
+/**
+ * A shared cut (see `sharedCuts`) taken out, where both its ends lie on one outline: along the outline from one end
+ * to the other each stretch is given to the other paper, past other cuts' ends too (there the papers trade places,
+ * as before), so that each paper's line, which crossed over by the cut, runs on along the outline instead. The
+ * picture stays as it was: it shows a visible cut whichever paper cuts it. Both ways round the outline, the shorter
+ * first; none where the outline meets other lines before the cut's other end, or where a paper would then cut all
+ * round a piece. Whether every strip is still whole is for the builder's checks.
+ */
+export function withoutCut(edges: Edge[], cut: Point[]): Edge[][] {
+	const near = incidence(edges), from = cut[0]!, to = cut[cut.length - 1]!;
+	const end = (p: Point) => { const ids = near.get(key(p)); return ids?.length === 3 && ids.map(i => edges[i]!.family).sort().join(' ') === 'A AB B' ? ids : undefined; };
+	const ids = end(from);
+	if (!ids || !end(to) || same(from, to)) return [];
+	const ways: { passed: Set<number>; length: number }[] = [];
+	for (const towards of ['A', 'B'] as const) {
+		const passed = new Set<number>();
+		let point = from, edge = ids.find(i => edges[i]!.family === towards)!, gone = 0;
+		for (let n = 0; n <= edges.length; n++) {
+			const e = edges[edge]!, far = same(e.from, point) ? e.to : e.from;
+			passed.add(edge);
+			gone += length(e);
+			if (same(far, to)) {
+				ways.push({ passed, length: gone });
+				break;
+			}
+			if (same(far, from)) break;
+			// On along the outline: where it runs on alone, or past another cut's end, where the other paper takes over.
+			const all = near.get(key(far))!, next = all.filter(i => i !== edge && edges[i]!.family !== 'AB');
+			if (next.length !== 1 || !(end(far) || (all.length === 2 && edges[next[0]!]!.family === e.family))) break;
+			point = far;
+			edge = next[0]!;
+		}
+	}
+	const piece = (e: Edge) => e.family === 'AB' && cut.some((p, k) => k + 1 < cut.length
+		&& ((same(e.from, p) && same(e.to, cut[k + 1]!)) || (same(e.to, p) && same(e.from, cut[k + 1]!))));
+	const before = rings(edges);
+	return ways.sort((x, y) => x.length - y.length)
+		.map(way => edges.map((e, i): Edge => way.passed.has(i) ? { ...e, family: e.family === 'A' ? 'B' : 'A' } : e).filter(e => !piece(e)))
+		.filter(out => rings(out) <= before);
+}
+
 /** The shared cut through `points` (see `sharedCuts`) drawn anew, straight
  * from `from` to `to`: its pieces gone, one in their place. */
 export function redrawShared(edges: Edge[], points: Point[], from: Point, to: Point): Edge[] | undefined {

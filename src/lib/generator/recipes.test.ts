@@ -3,7 +3,7 @@ import { chooseRecipe, isTopology, recipeEdges, recipeOutline, ringCorners, type
 import { islandOn, motifFit, motifRings, nestingOf, topologyConstruction, topologyOf } from './topologyRecipes';
 import { boardOutline } from './boardOutline';
 import { constructionOf, fromTopology, generate, knownOf, spurless, storedHearts } from './generate';
-import { sharedCuts } from './cutMoves';
+import { sharedCuts, withoutCut } from './cutMoves';
 import { betterCuts, cutMeasures } from './cutQuality';
 import { surelyBetter, templateScore } from './templateScore';
 import { picture } from './picture';
@@ -21,6 +21,8 @@ import circleMotif from '../../../static/generator/motifs/circle.json';
 import cow from '../../../static/generator/motifs/hi-cow.json';
 import house from '../../../static/generator/motifs/house.json';
 import bird from '../../../static/generator/motifs/mdi-bird.json';
+import candyCane from '../../../static/generator/motifs/mdi-candy-cane.json';
+import penguin from '../../../static/generator/motifs/mdi-penguin.json';
 import heartSolves from '../../../scripts/generator/solves/heart.board.json';
 import nisseSolves from '../../../scripts/generator/solves/nisse.board.json';
 import circleSolves from '../../../scripts/generator/solves/circle.board-5.sym.json';
@@ -278,8 +280,27 @@ describe('stored recipes', () => {
 	slow('tidies the bird on three strips at 63% by its narrowest necks', () => {
 		const asked = { mode: 'figure' as const, name: 'Bird', contours: bird.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .63, gap: 3, board: 3 };
 		// Tidied by its thinnest neck alone, it hung by 2.1 mm; by its narrowest three, by 4.8 mm, its cuts 5 units longer of 581.
-		expect(thinnestNeck(generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes }).design)).toBeGreaterThan(4);
+		// The pass that shortens the hidden cuts may since narrow a neck above 2 mm where the weights say the shorter
+		// cuts are worth it: it hangs by 4.0 mm.
+		expect(thinnestNeck(generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes }).design)).toBeGreaterThan(3.5);
 	});
+
+	slow('takes out the hidden cuts a candy cane on five strips at 80% can do without', () => {
+		const asked = { mode: 'figure' as const, name: 'Candy cane', contours: candyCane.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .8, gap: 3 };
+		// It had sixteen, two of them with both ends on one outline: ways round for both papers' lines, which may as
+		// well follow the outline (`withoutCut`).
+		const { design } = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes }), edges = constructionOf(design)!.edges, cuts = sharedCuts(edges);
+		expect(cuts.length).toBeLessThan(16);
+		expect(cuts.filter(cut => withoutCut(edges, cut).length)).toHaveLength(0);
+		expect(paperFaults(design).weak).toBe(0);
+	}, 60000);
+
+	slow('draws a penguin on five strips at 88% as one template, its hidden cuts each other\'s mirror images', () => {
+		const asked = { mode: 'figure' as const, name: 'Penguin', contours: penguin.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .88, gap: 3 };
+		const { design } = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
+		expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+		expect(paperFaults(design).weak).toBe(0);
+	}, 60000);
 
 	slow('finishes a pair\'s recipe hard to cut where the generator\'s heart is, shown where that cuts better', () => {
 		// The cow on seven strips at 45%: no recipe of its pair finishes clean, the generator's heart is

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bendShared, followArc, redrawShared, sharedCuts, sharedPieces, slideSwitch, slideToCorner, straightenShared, switchesOf } from './cutMoves';
+import { bendShared, followArc, redrawShared, sharedCuts, sharedPieces, slideSwitch, slideToCorner, straightenShared, switchesOf, withoutCut, withoutPair } from './cutMoves';
 import type { Edge, Point } from './geometry';
 
 // A square ring cut by one shared cut from its top side to its bottom side: on
@@ -95,5 +95,49 @@ describe('moves of a construction\'s cuts', () => {
 		expect(sharedPieces(straight)).toHaveLength(1);
 		expect(straight).toHaveLength(edges.length);
 		expect(redrawShared(bent, cut, cut[0], cut[0])).toBeUndefined();
+	});
+
+	it('takes out a shared cut with both its ends on one outline, the outline between them changing paper', () => {
+		// A square ring that a shared cut reaches from the left and one from the right, and a third cut across it from
+		// its top side to its bottom side: both papers' lines cross over by that one, and can follow the ring instead.
+		const shared = (from: Point, to: Point): Edge => ({ from, to, family: 'AB', kind: 'shared' });
+		const ring: Edge[] = [
+			outline([0, 0], [5, 0], 'A'), outline([5, 0], [10, 0], 'B'), outline([10, 0], [10, 5], 'B'), outline([10, 5], [10, 10], 'A'),
+			outline([10, 10], [5, 10], 'A'), outline([5, 10], [0, 10], 'B'), outline([0, 10], [0, 5], 'B'), outline([0, 5], [0, 0], 'A'),
+			shared([5, 0], [5, 10]), shared([-5, 5], [0, 5]), shared([10, 5], [15, 5])
+		];
+		const across = sharedCuts(ring).find(cut => cut[0]![0] === 5)!, ways = withoutCut(ring, across);
+		// Either way round the ring, each as long as the other.
+		expect(ways).toHaveLength(2);
+		for (const way of ways) {
+			expect(sharedCuts(way)).toHaveLength(2);
+			// The cut's ends are no switches now: each paper's line runs on there. The other cuts' ends still are.
+			expect(switchesOf(way).map(p => p.join(',')).sort()).toEqual(['0,5', '10,5']);
+			// Half the ring changed paper, a stretch of each paper's: as much of each as before.
+			expect(at(way, 'A')).toBeCloseTo(at(ring, 'A'));
+			expect(at(way, 'B')).toBeCloseTo(at(ring, 'B'));
+			expect(way.filter((e, i) => e.family !== 'AB' && e.family !== ring[i]!.family)).toHaveLength(4);
+		}
+		// Not a cut that ends on another outline, or on none.
+		expect(withoutCut(ring, sharedCuts(ring).find(cut => cut.some(p => p[0] === -5))!)).toEqual([]);
+	});
+
+	it('takes out two shared cuts that join the same two outlines side by side', () => {
+		// Two lines and two cuts between them: between the cuts each line is the other paper's.
+		const shared = (from: Point, to: Point): Edge => ({ from, to, family: 'AB', kind: 'shared' });
+		const lines: Edge[] = [
+			outline([0, 0], [10, 0], 'A'), outline([10, 0], [20, 0], 'B'), outline([20, 0], [30, 0], 'A'),
+			outline([0, 10], [10, 10], 'B'), outline([10, 10], [20, 10], 'A'), outline([20, 10], [30, 10], 'B'),
+			shared([10, 0], [10, 10]), shared([20, 0], [20, 10])
+		];
+		const [one, other] = sharedCuts(lines), out = withoutPair(lines, one!, other!)!;
+		expect(out.filter(e => e.family === 'AB')).toHaveLength(0);
+		expect(out.filter(e => e.from[1] === 0).map(e => e.family)).toEqual(['A', 'A', 'A']);
+		expect(out.filter(e => e.from[1] === 10).map(e => e.family)).toEqual(['B', 'B', 'B']);
+		expect(switchesOf(out)).toHaveLength(0);
+		// Not two cuts with another cut's end between theirs.
+		const between: Edge[] = [...lines.filter(e => !(e.from[0] === 10 && e.to[0] === 20 && e.from[1] === 0)), outline([10, 0], [15, 0], 'B'), outline([15, 0], [20, 0], 'A'), shared([15, 0], [15, -5])];
+		const [a, b] = sharedCuts(between).filter(cut => cut.every(p => p[1] >= 0));
+		expect(withoutPair(between, a!, b!)).toBeUndefined();
 	});
 });

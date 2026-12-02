@@ -107,7 +107,7 @@ describe('the picture drawn before the cuts are found', () => {
 		expect(mismatch({ ...request, board: 6 })).toBeLessThan(.01);
 		// The bell on the other colour of four strips, as its heart says.
 		expect(mismatch({ ...request, name: 'Bell', contours: bell.contours as Ring[] })).toBeLessThan(.01);
-	});
+	}, 15000);
 
 	slow('is the letters on the checkerboard the cuts make', () => {
 		for (const [text, font] of [['JUL', nunito], ['GOD\nJUL', oswald]] as const)

@@ -48,6 +48,11 @@ export type TemplateTerms = { thin: number; hidden: number; winding: number; tip
  * (a shorter cut with one weak place, judged no better) asks for a cost of its own for a neck under the paper's 2 mm.
  */
 export const WEIGHTS: TemplateTerms = { thin: 20, hidden: 1, winding: 50, tips: 5, turns: 3 };
+/**
+ * What a second template weighs, where the two lobes cannot share one: in the pairs judged on 2026-12-01 a heart 26
+ * units shorter was not worth it, one 52 shorter with a wider neck was.
+ */
+export const SECOND_TEMPLATE = 60;
 
 export type TemplateScore = {
 	score: number;
@@ -164,10 +169,18 @@ const SURELY = 3;
 /** How much more a term may be and count as no more: what measuring the same cuts twice may differ by. */
 const AS_MUCH: TemplateTerms = { thin: .02, hidden: 0, winding: .005, tips: 0, turns: .05 };
 
+const faultsKnown = new WeakMap<HeartDesign, ReturnType<typeof paperFaults>>();
+/** Where a heart's paper may tear (`paperFaults`), kept for the design: a heart is compared with several others. */
+export function faultsOf(design: HeartDesign) {
+	let faults = faultsKnown.get(design);
+	if (!faults) faultsKnown.set(design, faults = paperFaults(design));
+	return faults;
+}
+
 /** Whether heart `a`'s templates tear nowhere `b`'s hold: no more pieces hanging by under the paper's 2 mm, no more
  * paper loose, no more needles, and where either's narrowest neck is under 2 mm, `a`'s no narrower. */
 export function tearsNoMore(a: HeartDesign, b: HeartDesign): boolean {
-	const faultsA = paperFaults(a), faultsB = paperFaults(b);
+	const faultsA = faultsOf(a), faultsB = faultsOf(b);
 	if (faultsA.weak > faultsB.weak || faultsA.loose > faultsB.loose || cutTipCounts(a)[0] > cutTipCounts(b)[0]) return false;
 	const neckA = narrowestNecks(a)[0] ?? Infinity, neckB = narrowestNecks(b)[0] ?? Infinity;
 	return Math.min(neckA, neckB) >= PAPER_NECK_MM || neckA >= neckB;
