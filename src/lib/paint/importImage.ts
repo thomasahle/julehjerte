@@ -152,6 +152,49 @@ export async function svgCoverage(url: string, size: number): Promise<{ rgba: Ui
 	return { rgba, width: size, height: size };
 }
 
+/** The longest side, in pixels, an SVG is drawn at where it is read as a picture (see `svgAsPicture`). */
+const SVG_PICTURE_SIDE = 1200;
+
+/**
+ * An SVG as a picture of itself, for the ones the engine does not read as a
+ * drawing (it takes one closed even-odd path on a square viewBox; a logo of
+ * several shapes, strokes or groups is none): drawn by the browser at its own
+ * proportions, on white, or on black where the drawing itself is light, so a
+ * shape with no background stands out from it. Null if it will not draw.
+ */
+export async function svgAsPicture(decoded: DecodedImage): Promise<DecodedImage | null> {
+	const image = new Image();
+	image.src = decoded.url;
+	try {
+		await image.decode();
+	} catch {
+		return null;
+	}
+	const natural = Math.max(image.naturalWidth, image.naturalHeight), scale = natural ? SVG_PICTURE_SIDE / natural : 0;
+	const width = Math.round(image.naturalWidth * scale) || SVG_PICTURE_SIDE, height = Math.round(image.naturalHeight * scale) || SVG_PICTURE_SIDE;
+	const canvas = document.createElement('canvas');
+	canvas.width = width;
+	canvas.height = height;
+	const context = canvas.getContext('2d', { willReadFrequently: true });
+	if (!context) return null;
+	context.drawImage(image, 0, 0, width, height);
+	const drawn = context.getImageData(0, 0, width, height).data;
+	let light = 0, weight = 0;
+	for (let i = 0; i < drawn.length; i += 4) {
+		const alpha = drawn[i + 3]!;
+		light += alpha * (.299 * drawn[i]! + .587 * drawn[i + 1]! + .114 * drawn[i + 2]!);
+		weight += alpha;
+	}
+	if (!weight) return null;
+	const ground = light / weight > 200 ? 0 : 255;
+	for (let i = 0; i < drawn.length; i += 4) {
+		const alpha = drawn[i + 3]! / 255;
+		for (let k = 0; k < 3; k++) drawn[i + k] = Math.round(drawn[i + k]! * alpha + ground * (1 - alpha));
+		drawn[i + 3] = 255;
+	}
+	return { input: { type: 'pixels', rgba: drawn, imageWidth: width, imageHeight: height }, name: decoded.name, url: decoded.url, pixels: { width, height } };
+}
+
 /** Twice the signed area of the triangle `a b c`; the sign is the turn's direction. */
 function cross(a: Point, b: Point, c: Point): number {
 	return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);

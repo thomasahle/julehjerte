@@ -58,6 +58,7 @@
 		isConvexQuad,
 		maskFromPrepared,
 		orderQuad,
+		svgAsPicture,
 		svgCoverage,
 		type DecodedImage
 	} from '$lib/paint/importImage';
@@ -623,7 +624,17 @@
 			previewFound = detect(mask);
 		} catch (error) {
 			if (mine !== generation) return;
-			previewError = engineFailed(error) ? 'paintFailedEngine' : 'paintPreviewFailed';
+			const failed = engineFailed(error);
+			// An SVG the engine does not read as a drawing (a logo of several shapes, say) is read as a
+			// picture of itself instead, like any other picture.
+			const picture = !failed && source.type === 'svg' && decoded ? await svgAsPicture(decoded) : null;
+			if (mine !== generation) return;
+			if (picture) {
+				decoded = picture;
+				await findCorners();
+				return;
+			}
+			previewError = failed ? 'paintFailedEngine' : 'paintPreviewFailed';
 		} finally {
 			if (mine === generation) previewBusy = false;
 		}
