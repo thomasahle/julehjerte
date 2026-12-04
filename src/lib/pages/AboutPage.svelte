@@ -1,11 +1,11 @@
 <!--
   The "Om" / "About" page — docs/redesign/DESIGN.md §6, following `om()` in the
-  mockup generator: what Juleflet.dk is, the editor, open source, who drew the
-  templates, a short word on the history with a link to its own page ($lib/pages/HistoryPage,
+  mockup generator: who made Juleflet.dk and why, with a photo of him at the table, who drew the
+  templates, open source, a short word on the history with a link to its own page ($lib/pages/HistoryPage,
   since 2026-11-19), then how the cuts work,
   "Mangler der et hjerte?", contact, and the credits list of other
-  good sites about woven hearts in the right-hand column (the books are on the history page). A line under the
-  open-source note links the guide for AI agents (static/agents.md).
+  good sites about woven hearts in the right-hand column (the books are on the history page). The text of the
+  first four paragraphs is the site owner's own, of 2026-12-04.
 
   Same shape as HowToPage.svelte: /om/ and /en/about/ sit OUTSIDE the
   [[lang=lang]] tree because their slugs differ per language, so `lang` is a
@@ -30,10 +30,14 @@
 
 	let { lang }: Props = $props();
 
+	// The sentence about the code, around the word that links to it.
+	const openSource = $derived(t('aboutOpenSource', lang).split('GitHub'));
+
 	// Prefilled GitHub issue for a new heart — the same template the gallery links to.
 	const SUGGEST_URL =
 		'https://github.com/thomasahle/julehjerte/issues/new?title=Heart%20suggestion&body=%23%23%20Heart%20Design%20Suggestion%0A%0A**Name%3A**%20%0A**Description%3A**%20%0A**Grid%20size%3A**%20%0A%0A**Reference%20image%20or%20description%3A**%0A%0A%3C!--%20Please%20attach%20an%20image%20or%20describe%20the%20pattern%20--%3E';
 
+	const REPO_URL = 'https://github.com/thomasahle/julehjerte';
 	const ISSUES_URL = 'https://github.com/thomasahle/julehjerte/issues';
 	const AUTHOR_URL = 'https://thomasahle.com';
 
@@ -83,16 +87,22 @@
 <main class="about" id="main-content" tabindex="-1">
 	<div class="story">
 		<h1>{t('aboutTitle', lang)}</h1>
+		<!-- The maker at the table, beside the first lines; under the title on a phone. -->
+		<img
+			class="photo"
+			src="{base}/about/ved-klippebordet-1280.webp"
+			srcset="{base}/about/ved-klippebordet-640.webp 640w, {base}/about/ved-klippebordet-1280.webp 1280w"
+			sizes="(max-width: 599px) calc(100vw - 32px), 300px"
+			alt={t('aboutPhotoAlt', lang)}
+			width="1280"
+			height="1138"
+		/>
 		<p>{t('aboutIntro', lang)}</p>
-		<p class="accent">{t('aboutEditorText', lang)}</p>
-		<div class="open-source">
-			<p>{t('aboutOpenSource', lang)}</p>
-			<GitHubLink />
-		</div>
-		<p><a href="{base}/agents.md">{t('aboutAgents', lang)}</a></p>
+		<p>{t('aboutWhy', lang)}</p>
 		<p>{t('aboutDesigners', lang)}</p>
+		<p>{openSource[0]}<a class="inline" href={REPO_URL} target="_blank" rel="noopener">GitHub</a>{openSource[1]}</p>
 		<section class="history-teaser" aria-labelledby="history-heading">
-			<h2 id="history-heading" class="section-title">{t('aboutHistoryTitle', lang)}</h2>
+			<h2 id="history-heading" class="section-title">{t('historyTitle', lang)}</h2>
 			<p>{t('aboutHistoryText', lang)}</p>
 			<a class="site-link" href={href('history', lang)}>{t('aboutHistoryLink', lang)} →</a>
 		</section>
@@ -164,6 +174,45 @@
 		max-width: 640px;
 	}
 
+	.photo {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: 12px;
+	}
+
+	.inline {
+		color: var(--green);
+		font-weight: 600;
+	}
+
+	.inline:hover {
+		color: var(--red);
+	}
+
+	/* The photo stands to the right of the first paragraphs: taken out of the column's flow, and room kept for it. */
+	@media (min-width: 600px) {
+		.story {
+			display: block;
+		}
+
+		/* (Said twice over to outweigh the paragraphs' own margin of none.) */
+		.story.story > :global(* + *) {
+			margin-top: 22px;
+		}
+
+		.story.story > .photo {
+			float: right;
+			width: 300px;
+			max-width: 48%;
+			margin: 6px 0 16px 28px;
+		}
+
+		.story > :global(section) {
+			clear: both;
+		}
+	}
+
 	h1 {
 		margin: 0;
 		font-size: 44px;
@@ -172,29 +221,14 @@
 		color: var(--deep);
 	}
 
-	.story > p,
-	.open-source p {
+	.story > p {
 		margin: 0;
 		font-size: 17px;
 		line-height: 1.55;
 		color: var(--ink);
 	}
 
-	/* The paragraph and the repo link read as one block. */
-	.open-source {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 12px;
-	}
 
-	/* The editor is what sets the site apart, so it gets the gold rule the
-	   mockup puts on its pulled-out paragraph. */
-	.accent {
-		padding-left: 14px;
-		border-left: 3px solid var(--gold);
-		color: var(--muted);
-	}
 
 	.callout {
 		display: flex;
