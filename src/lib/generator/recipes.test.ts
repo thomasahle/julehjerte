@@ -4,7 +4,7 @@ import { islandOn, motifFit, motifRings, nestingOf, topologyConstruction, topolo
 import { boardOutline } from './boardOutline';
 import { constructionOf, fromTopology, generate, knownOf, spurless, storedHearts } from './generate';
 import { sharedCuts, withoutCut } from './cutMoves';
-import { betterCuts, cutMeasures } from './cutQuality';
+import { betterCuts, cutHooks, cutMeasures } from './cutQuality';
 import { surelyBetter, templateScore } from './templateScore';
 import { picture } from './picture';
 import { lobesShareTemplate } from '$lib/utils/symmetry';
@@ -22,7 +22,6 @@ import cow from '../../../static/generator/motifs/hi-cow.json';
 import house from '../../../static/generator/motifs/house.json';
 import bird from '../../../static/generator/motifs/mdi-bird.json';
 import candyCane from '../../../static/generator/motifs/mdi-candy-cane.json';
-import penguin from '../../../static/generator/motifs/mdi-penguin.json';
 import heartSolves from '../../../scripts/generator/solves/heart.board.json';
 import nisseSolves from '../../../scripts/generator/solves/nisse.board.json';
 import circleSolves from '../../../scripts/generator/solves/circle.board-5.sym.json';
@@ -295,10 +294,17 @@ describe('stored recipes', () => {
 		expect(paperFaults(design).weak).toBe(0);
 	}, 60000);
 
-	slow('draws a penguin on five strips at 88% as one template, its hidden cuts each other\'s mirror images', () => {
-		const asked = { mode: 'figure' as const, name: 'Penguin', contours: penguin.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .88, gap: 3 };
-		const { design } = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
-		expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+	slow('gives every hidden cut of a candy cane on five strips at 88% its turn: none slants across a gap it could cross squarely', () => {
+		const asked = { mode: 'figure' as const, name: 'Candy cane', contours: candyCane.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .88, gap: 3 };
+		// The cut from the board's circle at (89.0, 70.7) ran 8.5 units to the cane across a gap of 3: four cuts had a
+		// heart drawn each, and it was the fifth. With an end slid along the circle it is 3.9, and the heart's hidden
+		// cuts 203 hundredths of the side for 241, four hooked ends for none.
+		const { design } = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes }), cuts = sharedCuts(constructionOf(design)!.edges);
+		const from = cuts.filter(cut => [cut[0], cut[cut.length - 1]].some(p => Math.hypot(p[0] - 91, p[1] - 65) < 7));
+		expect(from.length).toBeGreaterThan(0);
+		for (const cut of from) expect(Math.hypot(cut[0][0] - cut[cut.length - 1][0], cut[0][1] - cut[cut.length - 1][1])).toBeLessThan(6);
+		expect(templateScore(design).terms.hidden).toBeLessThan(215);
+		expect(cutHooks(design)).toBe(0);
 		expect(paperFaults(design).weak).toBe(0);
 	}, 60000);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bendShared, followArc, redrawShared, sharedCuts, sharedPieces, slideSwitch, slideToCorner, straightenShared, switchesOf, withoutCut, withoutPair } from './cutMoves';
+import { bendShared, followArc, redrawShared, sharedCuts, sharedPieces, slideNearest, slideSwitch, slideToCorner, straightenShared, switchesOf, withoutCut, withoutPair } from './cutMoves';
 import type { Edge, Point } from './geometry';
 
 // A square ring cut by one shared cut from its top side to its bottom side: on
@@ -139,5 +139,22 @@ describe('moves of a construction\'s cuts', () => {
 		const between: Edge[] = [...lines.filter(e => !(e.from[0] === 10 && e.to[0] === 20 && e.from[1] === 0)), outline([10, 0], [15, 0], 'B'), outline([15, 0], [20, 0], 'A'), shared([15, 0], [15, -5])];
 		const [a, b] = sharedCuts(between).filter(cut => cut.every(p => p[1] >= 0));
 		expect(withoutPair(between, a!, b!)).toBeUndefined();
+	});
+
+	it('slides a cut\'s end along a frame\'s own line to the point nearest its other end where asked, and leaves the line a frame\'s', () => {
+		// A frame's line that one paper cuts to (4, 0) and the other from there on, and a shared cut from there to (8, 5).
+		const frame = (from: Point, to: Point, family: 'A' | 'B'): Edge => ({ from, to, family, kind: 'frame' });
+		const line: Edge[] = [frame([0, 0], [4, 0], 'A'), frame([4, 0], [10, 0], 'B'), { from: [4, 0], to: [8, 5], family: 'AB', kind: 'shared' }];
+		expect(slideNearest(line, [4, 0], [8, 5])).toBeUndefined();
+		const slid = slideNearest(line, [4, 0], [8, 5], Infinity, true)!;
+		expect(slid.to[0]).toBeCloseTo(8);
+		expect(slid.to[1]).toBeCloseTo(0);
+		// Straight across now: A cuts the line as far as the cut's new end.
+		expect(at(slid.edges, 'A')).toBeCloseTo(8);
+		expect(at(slid.edges, 'B')).toBeCloseTo(2);
+		expect(slid.edges.filter(e => e.family !== 'AB').every(e => e.kind === 'frame')).toBe(true);
+		// Not an end where the motif's outline meets a frame's line.
+		const mixed: Edge[] = [outline([0, 0], [4, 0], 'A'), frame([4, 0], [10, 0], 'B'), { from: [4, 0], to: [8, 5], family: 'AB', kind: 'shared' }];
+		expect(slideNearest(mixed, [4, 0], [8, 5], Infinity, true)).toBeUndefined();
 	});
 });

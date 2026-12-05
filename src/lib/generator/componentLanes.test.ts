@@ -75,7 +75,7 @@ slow('builds the candy cane in the sunburst at half size, its lanes inside the b
 }, 30000);
 
 for (const [name, motif, frame, style, tips] of [
-	['coffee', coffee, 'circle', 'check', [0, 2]]
+	['coffee', coffee, 'circle', 'check', [0, 1]]
 ] as const) slow(`keeps a clearance reserve for ${name} in ${frame}-${style}, including both exports`, () => {
 	const { design } = generate({ mode: 'figure', name, contours: motif.contours as Ring[], frame, style,
 		colors: { left: '#fff', right: '#b91313' } });

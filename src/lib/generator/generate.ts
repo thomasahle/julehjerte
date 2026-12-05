@@ -22,7 +22,7 @@ import { generateBranchedText, hasOverlappingTextBranches, fittedBranchedTextFil
 import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayouts, printCornerInsets } from './checkeredGrid';
 import { generateMixedCheckeredGrid, mixedCheckeredGridCache } from './mixedCheckeredGrid';
 import { betterCuts, cutHooks, cutMeasures, cutTipCounts, cutTipPoints, fewerCutTips, middleNeedleBases, middleNeedles } from './cutQuality';
-import { SECOND_TEMPLATE, faultsOf, surelyBetter, tearsNoMore, templateScore } from './templateScore';
+import { SECOND_TEMPLATE, faultsOf, narrowestNecks, surelyBetter, tearsNoMore, templateScore } from './templateScore';
 import { trickyLetters } from './trickyLetters';
 import { normalizeContours, closedAtContacts, withoutSpurs } from './contours';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
@@ -1148,9 +1148,10 @@ const SHORTEN_CLEAR = 1.2, SHORTEN_CLEAR_ENDS = 2.5;
 /** What a hidden cut's end off a corner of the outline it leaves counts as, in the sheet's units of length:
  * both papers' lines turn there, where on a corner one runs on (see `shortened`, `offCorner`). */
 const OFF_CORNER_COST = 2;
-/** How far, in the sheet's units, a hidden cut's ends lie from where another's mirror image ends for the two to be
- * drawn as images of one another (see `shortened`). */
-const MIRROR_REACH = 10;
+/** What two necks' widths, in millimetres, differ by without the paper check telling them apart: a cell of its grid. */
+const NECK_TOLD = .2;
+/** How many hearts are drawn anew at most to go on from the heart chosen, one cut at a time, and how many in a row not kept (see `shortened`). */
+const ONWARD_DRAWS = 8, ONWARD_FAILS = 3;
 /** How many hearts are drawn at most with hidden cuts taken out (see `shortened`), and how many of them not kept. */
 const FEWER_DRAWS = 6, FEWER_FAILS = 2;
 /** By how much a heart drawn anew must weigh less to be kept (see `shortened`): what measuring the same cuts twice may differ by. */
@@ -1190,8 +1191,10 @@ const heartWeight = (design: HeartDesign) => templateScore(design).score + SECON
  * for a text's heart, keeps a heart only where no measure of it is worse at all: no neck narrower (nor either lobe's
  * thinnest under 2 mm, unless the heart's thinnest gets wider), no second template, no more tips or turns, and its
  * cuts shorter. Of the two the heart by weight is kept where it tears nowhere the other holds and weighs less or
- * has a fault less. Then hidden cuts the heart can do without are taken out (`fewer` below), and where it needs two
- * templates for a few hidden cuts that are not each other's mirror images, they are drawn as such (`alike` below).
+ * has a fault less. Then hidden cuts the heart can do without are taken out (`fewer` below), and from that heart
+ * every cut still worth drawing anew gets a turn of its own (`onward` below). (A last step drew the hidden cuts of
+ * a nearly symmetric heart as each other's mirror images, for one template; its hearts had thinner paper and were
+ * judged no better on 2026-12-02, and it was taken out.)
  */
 function shortened(request: GeneratorRequest, heart: GeneratorResult): GeneratorResult {
 	const construction = constructionOf(heart.design);
@@ -1258,13 +1261,15 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	const tearsLess = (a: Drawn, b: Drawn) => (!a.heart.hardToCut || !!b.heart.hardToCut) && tearsNoMore(a.heart.design, b.heart.design);
 	const lighter = (a: Drawn, b: Drawn) => tearsLess(a, b) && weight(a) < weight(b) - LIGHTER;
 	const at = (p: Point) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`, apart = (p: Point, q: Point) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+	// Two points named alike: told from the numbers first, the names only of points that near.
+	const sameAt = (p: Point, q: Point) => p === q || (Math.abs(p[0] - q[0]) < 2e-6 && Math.abs(p[1] - q[1]) < 2e-6 && at(p) === at(q));
 	const onAxis = (p: Point) => Math.abs(p[0] - p[1]) < MIRROR_NEAR, flip = (p: Point): Point => [p[1], p[0]];
 	// What a cut's end costs where a paper's line turns back on itself into it: the edges at `p`, the cut leaving towards `to`.
 	const hairpin = (edges: Edge[], p: Point, to: Point) => {
 		let cost = 0;
 		for (const e of edges) {
-			if (e.family === 'AB' || (at(e.from) !== at(p) && at(e.to) !== at(p))) continue;
-			const far = at(e.from) === at(p) ? e.to : e.from, u = [far[0] - p[0], far[1] - p[1]], v = [to[0] - p[0], to[1] - p[1]];
+			if (e.family === 'AB' || (!sameAt(e.from, p) && !sameAt(e.to, p))) continue;
+			const far = sameAt(e.from, p) ? e.to : e.from, u = [far[0] - p[0], far[1] - p[1]], v = [to[0] - p[0], to[1] - p[1]];
 			const angle = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) * 180 / Math.PI;
 			if (angle < HAIRPIN) cost += (HAIRPIN - angle) * HAIRPIN_COST;
 		}
@@ -1277,6 +1282,8 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	type Option = { ends: [Point, Point]; slides: [Slide, Slide]; gain: number; shorter: number };
 	// A cut (its points) drawn straight, each end moved or left: the edges, and its ends. The ends put on
 	// corners first; one put nearest the other is then nearest where that one went.
+	// (`framed`: an end on a frame's own line may be put nearest the other along that line too; the last step's only.)
+	let framed = false;
 	const redrawn = (edges: Edge[], points: Point[], slides: Option['slides']) => {
 		let pts = points;
 		for (const near of [false, true]) for (const k of [0, 1] as const) {
@@ -1284,7 +1291,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			if (!slide || (slide === 'near') !== near) continue;
 			// An end on the heart's middle line stays on it.
 			if (onAxis(p)) return;
-			const slid = slide === 'near' ? slideNearest(edges, p, k ? pts[0] : pts[pts.length - 1], SHORTEN_NEAR) : slideToCorner(edges, p, slide, SHORTEN_REACH);
+			const slid = slide === 'near' ? slideNearest(edges, p, k ? pts[0] : pts[pts.length - 1], SHORTEN_NEAR, framed) : slideToCorner(edges, p, slide, SHORTEN_REACH);
 			if (!slid) return;
 			edges = slid.edges;
 			pts = k ? [...pts.slice(0, -1), slid.to] : [slid.to, ...pts.slice(1)];
@@ -1297,7 +1304,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// the heart not build at all).
 	const clear = (edges: Edge[], p: Point, q: Point) => {
 		const l = apart(p, q), reach = l / 2 + SHORTEN_CLEAR, mid: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-		const others = edges.filter(e => pointDistance(mid, e.from, e.to) < reach && ![e.from, e.to].some(r => at(r) === at(p) || at(r) === at(q)));
+		const others = edges.filter(e => pointDistance(mid, e.from, e.to) < reach && ![e.from, e.to].some(r => sameAt(r, p) || sameAt(r, q)));
 		if (others.some(e => linesCross(p, q, e.from, e.to))) return false;
 		for (let d = SHORTEN_CLEAR_ENDS; d <= l - SHORTEN_CLEAR_ENDS; d += 1) {
 			const x: Point = [p[0] + (q[0] - p[0]) * d / l, p[1] + (q[1] - p[1]) * d / l];
@@ -1513,79 +1520,6 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			if (draws >= FEWER_DRAWS || fails >= FEWER_FAILS) return best;
 		}
 	};
-	// A heart of two templates for the sake of a few hidden cuts that are not each other's mirror images, where the
-	// picture is its own: such a cut and the one lying where its image would (their ends within MIRROR_REACH) are
-	// drawn as images of one another, and a cut across the heart's middle as its own. Every such pair at once, the
-	// shorter cut of each kept and the other made its image; where that heart is not kept, the longer. Kept where
-	// the heart is then lighter, which one template for both lobes makes it by SECOND_TEMPLATE (a penguin in Cirkel
-	// med dobbelt bort at 90%, its cuts 52 units shorter than the stored ones' and its neck wider, was held back by
-	// one pair of cuts 5 mm from each other's images).
-	const alike = (from: Drawn): Drawn => {
-		if (from.heart.hardToCut || lobesShareTemplate(from.heart.design.fingers, from.heart.design.gridSize)) return from;
-		// Only where the lines the picture shows are their own mirror image, whichever paper cuts them: a text's, or a
-		// figure's that is not symmetric, cannot share a template whatever its hidden cuts do.
-		const shown = from.edges.filter(e => e.family !== 'AB');
-		if (!shown.every(e => { const mid = flip([(e.from[0] + e.to[0]) / 2, (e.from[1] + e.to[1]) / 2]); return shown.some(other => pointDistance(mid, other.from, other.to) < MIRROR_NEAR); })) return from;
-		const ends = (points: Point[]): [Point, Point] => [points[0], points[points.length - 1]];
-		const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, k) => sum + apart(points[k], p), 0);
-		// How far a cut's ends lie from the ends of another's mirror image, paired the nearer way.
-		const away = (a: Point[], b: Point[]) => {
-			const [p, q] = ends(a), [r, t] = ends(b).map(flip);
-			return Math.min(Math.max(apart(p, r), apart(q, t)), Math.max(apart(p, t), apart(q, r)));
-		};
-		// An end of a cut slid along its outline to `target`: none where the outline does not pass there.
-		const slidTo = (edges: Edge[], p: Point, target: Point) => {
-			if (apart(p, target) < MIRROR_NEAR / 2) return { edges, to: p };
-			if (onAxis(p)) return;
-			const slid = slideNearest(edges, p, target, MIRROR_REACH);
-			return slid && apart(slid.to, target) < MIRROR_NEAR / 2 ? slid : undefined;
-		};
-		// The cut through `points` drawn as the image of `model`: its ends where the model's lie mirrored, through the model's bends mirrored.
-		const asImage = (edges: Edge[], points: Point[], model: Point[]): Edge[] | undefined => {
-			let path = model.map(flip), pts = points;
-			if (apart(pts[0], path[0]) > apart(pts[0], path[path.length - 1])) path = [...path].reverse();
-			for (const k of [0, 1] as const) {
-				const slid = slidTo(edges, k ? pts[pts.length - 1] : pts[0], k ? path[path.length - 1] : path[0]);
-				if (!slid) return;
-				edges = slid.edges;
-				pts = k ? [...pts.slice(0, -1), slid.to] : [slid.to, ...pts.slice(1)];
-			}
-			const [a, b] = ends(pts), straight = redrawShared(edges, pts, a, b);
-			if (!straight || path.length === 2) return straight;
-			const piece = straight[straight.length - 1], via = [a, ...path.slice(1, -1), b];
-			return [...straight.slice(0, -1), ...via.slice(1).map((p, k): Edge => ({ ...piece, from: via[k], to: p }))];
-		};
-		// The cut through `points` drawn straight as its own image: its end `k` slid to where the other lies mirrored.
-		const asOwnImage = (edges: Edge[], points: Point[], k: 0 | 1): Edge[] | undefined => {
-			const [a, b] = ends(points), slid = slidTo(edges, k ? b : a, flip(k ? a : b));
-			if (!slid) return;
-			const pts = k ? [...points.slice(0, -1), slid.to] : [slid.to, ...points.slice(1)];
-			return redrawShared(slid.edges, pts, ...ends(pts));
-		};
-		const attempt = (shorter: boolean): Drawn | undefined => {
-			let edges = from.edges, moved = false;
-			for (const asWas of sharedCuts(from.edges)) {
-				const all = sharedCuts(edges), here = all.find(cut => cutName(cut) === cutName(asWas));
-				// Drawn anew already as another's image, or an image already (its own, where it is the other).
-				if (!here || all.some(other => away(here, other) < MIRROR_NEAR)) continue;
-				const lone = (cut: Point[]) => !all.some(other => away(cut, other) < MIRROR_NEAR);
-				const partner = all.filter(other => other !== here && away(here, other) < MIRROR_REACH && lone(other)).sort((x, y) => away(here, x) - away(here, y))[0];
-				let made: Edge[] | undefined;
-				if (partner) {
-					const [model, copy] = (lengthOf(here) <= lengthOf(partner)) === shorter ? [here, partner] : [partner, here];
-					made = asImage(edges, copy, model);
-				} else if (away(here, here) < MIRROR_REACH) made = asOwnImage(edges, here, shorter ? 0 : 1);
-				if (!made || !quick(made)) continue;
-				edges = made;
-				moved = true;
-			}
-			// For the one template only: cuts a little straighter on a heart that still needs two are not this step's.
-			// So drawn only where each paper's lines are now the other's mirror image, which the template to share asks.
-			const next = moved && mirrored(edges) ? draw(edges) : undefined;
-			return next && lobesShareTemplate(next.heart.design.fingers, next.heart.design.gridSize) && lighter(next, from) ? next : undefined;
-		};
-		return attempt(true) ?? attempt(false) ?? from;
-	};
 	// Two ways there, since each keeps the first heart that is better and so may miss a better one further on: by
 	// the measures (first: its hearts are then drawn as they always were, whatever the other draws) and by weight.
 	// The one by weight is kept before the measures' own where it tears nowhere that one holds and either weighs
@@ -1594,11 +1528,44 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// from the start, found a better heart in 70 of 1,666 for nearly the time of another pass: left out.)
 	const better = (a: Drawn, b: Drawn) => a !== b && tearsLess(a, b)
 		&& (weight(a) < weight(b) - LIGHTER || [0, 1, 2].some(k => faults(a.heart.design)[k] < faults(b.heart.design)[k]));
+	// On from the heart chosen, one cut at a time, the most gained first: every cut with a way still worth drawing
+	// gets its turn, which the two ways there, each with a few hearts to draw, do not see to (a candy cane on five
+	// strips at 88% kept a cut of 8.5 units slanting across a gap of 3: four cuts had a heart each, and it was the
+	// fifth). Here an end on a frame's own line may slide along it as one on the motif's outline does (that cut's
+	// end lay on the board's circle); in the ways there such ends had cuts tried that tore, in the others' turns.
+	// Kept by weight, and only where no end of a hidden cut more is hooked (see `cutHooks`: a bell in Små motiver at
+	// 90% had cuts 74 units shorter for fourteen hooked ends where it had six); up to ONWARD_DRAWS hearts drawn
+	// anew, and no more once ONWARD_FAILS in a row were not kept (a heart drawn before costs nothing, and counts as
+	// none). A way not kept is not tried again from a later heart.
+	const onward = (from: Drawn): Drawn => {
+		framed = true;
+		const dropped = new Set<string>(), wayName = (cut: Cut, way: Option) => `${cutName(cut.points)} ${way.slides}`;
+		const left = (edges: Edge[]) => cutsOf(edges).map(cut => ({ points: cut.points, ways: cut.ways.filter(way => !dropped.has(wayName(cut, way))) }));
+		let best = from, cuts = left(best.edges), fails = 0;
+		for (let draws = 0; draws < ONWARD_DRAWS && fails < ONWARD_FAILS;) {
+			const top = cuts.map(cut => ({ cut, way: wayOf(best.edges, cut) })).filter((x): x is { cut: Cut; way: Option } => !!x.way)
+				.sort((x, y) => y.way.gain - x.way.gain).find(({ way }) => way.shorter >= WEIGHED_GAIN);
+			if (!top) break;
+			const made = applied(best.edges, top.cut.points, top.way, !best.m[1]), before = drawnAs.size, next = made && draw(made.edges), anew = drawnAs.size > before;
+			if (anew) draws++;
+			if (next && lighter(next, best) && cutHooks(next.heart.design) <= cutHooks(best.heart.design)) {
+				best = next;
+				cuts = left(best.edges);
+				fails = 0;
+			} else {
+				dropped.add(wayName(top.cut, top.way));
+				top.cut.ways.shift();
+				if (anew) fails++;
+			}
+		}
+		framed = false;
+		return best;
+	};
 	const measured = pass(false);
 	// A text's heart is left at that: the weights were judged on figures, and the rest measured on them.
 	if (request.mode !== 'figure') return measured.heart;
 	const together = pass(true);
-	return alike(fewer(better(together, measured) ? together : measured)).heart;
+	return onward(fewer(better(together, measured) ? together : measured)).heart;
 }
 
 /** A sunburst's border round its circle's figure (see `borderedSunburst`), and round the figure's mirror
@@ -1960,10 +1927,18 @@ export function generate(request: GeneratorRequest): GeneratorResult {
 		// stored ones then 202), and counts turns before length (a diamond and a heart at 60% kept the longer
 		// cuts for turns that both were then rid of).
 		// Or, since the weights are known (see `shortened`), where it tears nowhere the first holds and weighs less:
-		// a flower on five strips at 100% kept two templates for cuts 5 units shorter than the other's one.
+		// a flower on five strips at 100% kept two templates for cuts 5 units shorter than the other's one. Or where
+		// fewer pieces of it hang by under 2 mm or come loose, at no needle more, no second template the first does
+		// without, and a narrowest neck no narrower than the paper check tells apart (NECK_TOLD): the moon and stars
+		// on five strips at 94% kept twelve pieces hanging by under 2 mm, the narrowest by 1.2, where the other
+		// heart had eight, the narrowest by 1.1. (A needle fewer alone is not worth a star's one template.)
 		const otherFinished = shortened(request, other), [a, b] = [otherFinished.design, finished.design];
+		const faults = (d: HeartDesign) => [faultsOf(d).weak, faultsOf(d).loose], [fa, fb] = [faults(a), faults(b)];
+		const shares = (d: HeartDesign) => lobesShareTemplate(d.fingers, d.gridSize);
+		const fewer = fa.every((n, k) => n <= fb[k]!) && fa.some((n, k) => n < fb[k]!) && cutTipCounts(a)[0] <= cutTipCounts(b)[0]
+			&& (shares(a) || !shares(b)) && (narrowestNecks(a)[0] ?? Infinity) >= (narrowestNecks(b)[0] ?? Infinity) - NECK_TOLD;
 		const lighter = !!constructionOf(a) && !!constructionOf(b) && tearsNoMore(a, b) && heartWeight(a) < heartWeight(b) - LIGHTER;
-		return lighter || surelyBetter(a, b) ? otherFinished : finished;
+		return fewer || lighter || surelyBetter(a, b) ? otherFinished : finished;
 	} finally {
 		if (!--making) fits = undefined;
 	}

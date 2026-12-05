@@ -12,7 +12,8 @@
 import type { Edge, Point } from './geometry';
 
 const key = (p: Point) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
-const same = (p: Point, q: Point) => key(p) === key(q);
+// Two points with one name: told from the numbers first, the names only of points that near (a name is text made of both numbers).
+const same = (p: Point, q: Point) => p === q || (Math.abs(p[0] - q[0]) < 2e-6 && Math.abs(p[1] - q[1]) < 2e-6 && key(p) === key(q));
 const length = (e: Edge) => Math.hypot(e.to[0] - e.from[0], e.to[1] - e.from[1]);
 
 /** The edges at each point: found once for a list of edges, which no move here changes (each returns a new list). */
@@ -137,11 +138,16 @@ export function slideToCorner(edges: Edge[], at: Point, towards: 'A' | 'B', reac
  * it be, and meets it squarely), no farther than `reach` either way and
  * only where the outline runs on alone, as in `slideSwitch`; put on a vertex
  * of the outline where that is the nearest point. With the edges, the point.
- * None where the switch is nearest as it is.
+ * None where the switch is nearest as it is. With `frames`, an end on one
+ * of a frame's own lines (a board's circle) slides along that line likewise,
+ * and stays on it.
  */
-export function slideNearest(edges: Edge[], at: Point, target: Point, reach = Infinity): { edges: Edge[]; to: Point } | undefined {
+export function slideNearest(edges: Edge[], at: Point, target: Point, reach = Infinity, frames = false): { edges: Edge[]; to: Point } | undefined {
 	const near = incidence(edges), ids = near.get(key(at));
-	if (!ids || !isSwitch(edges, ids)) return;
+	if (!ids || ids.length !== 3 || ids.map(i => edges[i]!.family).sort().join(' ') !== 'A AB B') return;
+	const lines = ids.filter(i => edges[i]!.family !== 'AB').map(i => edges[i]!.kind);
+	// On the motif's outline, or on a frame's line: not where one meets the other.
+	if (lines[0] !== lines[1] || (!frames && lines[0] !== 'outline')) return;
 	const apart = (p: Point) => Math.hypot(p[0] - target[0], p[1] - target[1]);
 	// Each way along: the edges passed whole, then the edge the nearest point lies on and how far along it.
 	let best: { d: number; towards: 'A' | 'B'; passed: number[]; edge: number; from: Point; t: number } | undefined, least = apart(at) - 1e-6;
@@ -150,7 +156,7 @@ export function slideNearest(edges: Edge[], at: Point, target: Point, reach = In
 		let gone = 0, point = at, edge = ids.find(i => edges[i]!.family === towards)!;
 		for (;;) {
 			const e = edges[edge]!, far = same(e.from, point) ? e.to : e.from, l = length(e);
-			const next = near.get(key(far))!.filter(i => i !== edge), on = next.length === 1 && edges[next[0]!]!.family === towards && edges[next[0]!]!.kind === 'outline';
+			const next = near.get(key(far))!.filter(i => i !== edge), on = next.length === 1 && edges[next[0]!]!.family === towards && edges[next[0]!]!.kind === e.kind;
 			// On this edge, short of its end where the outline does not run on alone beyond it.
 			const most = Math.min(on ? 1 : 1 - 1e-3, (reach - gone) / l);
 			const t = Math.max(0, Math.min(most, ((target[0] - point[0]) * (far[0] - point[0]) + (target[1] - point[1]) * (far[1] - point[1])) / (l * l)));
@@ -174,8 +180,8 @@ export function slideNearest(edges: Edge[], at: Point, target: Point, reach = In
 		to = far;
 	} else {
 		to = [best.from[0] + (far[0] - best.from[0]) * best.t, best.from[1] + (far[1] - best.from[1]) * best.t];
-		out[best.edge] = { from: to, to: far, family: best.towards, kind: 'outline' };
-		out.push({ from: best.from, to, family: other, kind: 'outline' });
+		out[best.edge] = { from: to, to: far, family: best.towards, kind: e.kind };
+		out.push({ from: best.from, to, family: other, kind: e.kind });
 	}
 	const s = out[shared]!;
 	out[shared] = same(s.from, at) ? { ...s, from: to } : { ...s, to };
