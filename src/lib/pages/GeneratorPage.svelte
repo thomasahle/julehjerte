@@ -28,6 +28,8 @@
 	import GeneratorFrameIcon from '$lib/components/GeneratorFrameIcon.svelte';
 	import TemplatePreview from '$lib/components/TemplatePreview.svelte';
 	import { lobesShareTemplate } from '$lib/utils/symmetry';
+	import DifficultyDots from '$lib/components/DifficultyDots.svelte';
+	import { calculateDifficulty } from '$lib/utils/difficulty';
 	import { printsOneTemplate } from '$lib/utils/orientationMarks';
 	import DesignStart, { type StartArt } from '$lib/components/DesignStart.svelte';
 	import { t, type Language, type TranslationKey } from '$lib/i18n';
@@ -187,6 +189,8 @@
 			: t('generatorPaperThin', lang, { width: String(report.widthMm) }) + (report.holdsMm ? '' : ` ${simpler}`);
 	};
 	let displayed = $state<GeneratorResult | null>(null);
+	// How hard the heart shown is to make, measured as the gallery's hearts are.
+	let difficulty = $derived(displayed ? calculateDifficulty(displayed.design).level : null);
 	let result = $state<GeneratorResult | null>(null),
 		busy = $state(false),
 		refining = $state(false),
@@ -1113,6 +1117,10 @@
 						{/each}
 					</div>
 				</div>
+				{#if difficulty}<p class="difficulty">
+						<span class="templates-label">{t('difficulty', lang)}</span>
+						<DifficultyDots level={difficulty} {lang} size={10} />
+					</p>{/if}
 				<p class="cut-note">
 					{t('generatorPureWeave', lang)}
 				</p>{/if}
@@ -1749,6 +1757,13 @@
 		font-size: 11px;
 		color: #66745e;
 		padding-bottom: 8px;
+	}
+	.difficulty {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		margin: 6px 0 2px;
 	}
 	.cut-note {
 		font-size: 12px;
