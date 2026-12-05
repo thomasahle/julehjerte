@@ -792,11 +792,14 @@ describe('frames from real hearts', () => {
     }
   }
  });
- it('lays the circle on the strips the visitor chooses, every square equal', () => {
+ it('lays the circle on the strips the visitor chooses', () => {
   const state = { ...defaults, mode: 'figure' as const, style: 'board' as const };
   expect([3, 4, 7, 9, 11].map(board => stripCount({ ...state, board }))).toEqual([3, 3, 7, 9, 9]);
   expect(stripCount(state)).toBeUndefined();
-  for (const board of [3, 7, 9]) {
+ });
+ // Each board in a test of its own: the three hearts together took 4.7 s of a test's 5 on the build's machine.
+ for (const board of [3, 7, 9]) it(`lays the circle on ${board} strips where the visitor chooses them, every square equal`, () => {
+  {
    const { design, hardToCut, scale } = generate({ mode: 'figure', name: 'Star', contours: star.contours as Ring[], colors, style: 'board', board });
    expect(design.gridSize, `${board}`).toEqual({ x: board, y: board });
    expect(hardToCut, `${board}`).toBeUndefined();
@@ -1207,11 +1210,12 @@ describe('frames from real hearts', () => {
   expect(whole.hardToCut).toBeUndefined();
   expect(whole.scale).toBeUndefined();
  });
- it('divides that motif where it is not asked whole, as large in the picture', () => {
+ // With the slow tests: 4.1 s of a test's 5 on the build's machine, its hidden cuts drawn anew (see `shortened`).
+ slow('divides that motif where it is not asked whole, as large in the picture', () => {
   const divided = generate(starAt75);
   expect(divided.whole).toBeUndefined();
   expect(divided.scale).toBeUndefined();
- });
+ }, 30000);
  it('keeps a motif kept whole short of where its ring\'s ends would tear in print', () => {
   // At the touching ring's top the ring's ends beside each gate were 1.5
   // units wide, under 2 mm printed 80 mm wide: eight places to tear.
@@ -1476,12 +1480,15 @@ describe('frames from real hearts', () => {
   expect(size(.7)).toBeCloseTo(49);
   expect(80 / 2 - size(1) * reach).toBeCloseTo(1.5);
   for (const scale of [.75, .8, .85, .9, .95, 1]) expect(size(scale)).toBeGreaterThan(size(scale - .05));
-  // Built at 100% it is that size, and says of no smaller one that it was made at it. The house's corners reach as
-  // far past the circle, and its heart is made in two thirds of the gift's time.
-  const { scale, design } = generate({ ...request, name: 'House', contours: houseMotif.contours as Ring[], scale: 1 });
+ });
+ // With the slow tests: the one heart took 4.2 s of a test's 5 on the build's machine.
+ slow('builds a motif the medallion cannot hold at 100% at the largest it holds, and says of no smaller size that it was made at it', () => {
+  // The house's corners reach as far past the circle as the gift's, and its heart is made in two thirds of the gift's time.
+  const request = { mode: 'figure' as const, name: 'House', contours: houseMotif.contours as Ring[], colors, style: 'layers' as const, gap: 3 };
+  const { scale, design } = generate({ ...request, scale: 1 });
   expect(scale).toBeUndefined();
   expect(design.gridSize).toEqual({ x: 8, y: 8 });
- });
+ }, 30000);
  slow('sizes the motif on a board frame by the visitor\'s size', () => {
   for (const style of ['squares', 'motifs', 'board'] as const) {
    const ink = (scale: number) => {

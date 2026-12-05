@@ -147,17 +147,19 @@ describe('constructive figure generator', () => {
 			'rightCutouts'
 		);
 	});
-	for (const [what, rings] of [
-		['a flower', flower.contours],
-		['a hole', [circle(0.45), circle(0.25)]],
-		['nested islands', [circle(0.45), circle(0.28), circle(0.12)]],
-		['separate components', [circle(0.13, -0.25), circle(0.13, 0.25)]]
+	// The flower with the slow tests: its heart's hidden cuts are drawn anew eight times over (see `shortened`), 4.7 s
+	// of a test's 5 on the build's machine.
+	for (const [what, rings, test] of [
+		['a flower', flower.contours, slow],
+		['a hole', [circle(0.45), circle(0.25)], it],
+		['nested islands', [circle(0.45), circle(0.28), circle(0.12)], it],
+		['separate components', [circle(0.13, -0.25), circle(0.13, 0.25)], it]
 	] as const)
-		it(`weaves ${what} without cut-outs`, () => {
+		test(`weaves ${what} without cut-outs`, () => {
 			const result = figure(rings as unknown as Ring[]);
 			expect(result.design).not.toHaveProperty('rightCutouts');
 			expect(result.recipe).toBe('nested');
-		});
+		}, test === slow ? 30000 : undefined);
 	slow('warns that an excessively thin ring is hard to cut instead of refusing it', () => {
 		const result = figure([circle(0.45), circle(0.444)]);
 		expect(result.hardToCut?.letters).toEqual([]);
