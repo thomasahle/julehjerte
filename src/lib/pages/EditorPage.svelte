@@ -1027,7 +1027,7 @@
     }
   }
 
-  /* Top bar (docs/redesign/DESIGN.md §7): Help, Download PDF, Gem. The three
+  /* Top bar (docs/redesign/DESIGN.md §7): Help, and the one action. They
      are .btn-sm / .btn-icon; only the help button's white fill (it sits on the
      header's own background, not on the page) is left to say here. */
   .icon-button {
@@ -1165,18 +1165,8 @@
 
   /* Below 900px the panels sit under the canvas, as they always have. */
   .sidebar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    width: min(760px, calc(100% - 2rem));
+    width: min(420px, calc(100% - 2rem));
     margin: 1.5rem auto 0 auto;
-  }
-
-  @media (max-width: 599px) {
-    .sidebar {
-      grid-template-columns: 1fr;
-      max-width: 420px;
-    }
   }
 
   /* <Modal> owns the scrim and the card; what follows is the help content. */

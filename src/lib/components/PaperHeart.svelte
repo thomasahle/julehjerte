@@ -4316,8 +4316,8 @@
 					</div>
 				</div>
 
-				<!-- The 340px panel. Symmetri / Tegning / Farver belong to the editor itself;
-				     the route adds Hjertedetaljer and Handlinger through `panelExtra`. -->
+				<!-- The 340px panel. Symmetri and Tegning belong to the editor itself;
+				     the route adds Handlinger through `panelExtra`. -->
 				<div
 					id={panelId}
 					class="right-panel"
@@ -5219,21 +5219,21 @@
 				order: 1;
 			}
 
-			/* Two-up: Symmetri across the top, Tegning and Farver beside each other,
-			   so the floating panels leave the heart as much of the screen as before. */
+			/* One column: Symmetri, then Tegning as wide (the colours that once sat beside it are in the
+			   header now), with room under them before the canvas ends. */
 			.right-panel {
 				display: grid;
-				grid-template-columns: 1fr 1fr;
+				grid-template-columns: 1fr;
 				align-items: start;
 				gap: 8px;
 			}
 
-			.right-panel :global(.editor-panel) {
-				flex: 0 0 auto;
+			.paper-heart.fullPage .right-panel.floating {
+				margin-bottom: 16px;
 			}
 
-			.symmetry-panel {
-				grid-column: 1 / -1;
+			.right-panel :global(.editor-panel) {
+				flex: 0 0 auto;
 			}
 		}
 
