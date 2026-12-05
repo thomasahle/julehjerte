@@ -630,7 +630,7 @@
       designs={[design]}
       {heartId}
       heartName={info.name}
-      fileStem={isShared ? slugify(info.name) : undefined}
+      fileStem={isShared || isUserCreated ? slugify(info.name) || undefined : undefined}
       {lang}
       open={downloadOpen}
       onClose={handleDownloadClose}

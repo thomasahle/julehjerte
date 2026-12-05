@@ -19,9 +19,9 @@
 	import PaperHeartSVG from '$lib/components/PaperHeartSVG.svelte';
 	import { TooltipProvider } from '$lib/components/ui/tooltip';
 	import {
+		ArrowRightIcon,
 		ChevronRightIcon,
 		CloseIcon,
-		DownloadIcon,
 		HelpIcon
 	} from '$lib/components/icons';
 	import FrameOutline from './FrameOutline.svelte';
@@ -112,7 +112,8 @@
 		type SearchProgress
 	} from '$lib/paint/searchProgress';
 	import { DEFAULT_COLORS, DEFAULT_COLORS_HEX } from '$lib/stores/colors';
-	import { shownColors, subscribeShownColors } from '$lib/stores/colorMode';
+	import { subscribeWorkColors, workColors, workId } from '$lib/stores/workColors';
+	import { askForName, hasDefaultName } from '$lib/utils/defaultName';
 	import { saveUserDesign } from '$lib/stores/collection';
 	import { toHexColors } from '$lib/utils/heartColors';
 	import type { HeartColors, HeartDesign } from '$lib/types/heart';
@@ -308,8 +309,8 @@
 		syncNarrow();
 		narrow.addEventListener('change', syncNarrow);
 
-		colors = shownColors();
-		const unsubscribe = subscribeShownColors((next) => (colors = next));
+		colors = workColors();
+		const unsubscribe = subscribeWorkColors((next) => (colors = next));
 		panelCollapsed = readPanelCollapsed();
 		// Coming back from Tegn: the session still holds the heart Find snit found,
 		// so the page opens where it was left rather than on a mask the visitor has
@@ -900,9 +901,8 @@
 		session.status = 'idle';
 	}
 
-	function newHeartId(): string {
-		return `heart-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-	}
+	/** In the palette slot the heart is painted in, so it keeps its colours on its own page. */
+	const newHeartId = (): string => workId();
 
 	// ------------------------------------------------------------- the top bar
 
@@ -941,6 +941,7 @@
 			void downloadPdf();
 			return;
 		}
+		if (hasDefaultName(design.name)) askForName(design.id);
 		void goto(heartHref(design.id, lang));
 	}
 
@@ -982,11 +983,12 @@
 			onclick={save}
 			aria-disabled={!session.result}
 			aria-describedby={session.result ? undefined : 'paint-needs-heart'}
-			title={session.result ? t('saveAndGetTemplate', lang) : t('paintNeedsHeart', lang)}
-			aria-label={t('saveAndGetTemplate', lang)}
+			title={session.result ? t('onToTemplate', lang) : t('paintNeedsHeart', lang)}
+			aria-label={t('onToTemplate', lang)}
 		>
-			<DownloadIcon size={18} />
-			<span class="top-action-label">{t('saveAndGetTemplate', lang)}</span>
+			<span class="top-action-label">{t('onToTemplate', lang)}</span>
+			<span class="top-action-short">{t('onToTemplateShort', lang)}</span>
+			<ArrowRightIcon size={18} />
 		</button>
 		{#if !session.result}
 			<span id="paint-needs-heart" class="sr-only">{t('paintNeedsHeart', lang)}</span>
@@ -1659,12 +1661,20 @@
 
 	@media (max-width: 599px) {
 		.top-action {
-			width: 40px;
-			padding: 0;
+			padding: 0 10px;
+			gap: 4px;
 		}
 
 		.top-action-label {
 			display: none;
 		}
+
+		.top-action .top-action-short {
+			display: inline;
+		}
+	}
+
+	.top-action-short {
+		display: none;
 	}
 </style>

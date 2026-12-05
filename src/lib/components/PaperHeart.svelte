@@ -84,12 +84,8 @@
 	import { snapAnchorTarget, snapOppositeRadiusPx } from '$lib/editor/snapOpposite';
 	import { toggleNumberInList } from '$lib/editor/selection';
 	import { wheelZoomFactor } from '$lib/editor/wheelZoom';
-	import {
-		DEFAULT_COLORS,
-		getColors,
-		subscribeColors,
-		type HeartColors
-	} from '$lib/stores/colors';
+	import { DEFAULT_COLORS, type HeartColors } from '$lib/stores/colors';
+	import { subscribeWorkColors, workColors } from '$lib/stores/workColors';
 	import { stripsLabel as formatStrips, t as translate, type Language, type TranslationKey } from '$lib/i18n';
 	import { generatorHref } from '$lib/i18n/routes';
 
@@ -3532,8 +3528,8 @@
 	}
 
 	onMount(() => {
-		heartColors = getColors();
-		const unsub = subscribeColors((c) => (heartColors = c));
+		heartColors = workColors();
+		const unsub = subscribeWorkColors((c) => (heartColors = c));
 		if (typeof window !== 'undefined') {
 			window.addEventListener('keydown', handleKeyDown);
 			window.addEventListener('keyup', handleKeyUp);
@@ -4437,7 +4433,6 @@
 							     glyph alone there. -->
 							<SymmetryRows
 								{lang}
-								compact={isMobileLayout}
 								value={{ curve: withinCurveMode, lobe: withinLobeMode, lobes: betweenLobesMode }}
 								onChange={setSymmetry}
 								disabled={{ lobes: !canSymmetryBetweenLobes() }}

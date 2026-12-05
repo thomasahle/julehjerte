@@ -1,4 +1,5 @@
-import { getColors, type HeartColors } from '$lib/stores/colors';
+import type { HeartColors } from '$lib/stores/colors';
+import { heartColors } from '$lib/stores/workColors';
 import type { HeartDesign } from '$lib/types/heart';
 import { renderHeartSvgMarkup } from '$lib/rendering/heartSvg';
 
@@ -12,9 +13,9 @@ async function renderHeartToDataURL(
   options: { size?: number; colors?: HeartColors } = {}
 ): Promise<string> {
   const canvasSize = options.size ?? DEFAULT_CANVAS_SIZE;
-  // Printed previews match the site's current paper colours. Explicit colours
-  // are still available to callers producing a specific export.
-  const colors = options.colors ?? getColors();
+  // Printed previews show the heart as its page does: the site's paper colours, or in the colourful
+  // mode the heart's own pair. Explicit colours are still available to callers producing a specific export.
+  const colors = options.colors ?? heartColors(design.id);
 
   const canvas = document.createElement('canvas');
   canvas.width = canvasSize;

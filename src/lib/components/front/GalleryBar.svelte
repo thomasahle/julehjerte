@@ -111,6 +111,26 @@
 
 	let hasSelection = $derived(selectedCount > 0);
 
+	// The difficulty menu. The menu's own "press outside" waits for a click, which a finger on a phone
+	// did not always give it, and it locked the page's scrolling meanwhile: a visitor took the page for
+	// frozen (user test, December 2026). So any press outside the menu and its chip closes it here, and
+	// the page scrolls under it (`preventScroll` off).
+	let levelsOpen = $state(false);
+	$effect(() => {
+		if (!levelsOpen) return;
+		const close = (event: Event) => {
+			const target = event.target;
+			if (target instanceof Element && target.closest('.level-menu, .level-chip')) return;
+			levelsOpen = false;
+		};
+		window.addEventListener('pointerdown', close, true);
+		window.addEventListener('touchstart', close, { capture: true, passive: true });
+		return () => {
+			window.removeEventListener('pointerdown', close, true);
+			window.removeEventListener('touchstart', close, true);
+		};
+	});
+
 	// L: the extra height the bar's box gets on top, so the chips can rest on
 	// the curve above their flat place. The chips' row is a scroller
 	// (overflow-x), so it gets the same room on top, which its negative margin
@@ -511,7 +531,7 @@
 			<!-- The menu is put on the page's top layer (a portal), so the row's
 			     sideways scrolling never clips it, and it follows the chip as
 			     the hill and the push move it. -->
-			<DropdownMenu.Root>
+			<DropdownMenu.Root bind:open={levelsOpen}>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
 						<button {...props} type="button" class="level-chip" class:chosen={levels.size > 0} data-hill-chip>
@@ -521,7 +541,7 @@
 						</button>
 					{/snippet}
 				</DropdownMenu.Trigger>
-				<DropdownMenu.Content class="level-menu" align="start">
+				<DropdownMenu.Content class="level-menu" align="start" preventScroll={false}>
 					{#each availableLevels as level (level)}
 						<DropdownMenu.CheckboxItem
 							class="level-item"

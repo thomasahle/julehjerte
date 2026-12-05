@@ -1,13 +1,15 @@
 import { t } from '$lib/i18n';
 
 /**
- * A name nobody typed: a new heart's ("Mit hjerte") or a copy's ("Bølger (Kopi)"), in either language.
+ * A name nobody typed: a new heart's ("Mit hjerte", Mal's "Malet hjerte") or a copy's ("Bølger (Kopi)"),
+ * in either language.
  * The editor has no field for the name; a heart that arrives on its own page with such a name is asked
  * for one there.
  */
 export function hasDefaultName(name: string): boolean {
 	const trimmed = name.trim();
-	return (['da', 'en'] as const).some((l) => trimmed === t('myHeart', l) || trimmed.endsWith(t('copy', l)));
+	const given = ['myHeart', 'paintHeartFromMask', 'paintHeartFromImage', 'paintHeartFromTemplate'] as const;
+	return (['da', 'en'] as const).some((l) => given.some((key) => trimmed === t(key, l)) || trimmed.endsWith(t('copy', l)));
 }
 
 const KEY = 'juleflet:name-heart';

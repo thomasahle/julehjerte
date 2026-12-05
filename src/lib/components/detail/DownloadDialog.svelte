@@ -31,7 +31,7 @@
 	import { tick, untrack } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import { ToggleGroup, ToggleGroupItem } from '$lib/components/ui/toggle-group';
-	import { CloseIcon, DownloadIcon } from '$lib/components/icons';
+	import { CheckIcon, CloseIcon, DownloadIcon } from '$lib/components/icons';
 	import { t, type Language } from '$lib/i18n';
 	import type { HeartDesign } from '$lib/types/heart';
 	import { papersAt, type PaperReport } from '$lib/geometry/paperNecks';
@@ -178,6 +178,13 @@
 	 * would give a second file and a second set of events.
 	 */
 	let busy = $state(false);
+	/**
+	 * The file has just been handed to the browser: the button says so for a moment, and the dialog then
+	 * closes. A browser's own notice of a download is easy to miss (a phone's is a line at the screen's
+	 * edge), and a dialog that stays as it was reads as nothing having happened. The laser's two halves
+	 * are the exception: the visitor is here for the other one next, so that dialog stays.
+	 */
+	let fetched = $state(false);
 
 	// The number fields while they are edited; see "Inputs" below.
 	type NumberField = 'width' | 'hearts' | 'sheetWidth' | 'sheetHeight';
@@ -220,6 +227,7 @@
 			previewImage = settings.previewImage;
 			drafts = {};
 			failure = null;
+			fetched = false;
 		});
 	});
 
@@ -538,10 +546,14 @@
 		try {
 			if (mode === 'printer') await downloadPdf();
 			else downloadLaser();
+			fetched = failure === null;
 			await new Promise((resolve) => setTimeout(resolve, BUSY_HOLD_MS));
 		} finally {
+			const close = fetched && open && (mode === 'printer' || sharedTemplate);
 			busy = false;
-			await restoreFocus();
+			fetched = false;
+			if (close) onClose();
+			else await restoreFocus();
 		}
 	}
 </script>
@@ -775,10 +787,14 @@
 				class="btn btn-primary"
 				onclick={download}
 				disabled={!canDownload || busy}
-				aria-busy={busy}
-				data-busy={busy || undefined}
+				aria-busy={busy && !fetched}
+				data-busy={(busy && !fetched) || undefined}
+				data-fetched={fetched || undefined}
 			>
-				{#if busy}
+				{#if fetched}
+					<CheckIcon size={18} />
+					{t('downloadFetched', lang)}
+				{:else if busy}
 					<span class="spinner" aria-hidden="true"></span>
 					{t('generating', lang)}
 				{:else}
@@ -1060,6 +1076,11 @@
 	/* While a download is under way the button says so and turns a ring. */
 	.btn[data-busy] {
 		cursor: progress;
+	}
+
+	/* "Hentet": the button is disabled for that moment, but must not look it. */
+	.btn[data-fetched] {
+		opacity: 1;
 	}
 
 	.spinner {

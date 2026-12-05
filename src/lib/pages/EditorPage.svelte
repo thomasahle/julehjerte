@@ -6,7 +6,8 @@
   import { pageTitle } from '$lib/seo';
   import { langFromParam, t, tArray } from '$lib/i18n';
   import { toHexColors } from '$lib/utils/heartColors';
-  import { DEFAULT_COLORS, DEFAULT_COLORS_HEX, getColors, subscribeColors, type HeartColors } from '$lib/stores/colors';
+  import { DEFAULT_COLORS, DEFAULT_COLORS_HEX, type HeartColors } from '$lib/stores/colors';
+  import { startWork, subscribeWorkColors, workColors, workId } from '$lib/stores/workColors';
   import { getUserCollection, loadStaticHeartById, saveUserDesign } from '$lib/stores/collection';
   import {
     clearDraft,
@@ -39,11 +40,11 @@
   import PageHeader from '$lib/components/PageHeader.svelte';
   import { browser } from '$app/environment';
   import {
+    ArrowRightIcon,
     CloseIcon,
     DownloadIcon,
     HelpIcon,
     PaintbrushIcon,
-    PrinterIcon,
     SaveIcon,
     UploadIcon
   } from '$lib/components/icons';
@@ -173,6 +174,10 @@
   // screen is the right answer rather than an error about a heart nobody asked
   // for.
   const sessionDesign = urlFromSession ? takeHandoff() : null;
+  // The heart's colours in the colourful mode ($lib/stores/workColors): a heart from a link or from
+  // "Mine hjerter" brings its own, one handed over by Mal or a design page keeps those it was made in,
+  // and a blank heart is dealt a pair.
+  if (browser && !sessionDesign) startWork(urlDesignFromLink?.id);
   const urlDesign = sessionDesign ?? urlDesignFromLink;
 
   let lang = $derived(langFromParam($page.params.lang));
@@ -255,13 +260,13 @@
   let advancedOpen = $state(false);
   // The one button's words: a heart of "Mine hjerter" saves itself as it is drawn, so there the button
   // only fetches.
-  let actionLabel = $derived(t(savesToCollection && !unsaved ? 'getTemplate' : 'saveAndGetTemplate', lang));
+  let actionLabel = $derived(t('onToTemplate', lang));
   let saveLabel = $derived(unsaved ? t('saveNotYetSaved', lang) : isEditMode ? t('saveChanges', lang) : t('saveToMyHearts', lang));
 
   onMount(() => {
     // Initialize colors
-    colors = getColors();
-    const unsubscribeColors = subscribeColors((c) => { colors = c; });
+    colors = workColors();
+    const unsubscribeColors = subscribeWorkColors((c) => { colors = c; });
 
     heartName = opening.name;
 
@@ -439,6 +444,9 @@
       showStatus('load', 'error', t('heartNotFound', lang));
       return;
     }
+    // The copy keeps the gallery heart's colours.
+    startWork(design.id);
+    draftId = generateId();
     openDesign(galleryOpened(design, lang));
     editingExisting = true;
     unsaved = false;
@@ -512,9 +520,8 @@
       });
   }
 
-  function generateId(): string {
-    return `heart-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  }
+  // In the palette slot the heart is drawn in, so it keeps its colours on its own page.
+  const generateId = (): string => workId();
 
   function getDesignId(): string {
     if (isEditMode && initialDesign) return initialDesign.id;
@@ -599,6 +606,7 @@
     // The draft is work that never went into "Mine hjerter".
     unsaved = true;
     cameUnsaved = true;
+    if (draft.design.id) startWork(draft.design.id);
     draftId = draft.design.id || generateId();
     draftSource = draft.source;
     openDesign(draftOpened(draft.design));
@@ -763,8 +771,8 @@
     {/if}
     <div class="action-buttons">
       <button type="button" class="btn btn-primary action" onclick={() => save(true)}>
-        <PrinterIcon size={16} />
         {actionLabel}
+        <ArrowRightIcon size={16} />
       </button>
       <button type="button" class="advanced" aria-expanded={advancedOpen} onclick={() => (advancedOpen = !advancedOpen)}>
         <span class="marker" class:open={advancedOpen} aria-hidden="true">▸</span>{t('editorAdvanced', lang)}
@@ -832,8 +840,9 @@
       title={actionLabel}
       aria-label={actionLabel}
     >
-      <DownloadIcon size={18} />
       <span class="top-action-label">{actionLabel}</span>
+      <span class="top-action-short">{t('onToTemplateShort', lang)}</span>
+      <ArrowRightIcon size={18} />
       {#if unsaved}<span class="unsaved-dot" aria-hidden="true"></span>{/if}
     </button>
   </PageHeader>
@@ -1019,13 +1028,22 @@
      the back link and the wordmark. Their names live on aria-label/title. */
   @media (max-width: 599px) {
     .top-action {
-      width: 40px;
-      padding: 0;
+      padding: 0 10px;
+      gap: 4px;
     }
 
     .top-action-label {
       display: none;
     }
+
+    .top-action .top-action-short {
+      display: inline;
+    }
+  }
+
+  /* A phone's bar has room for one word: an arrow alone was read as "download" (user test, December 2026). */
+  .top-action-short {
+    display: none;
   }
 
   /* "Gem" while the heart holds work that is not in "Mine hjerter" yet: a red dot

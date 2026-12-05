@@ -162,7 +162,8 @@ export const translations = {
     generatorRefining: "Forbedrer snittene…",
     generatorReady: "Skabelonen er klar",
     generatorEdit: "Tilpas snit i editoren",
-    saveAndGetTemplate: "Gem og hent skabelon",
+    onToTemplate: "Videre til skabelonen",
+    onToTemplateShort: "Videre",
     generatorSaveHint: "Hjertet gemmes i Mine hjerter. På dets side kan du hente skabelonen, tegne den af fra skærmen og se fletningen i 3D.",
     generatorFailedSave: "Hjertet kunne ikke gemmes i browseren, så skabelonen er hentet som PDF i stedet.",
     generatorFailedDownload: "PDF’en kunne ikke laves. Prøv igen.",
@@ -314,7 +315,7 @@ export const translations = {
     myPhotoAlt: 'Dit foto af {name}',
     share: 'Del',
     commentOnPinterest: 'Kommentér på Pinterest',
-    copied: 'Kopieret!',
+    linkCopied: 'Link kopieret',
     failed: 'Fejl',
     template: 'Skabelon',
     templateLeft: 'Skabelon venstre',
@@ -412,7 +413,7 @@ export const translations = {
 
     // Heart page: tracing mode ("Tegn af fra skærmen", docs/redesign/TRACE.md)
     traceFromScreen: 'Tegn af',
-    traceFromScreenPhone: 'Tegn skabelon',
+    traceFromScreenPhone: 'Tegn af fra skærmen',
     /** Title on the heart page's download and trace buttons until the page's script has started. */
     needsJavaScript: 'Kræver JavaScript',
     /** {name} = heart name */
@@ -480,6 +481,7 @@ export const translations = {
     laserLegend: 'Alle linjer skæres · 0,01 mm streg',
     /** {format} = PDF, SVG or DXF */
     downloadFile: 'Hent {format}',
+    downloadFetched: 'Hentet',
 
     // Editor: top bar, tool rail, panels and canvas notices
     editHeart: 'Rediger hjerte',
@@ -1438,7 +1440,8 @@ export const translations = {
     generatorRefining: "Improving the cuts…",
     generatorReady: "Your template is ready",
     generatorEdit: "Adjust the cuts in the editor",
-    saveAndGetTemplate: "Save and get the template",
+    onToTemplate: "On to the template",
+    onToTemplateShort: "Next",
     generatorSaveHint: "The heart is saved to My hearts. On its page you can download the template, trace it from the screen and watch the weaving in 3D.",
     generatorFailedSave: "The heart could not be saved in the browser, so the template was downloaded as a PDF instead.",
     generatorFailedDownload: "The PDF could not be created. Please try again.",
@@ -1589,7 +1592,7 @@ export const translations = {
     myPhotoAlt: 'Your photo of {name}',
     share: 'Share',
     commentOnPinterest: 'Comment on Pinterest',
-    copied: 'Copied!',
+    linkCopied: 'Link copied',
     failed: 'Failed',
     template: 'Template',
     templateLeft: 'Template left',
@@ -1685,7 +1688,7 @@ export const translations = {
 
     // Heart page: tracing mode ("Tegn af fra skærmen", docs/redesign/TRACE.md)
     traceFromScreen: 'Trace',
-    traceFromScreenPhone: 'Trace template',
+    traceFromScreenPhone: 'Trace from the screen',
     /** Title on the heart page's download and trace buttons until the page's script has started. */
     needsJavaScript: 'Needs JavaScript',
     /** {name} = heart name */
@@ -1753,6 +1756,7 @@ export const translations = {
     laserLegend: 'Every line is cut · 0.01 mm stroke',
     /** {format} = PDF, SVG or DXF */
     downloadFile: 'Download {format}',
+    downloadFetched: 'Downloaded',
 
     // Editor: top bar, tool rail, panels and canvas notices
     editHeart: 'Edit heart',

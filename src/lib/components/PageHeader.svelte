@@ -22,7 +22,7 @@
     children  right-hand slot, rendered in both variants
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 	import { afterNavigate } from '$app/navigation';
@@ -31,6 +31,8 @@
 	import { ImageIcon, MenuIcon, CloseIcon, PencilIcon } from '$lib/components/icons';
 	import GitHubLink from '$lib/components/GitHubLink.svelte';
 	import ColorControls from '$lib/components/ColorControls.svelte';
+	import { categoryTitle, MY_HEARTS_CATEGORY_ID } from '$lib/data/categories';
+	import { getUserCollection } from '$lib/stores/collection';
 
 	type NavSection = 'templates' | 'design' | 'howto' | 'about';
 
@@ -76,6 +78,10 @@
 	}: Props = $props();
 
 	let menuOpen = $state(false);
+	// Read in the browser only: the prerendered header has no such link.
+	let myHearts = $state(0);
+	const countMyHearts = () => (myHearts = getUserCollection().length);
+	onMount(countMyHearts);
 	// Escape closes the menu, which unmounts whatever link had focus — so the
 	// burger takes it back instead of letting it fall to <body>.
 	let burgerEl = $state<HTMLButtonElement | null>(null);
@@ -86,6 +92,11 @@
 		// and the landscape band above the first heart. The front page lands
 		// the hash under the gallery bar once the gallery has been measured.
 		{ id: 'templates' as NavSection, href: `${homeHref}#${GALLERY_ANCHOR}`, label: t('navTemplates', lang) },
+		// The visitor's own hearts, once there are any: their chip is the last of the gallery's row, off the
+		// screen's edge on a phone, and testers who had saved a heart could not find it again (December 2026).
+		...(myHearts > 0
+			? [{ id: 'mine' as const, href: `${homeHref}#${MY_HEARTS_CATEGORY_ID}`, label: categoryTitle(MY_HEARTS_CATEGORY_ID, lang) }]
+			: []),
 		{ id: 'design' as NavSection, href: routeHref('generator', lang), label: t('navDesign', lang) },
 		{ id: 'howto' as NavSection, href: routeHref('howTo', lang), label: t('navHowTo', lang) },
 		{ id: 'about' as NavSection, href: routeHref('about', lang), label: t('navAbout', lang) }
@@ -110,12 +121,13 @@
 	// front page for "Skabeloner"); on a page inside the section, such as a
 	// heart's, it is `true`: the visitor is in that section, not on that page.
 	const trimSlash = (path: string) => path.replace(/\/+$/, '') || '/';
-	function ariaCurrent(link: { id: NavSection; href: string }): 'page' | 'true' | undefined {
+	function ariaCurrent(link: { id: NavSection | 'mine'; href: string }): 'page' | 'true' | undefined {
 		if (active !== link.id) return undefined;
 		return trimSlash($page.url.pathname) === trimSlash(link.href.split('#')[0]!) ? 'page' : 'true';
 	}
 
 	afterNavigate(() => {
+		countMyHearts();
 		menuOpen = false;
 	});
 

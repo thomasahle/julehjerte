@@ -163,7 +163,7 @@ exact" means the picture cannot be woven as painted; simplify the picture and tr
 motif (star, tree, cat, and a couple of thousand more through the search box) into one of nine frames, with
 sliders for size and spacing. [/en/design/text/](https://juleflet.dk/en/design/text/) does the same for a
 few letters in a chosen font. The page's address changes as you choose, so it can be passed on. Both end
-in **Save and get the template** (Gem og hent skabelon), which saves the heart to My hearts and opens its
+in **On to the template** (Videre til skabelonen), which saves the heart to My hearts and opens its
 own page, and **Adjust the cuts in the editor** (Tilpas snit i editoren).
 
 **D. Draw in the editor.** [/en/editor/](https://juleflet.dk/en/editor/) (Danish: `/editor/`, called
@@ -230,7 +230,7 @@ Choose the route that fits what you can reach:
 
 **You control the person's own browser** (a browser extension, or a browser they are watching). Import
 the SVG in the editor as in section 5 (the heart takes its name from the file's `<title>`), and press the
-red **Save and get the template** button (Gem og hent skabelon; on a heart already in My hearts it reads **Get template**, Hent skabelon), in the header or the Actions box. It
+red **On to the template** button (Videre til skabelonen; on a phone the header's reads **Next**, Videre), in the header or the Actions box. It
 saves the heart and opens its own page at `/hjerte/heart-…/`; the message "… is saved in My hearts"
 confirms it, and the heart appears on the front page under **My hearts** (Mine hjerter). On that page
 **Edit name and description** (Ret navn og beskrivelse) changes its name, author and description. To
@@ -270,13 +270,13 @@ compressed one) after `https://juleflet.dk/editor/?edit=true#design=` opens the 
 instead. Test your link in a browser before sending it if you can.
 
 **Or send the SVG file** and tell them: open juleflet.dk/editor/, press Avanceret and then Importér SVG,
-choose the file, press Gem og hent skabelon.
+choose the file, press Videre til skabelonen.
 
 Do not write to the browser's storage yourself. The stored form is versioned and the site's own Save
 button is the supported way in.
 
 From the heart's page the person can print the template as a PDF (**Get template** / Hent skabelon),
-trace it from the screen (**Trace** / Tegn af), watch the weaving film, change the colours, and share it
+trace it from the screen (**Trace** / Tegn af; on a phone **Trace from the screen** / Tegn af fra skærmen), watch the weaving film, change the colours, and share it
 (**Share** / Del makes a link like the one above).
 
 ## 8. Good manners

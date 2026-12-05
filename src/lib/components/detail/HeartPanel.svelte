@@ -15,6 +15,7 @@
 	import { t, type Language } from '$lib/i18n';
 	import type { HeartInfo } from '$lib/types/heart';
 	import { parseDescription } from '$lib/utils/descriptionLinks';
+	import { hasDefaultName } from '$lib/utils/defaultName';
 	import type { TemplateSymmetry } from '$lib/utils/symmetry';
 
 	/** One "Udgiver: …" row under the credit line, optionally a link. */
@@ -132,7 +133,16 @@
 		<form class="details" onsubmit={keepDetails}>
 			<label class="field">
 				{t('name', lang)}
-				<input bind:this={nameInput} type="text" name="heart-name" autocomplete="off" bind:value={draft.name} />
+				<!-- A name nobody typed ("Mit hjerte") is selected when the field is entered, so typing replaces it:
+				     typed after it, it gave "Mit hjerteBølger" (user test, December 2026). -->
+				<input
+					bind:this={nameInput}
+					type="text"
+					name="heart-name"
+					autocomplete="off"
+					bind:value={draft.name}
+					onfocus={(e) => hasDefaultName(e.currentTarget.value) && e.currentTarget.select()}
+				/>
 			</label>
 			<label class="field">
 				{t('author', lang)}

@@ -126,21 +126,21 @@
 		title={waitTitle}
 	>
 		<TabletIcon size={18} />
-		<!-- A phone's wide button has room to say what is traced. -->
+		<!-- A phone's wide button has room for the whole name; the guide's »Tegn af« is its start. -->
 		<span class="wide">{t('traceFromScreen', lang)}</span>
 		<span class="narrow">{t('traceFromScreenPhone', lang)}</span>
 	</button>
 	{#if part === 'rest'}
 	<a
-		class="btn btn-outline btn-icon edit"
+		class="btn btn-outline edit"
 		href={editHref}
 		onclick={onEdit}
 		title={t('openInEditor', lang)}
 		aria-label={t('openInEditor', lang)}
 	>
 		<PencilIcon size={18} />
-		<!-- A phone has room for the word: there the button stands beside "Hent PDF" alone. -->
-		<span class="narrow">{t('editShort', lang)}</span>
+		<!-- A glyph alone was not read as "edit" (user test, December 2026), so the word stands beside it. -->
+		<span>{t('editShort', lang)}</span>
 	</a>
 	{/if}
 	<button
@@ -156,6 +156,12 @@
 			<CloseIcon size={18} />
 		{:else}
 			<ShareIcon size={18} />
+		{/if}
+		<!-- Where the browser has no share sheet the link is copied, which a tick alone did not say. -->
+		{#if shareStatus !== 'idle'}
+			<span class="share-note" class:is-error={shareStatus === 'error'} aria-hidden="true">
+				{t(shareStatus === 'copied' ? 'linkCopied' : 'failed', lang)}
+			</span>
 		{/if}
 	</button>
 	{#if pinHref}
@@ -177,7 +183,7 @@
 	{/if}
 	<!-- The share button is a glyph, so its outcome is announced here. -->
 	<span class="sr-only" role="status">
-		{#if shareStatus === 'copied'}{t('copied', lang)}{:else if shareStatus === 'error'}{t('failed', lang)}{/if}
+		{#if shareStatus === 'copied'}{t('linkCopied', lang)}{:else if shareStatus === 'error'}{t('failed', lang)}{/if}
 	</span>
 </div>
 
@@ -211,6 +217,36 @@
 
 	.narrow {
 		display: none;
+	}
+
+	.actions .edit {
+		gap: 8px;
+		padding: 0 14px;
+	}
+
+	.share {
+		position: relative;
+	}
+
+	/* A small label over the share button for the moment its glyph is a tick. */
+	.share-note {
+		position: absolute;
+		bottom: calc(100% + 6px);
+		left: 50%;
+		transform: translateX(-50%);
+		padding: 5px 10px;
+		border-radius: 8px;
+		background: var(--deep);
+		color: var(--white);
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.2;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+
+	.share-note.is-error {
+		background: var(--red);
 	}
 
 	/* At 600px and up the row fits as the shared .btn draws it. Below that the
@@ -269,11 +305,15 @@
 			order: -1;
 		}
 
-		/* "Hent PDF" and the editor, with its word, share the row equally. */
+		/* "Hent skabelon" and the editor share the row equally. */
 		.actions .edit {
 			flex: 1 1 0;
-			aspect-ratio: auto;
-			gap: 8px;
+		}
+
+		/* The share button is the row's first on a phone: its label opens to the right. */
+		.share-note {
+			left: 0;
+			transform: none;
 		}
 
 		.actions .get,

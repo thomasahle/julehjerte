@@ -17,10 +17,9 @@
 	import {
 		DEFAULT_COLORS,
 		DEFAULT_COLORS_HEX,
-		getColors,
-		subscribeColors,
 		type HeartColors
 	} from '$lib/stores/colors';
+	import { startWork, subscribeWorkColors, workColors, workId } from '$lib/stores/workColors';
 	import { toHexColors } from '$lib/utils/heartColors';
 	import { base } from '$app/paths';
 	import { goto, replaceState } from '$app/navigation';
@@ -66,8 +65,8 @@
 	import type { PaperReport } from '$lib/geometry/paperNecks';
 	import type { HeartDesign } from '$lib/types/heart';
 	import {
-		PencilIcon,
-		SaveIcon
+		ArrowRightIcon,
+		PencilIcon
 	} from '$lib/components/icons';
 	import { Search as SearchIcon, Upload as UploadIcon } from '@lucide/svelte';
 	/** `mode`: the page's own address makes a figure or a text (`/design/figure/`), not the start. */
@@ -502,8 +501,10 @@
 	});
 
 	onMount(() => {
-		colors = getColors();
-		const unsubscribe = subscribeColors((next) => {
+		// A new heart, in the colours it will have on its own page ($lib/stores/workColors).
+		startWork();
+		colors = workColors();
+		const unsubscribe = subscribeWorkColors((next) => {
 			colors = next;
 		});
 		config = readGeneratorAddress(window.location.hash, window.location.search, pageMode);
@@ -828,7 +829,7 @@
 		if (!result) return;
 		let design;
 		try {
-			savedId ??= `user-${crypto.randomUUID()}`;
+			savedId ??= workId(() => `user-${crypto.randomUUID()}`);
 			design = { ...currentDesign()!, id: savedId };
 			saveUserDesign(design);
 		} catch {
@@ -1259,7 +1260,7 @@
 					class="btn btn-primary"
 					disabled={!result || busy || downloadBusy}
 					onclick={save}
-					><SaveIcon size={18} />{t('saveAndGetTemplate', lang)}</button
+					>{t('onToTemplate', lang)}<ArrowRightIcon size={18} /></button
 				>
 				<p class="hint">{t('generatorSaveHint', lang)}</p>
 				<button class="edit-button" disabled={!result || busy} onclick={edit}
