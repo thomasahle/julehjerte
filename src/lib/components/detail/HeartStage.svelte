@@ -126,43 +126,135 @@
 
 	let shownView = $derived(views.some((v) => v.id === view) ? view : 'heart');
 
+	// The views lie side by side in a row that scrolls sideways and stops at each one, as a
+	// photo album does: a finger (or two on a trackpad) pulls the next view in and may let go
+	// half way, and the browser does the following and the settling. The tiles scroll the row
+	// to their view. `view` follows the row, so the tile of the view in the middle is the lit one.
+	let track = $state<HTMLElement | null>(null);
+	let thumbRow = $state<HTMLElement | null>(null);
+	/** The view a tile sent the row towards: until the row is there, passing views are not chosen. */
+	let aiming: ViewId | null = null;
+	/** How near the film the row has come: the film is put in place just before it shows. */
+	let filmNear = $state(false);
+
+	/** The row's place counted in views: 1.5 is half way from the second to the third. */
+	function trackPlace(): number {
+		if (!track) return 0;
+		const slides = track.querySelectorAll<HTMLElement>(':scope > .slide');
+		if (slides.length < 2) return 0;
+		const step = slides[1].offsetLeft - slides[0].offsetLeft;
+		return step > 0 ? track.scrollLeft / step : 0;
+	}
+
+	function scrollToView(id: ViewId, smooth: boolean) {
+		const slide = track?.querySelector<HTMLElement>(`:scope > [data-slide="${id}"]`);
+		const first = track?.querySelector<HTMLElement>(':scope > .slide');
+		if (!track || !slide || !first) return;
+		track.scrollTo({ left: slide.offsetLeft - first.offsetLeft, behavior: smooth ? 'smooth' : 'instant' });
+	}
+
 	function choose(id: ViewId) {
+		view = id;
+		if (id === 'film' && design) filmOpened = film?.id ?? design.id;
+		aiming = id;
+		const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+		scrollToView(id, !calm);
+	}
+
+	function trackScrolled() {
+		const place = trackPlace();
+		if (settling !== null && Math.abs(place - settling) < 0.01) settled();
+		const at = Math.max(0, Math.min(views.length - 1, Math.round(place)));
+		const filmAt = views.findIndex((v) => v.id === 'film');
+		filmNear = filmAt >= 0 && place > filmAt - 0.97;
+		if (aiming) {
+			if (views[at]?.id !== aiming) return;
+			aiming = null;
+		}
+		const id = views[at]?.id;
+		if (!id || id === view) return;
 		view = id;
 		if (id === 'film' && design) filmOpened = film?.id ?? design.id;
 	}
 
-	// A finger swiped sideways over the stage goes to the next or the previous view, as in a
-	// photo album. Not on the film, where a drag turns the heart: its tile row leads on from there.
-	const SWIPE_MIN = 40;
-	let swipeFrom: { x: number; y: number } | null = null;
-	let thumbRow = $state<HTMLElement | null>(null);
-
-	function swipeStart(event: TouchEvent) {
-		const one = event.touches.length === 1 && shownView !== 'film';
-		swipeFrom = one ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+	// The hand takes over from a tile's scroll.
+	function handTakesOver() {
+		aiming = null;
 	}
 
-	function swipeEnd(event: TouchEvent) {
-		const from = swipeFrom;
-		swipeFrom = null;
-		const end = event.changedTouches[0];
-		if (!from || !end || event.touches.length > 0) return;
-		const dx = end.clientX - from.x;
-		const dy = end.clientY - from.y;
-		// Clearly sideways: a slanted scroll of the page is not a swipe.
-		if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
-		const at = views.findIndex((v) => v.id === shownView);
-		const next = views[at + (dx < 0 ? 1 : -1)];
-		if (!next) return;
-		choose(next.id);
-		// The row of tiles can be wider than a phone: the chosen one comes into view.
-		const tile = thumbRow?.querySelector<HTMLElement>(`[data-view="${next.id}"]`);
-		if (thumbRow && tile) {
-			const tileBox = tile.getBoundingClientRect();
-			const rowBox = thumbRow.getBoundingClientRect();
-			const left = thumbRow.scrollLeft + tileBox.left - rowBox.left - (rowBox.width - tileBox.width) / 2;
-			thumbRow.scrollTo({ left, behavior: 'smooth' });
+	// A view can come or go (the visitor's photo, a user heart's design): the row then stands
+	// at the view that is chosen, without a glide.
+	$effect(() => {
+		void views.length;
+		const id = shownView;
+		if (!track || aiming) return;
+		const at = views.findIndex((v) => v.id === id);
+		if (at >= 0 && Math.round(trackPlace()) !== at) scrollToView(id, false);
+	});
+
+	// The row of tiles can be wider than a phone: the chosen one comes into view.
+	$effect(() => {
+		const id = shownView;
+		const tile = thumbRow?.querySelector<HTMLElement>(`[data-view="${id}"]`);
+		if (!thumbRow || !tile || thumbRow.scrollWidth <= thumbRow.clientWidth) return;
+		const tileBox = tile.getBoundingClientRect();
+		const rowBox = thumbRow.getBoundingClientRect();
+		const left = thumbRow.scrollLeft + tileBox.left - rowBox.left - (rowBox.width - tileBox.width) / 2;
+		thumbRow.scrollTo({ left, behavior: 'smooth' });
+	});
+
+	// A mouse has no sideways scroll of its own: pressing and pulling moves the row, and letting
+	// go lets it settle on the nearest view. Not on the film, where a pull turns the heart.
+	let pull: { pointer: number; x: number; left: number; moved: boolean } | null = null;
+	let pulling = $state(false);
+
+	let settling: number | null = null;
+	let settleTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function settled() {
+		clearTimeout(settleTimer);
+		settling = null;
+		pulling = false;
+	}
+
+	function pullStart(event: PointerEvent) {
+		handTakesOver();
+		if (settling !== null) settled();
+		if (event.pointerType !== 'mouse' || event.button !== 0 || !track) return;
+		if ((event.target as Element).closest('.film, button, a')) return;
+		pull = { pointer: event.pointerId, x: event.clientX, left: track.scrollLeft, moved: false };
+	}
+
+	function pullMove(event: PointerEvent) {
+		if (!pull || event.pointerId !== pull.pointer || !track) return;
+		const dx = event.clientX - pull.x;
+		if (!pull.moved) {
+			if (Math.abs(dx) < 4) return;
+			pull.moved = true;
+			pulling = true;
+			track.setPointerCapture(pull.pointer);
 		}
+		track.scrollLeft = pull.left - dx;
+	}
+
+	function pullEnd(event: PointerEvent) {
+		if (!pull || event.pointerId !== pull.pointer) return;
+		const was = pull;
+		pull = null;
+		if (!was.moved || !track) return;
+		// A short, quick pull still goes on to the next view, as a flick of a finger does.
+		const dx = event.clientX - was.x;
+		const from = views.findIndex((v) => v.id === shownView);
+		let to = Math.round(trackPlace());
+		if (to === from && Math.abs(dx) > 30) to = from + (dx < 0 ? 1 : -1);
+		to = Math.max(0, Math.min(views.length - 1, to));
+		const id = views[to].id;
+		// Stopping at the views is switched back on when the glide has arrived: switched on
+		// during it, a browser may jump to the nearest view instead.
+		settling = to;
+		scrollToView(id, true);
+		clearTimeout(settleTimer);
+		settleTimer = setTimeout(settled, 800);
 	}
 
 	let photoInput = $state<HTMLInputElement | null>(null);
@@ -216,62 +308,84 @@
 	}
 </script>
 
-<!-- The swipe is a shortcut for a finger: the tiles below are the buttons for the same. -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="stage" ontouchstart={swipeStart} ontouchend={swipeEnd} ontouchcancel={() => (swipeFrom = null)}>
+<div class="stage">
 	{#if !design}
 		<p class="stage-loading">{t('loadingTemplate', lang)}</p>
-	{:else if shownView === 'heart'}
-		<!-- Positioned so the heart hangs from the big fir behind it. -->
-		<div class="stage-hang">
-			<HangingHeart {design} paper={PaperHeartSVG} size={340} ribbon={70} idPrefix="stage-{idPrefix}" />
-		</div>
-	{:else if shownView === 'mine' && myPhoto}
-		<div class="stage-media">
-			<img class="stage-photo" src={myPhoto.src} alt={myPhoto.alt} decoding="async" />
-			{#if ownPhotoId}
-				<div class="mine-tools">
-					<button type="button" onclick={() => photoInput?.click()} disabled={photoBusy}>
-						{t('madeItReplace', lang)}
-					</button>
-					<button type="button" onclick={handlePhotoRemove} disabled={photoBusy}>
-						{removingFor === ownPhotoId ? t('madeItRemoveSure', lang) : t('madeItRemove', lang)}
-					</button>
-				</div>
-			{/if}
-		</div>
-	{:else if shownView === 'photo' && photo}
-		<figure class="stage-media stage-figure">
-			<img
-				class="stage-photo"
-				src={photo.src}
-				srcset={photoSrcset}
-				sizes="(max-width: 599px) 90vw, 440px"
-				width={photo.width}
-				height={photo.height}
-				loading="lazy"
-				decoding="async"
-				alt={photo.alt}
-			/>
-			{#if photo.credit}
-				<figcaption>{t('photoBy', lang, { name: photo.credit })}</figcaption>
-			{/if}
-		</figure>
-	{:else if shownView === 'film'}
-		<!-- The film itself is below: it stays when another view is chosen. -->
 	{:else}
-		<div class="stage-media">
-			<div class="stage-template" {...pairAttributes(design.id)}>
-				<TemplatePreview {design} size={640} paper />
-			</div>
+		<!-- The views side by side; the tiles below are the buttons for the same. -->
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			class="track"
+			class:is-pulling={pulling}
+			bind:this={track}
+			onscroll={trackScrolled}
+			ontouchstart={handTakesOver}
+			onwheel={handTakesOver}
+			onpointerdown={pullStart}
+			onpointermove={pullMove}
+			onpointerup={pullEnd}
+			onpointercancel={pullEnd}
+			ondragstart={(event) => event.preventDefault()}
+		>
+			{#each views as v (v.id)}
+				<div class="slide" data-slide={v.id} inert={shownView !== v.id}>
+					{#if v.id === 'heart'}
+						<!-- Positioned so the heart hangs from the big fir behind it. -->
+						<div class="stage-hang">
+							<HangingHeart {design} paper={PaperHeartSVG} size={340} ribbon={70} idPrefix="stage-{idPrefix}" />
+						</div>
+					{:else if v.id === 'mine' && myPhoto}
+						<div class="stage-media">
+							<img class="stage-photo" src={myPhoto.src} alt={myPhoto.alt} decoding="async" />
+							{#if ownPhotoId}
+								<div class="mine-tools">
+									<button type="button" onclick={() => photoInput?.click()} disabled={photoBusy}>
+										{t('madeItReplace', lang)}
+									</button>
+									<button type="button" onclick={handlePhotoRemove} disabled={photoBusy}>
+										{removingFor === ownPhotoId ? t('madeItRemoveSure', lang) : t('madeItRemove', lang)}
+									</button>
+								</div>
+							{/if}
+						</div>
+					{:else if v.id === 'photo' && photo}
+						<figure class="stage-media stage-figure">
+							<img
+								class="stage-photo"
+								src={photo.src}
+								srcset={photoSrcset}
+								sizes="(max-width: 599px) 90vw, 440px"
+								width={photo.width}
+								height={photo.height}
+								loading="lazy"
+								decoding="async"
+								alt={photo.alt}
+							/>
+							{#if photo.credit}
+								<figcaption>{t('photoBy', lang, { name: photo.credit })}</figcaption>
+							{/if}
+						</figure>
+					{:else if v.id === 'template'}
+						<!-- Drawn once the page runs, so the prerendered page does not carry the big drawing. -->
+						{#if hydrated}
+							<div class="stage-media">
+								<div class="stage-template" {...pairAttributes(design.id)}>
+									<TemplatePreview {design} size={640} paper />
+								</div>
+							</div>
+						{/if}
+					{:else if v.id === 'film'}
+						{#if shownView === 'film' || filmNear || filmOpened === (film?.id ?? design.id)}
+							<!-- Once opened the film is kept beside the other views, so coming back to it is instant.
+							     Keyed: going on to another heart's page while the film is shown starts that heart's film. -->
+							{#key film?.id ?? design.id}
+								<WeaveFilm id={film?.id ?? design.id} entry={film} {design} {lang} shown={shownView === 'film'} />
+							{/key}
+						{/if}
+					{/if}
+				</div>
+			{/each}
 		</div>
-	{/if}
-	{#if design && (shownView === 'film' || filmOpened === (film?.id ?? design.id))}
-		<!-- Once opened the film is kept behind the other views, so coming back to it is instant.
-		     Keyed: going on to another heart's page while the film is shown starts that heart's film. -->
-		{#key film?.id ?? design.id}
-			<WeaveFilm id={film?.id ?? design.id} entry={film} {design} {lang} shown={shownView === 'film'} />
-		{/key}
 	{/if}
 </div>
 
@@ -412,8 +526,49 @@
 	.stage {
 		position: relative;
 		height: 420px;
-		/* Up and down scrolls the page; sideways is ours (the swipe between views). */
-		touch-action: pan-y;
+	}
+
+	/* The views in a row that scrolls sideways and stops at each. The row is 24px larger than the
+	   stage on every side, so shadows and the heart's swing are not cut at the stage's edge, and
+	   the views stand 48px apart, so a neighbour stays out of that margin. */
+	.track {
+		position: absolute;
+		inset: -24px;
+		padding: 24px;
+		box-sizing: border-box;
+		display: flex;
+		gap: 48px;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scroll-snap-type: x mandatory;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+		/* A view on its way in or out fades at the row's ends rather than being cut. */
+		mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+	}
+
+	.track::-webkit-scrollbar {
+		display: none;
+	}
+
+	/* While a mouse pulls the row it follows the hand and does not jump to a view. */
+	.track.is-pulling {
+		scroll-snap-type: none;
+		cursor: grabbing;
+		user-select: none;
+	}
+
+	.slide {
+		position: relative;
+		flex: 0 0 100%;
+		min-width: 0;
+		scroll-snap-align: center;
+		scroll-snap-stop: always;
+	}
+
+	/* The film waits beside the view before it, so it is seen while it is pulled in. */
+	.slide :global(.film.is-away) {
+		visibility: visible;
 	}
 
 	.stage-hang {
