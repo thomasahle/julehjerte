@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { beforeNavigate, goto, replaceState } from '$app/navigation';
-  import { onMount, tick, type Component } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import PaperHeart from '$lib/components/PaperHeart.svelte';
   import { pageTitle } from '$lib/seo';
   import { langFromParam, t, tArray } from '$lib/i18n';
@@ -17,6 +17,7 @@
     type EditorDraft
   } from '$lib/editor/draft';
   import { noteSaved } from '$lib/editor/savedNotice.svelte';
+  import { askForName, hasDefaultName } from '$lib/utils/defaultName';
   import type { Finger, GridSize, HeartDesign, HeartPattern } from '$lib/types/heart';
   import { parseHeartFromSVGWithReport } from '$lib/utils/heartDesign';
   import { decodeDesignLink, encodeDesignLink } from '$lib/utils/shareDesign';
@@ -252,6 +253,9 @@
   // What "Gem" says it does, on hover and to a screen reader: that the heart is not saved yet, while it is not.
   // The panel's other actions, behind "Avanceret": the one button shown saves the heart and opens its page.
   let advancedOpen = $state(false);
+  // The one button's words: a heart of "Mine hjerter" saves itself as it is drawn, so there the button
+  // only fetches.
+  let actionLabel = $derived(t(savesToCollection && !unsaved ? 'getTemplate' : 'saveAndGetTemplate', lang));
   let saveLabel = $derived(unsaved ? t('saveNotYetSaved', lang) : isEditMode ? t('saveChanges', lang) : t('saveToMyHearts', lang));
 
   onMount(() => {
@@ -611,29 +615,6 @@
     downloadHeartSvg(createHeartDesign());
   }
 
-  // The dialog the heart's own page opens, with the PDF for a printer and the file for a laser cutter:
-  // here only where the heart cannot be saved, so its page cannot open (see `save`). Loaded on demand.
-  type DialogProps = { designs: readonly HeartDesign[]; lang: typeof lang; open: boolean; onClose: () => void };
-  let DownloadDialog = $state.raw<Component<DialogProps> | null>(null);
-  let downloadDesigns = $state.raw<HeartDesign[]>([]);
-  let downloadOpen = $state(false);
-  let downloadOpener: HTMLElement | null = null;
-  async function openDownload() {
-    downloadOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    try {
-      DownloadDialog ??= (await import('$lib/components/detail/DownloadDialog.svelte')).default as unknown as Component<DialogProps>;
-      downloadDesigns = [createHeartDesign()];
-      downloadOpen = true;
-    } catch (err) {
-      console.error('Opening the download dialog failed', err);
-      showStatus('pdf', 'error', t('pdfFailed', lang));
-    }
-  }
-  function closeDownload() {
-    downloadOpen = false;
-    downloadOpener?.focus();
-    downloadOpener = null;
-  }
 
   /**
    * "Gem": the heart into "Mine hjerter", and the editor stays on it, saying so with a way to the heart's
@@ -643,8 +624,8 @@
    * second copy to save.
    *
    * "Gem og hent skabelon" (`open`) saves the same way and then opens the heart's own page, where the
-   * template is fetched beside the film of the weaving and Tegn af. Where the browser cannot keep the
-   * heart, the download dialog opens here instead.
+   * template is fetched beside the film of the weaving and Tegn af. A heart with a name nobody typed
+   * ("Mit hjerte", "Bølger (Kopi)") is named there as it arrives (`askForName`).
    */
   function save(open = false) {
     if (!browser) return;
@@ -659,7 +640,6 @@
       clearStatus('save');
     } catch (err) {
       reportSaveError(err);
-      if (open) void openDownload();
       return;
     }
 
@@ -675,7 +655,10 @@
     const payload = encodeDesignLink(design);
     replaceState(editorHref(lang, `?edit=true#design=${payload}`), {});
     noteSaved(design.name || t('myHeart', lang), homeAnchorHref(makeHeartAnchorId(design.id), lang));
-    if (open) void goto(heartHref(design.id, lang));
+    if (open) {
+      if (hasDefaultName(design.name)) askForName(design.id);
+      void goto(heartHref(design.id, lang));
+    }
   }
 
   function handleImport(event: Event) {
@@ -765,6 +748,8 @@
 {#snippet heartPanels()}
   <section class="editor-panel">
     <h2 class="panel-title">{t('actions', lang)}</h2>
+    <!-- Which heart this is: its name is written on its own page, and shown nowhere else here. -->
+    <p class="heart-name">{heartName}</p>
     {#if statusMessage}
       <div class={`status-message ${statusMessage.kind}`} role="alert">
         <span class="status-text">{statusMessage.text}</span>
@@ -781,7 +766,7 @@
     <div class="action-buttons">
       <button type="button" class="btn btn-primary action" onclick={() => save(true)}>
         <PrinterIcon size={16} />
-        {t('saveAndGetTemplate', lang)}
+        {actionLabel}
       </button>
       <button type="button" class="advanced" aria-expanded={advancedOpen} onclick={() => (advancedOpen = !advancedOpen)}>
         <span class="marker" class:open={advancedOpen} aria-hidden="true">▸</span>{t('editorAdvanced', lang)}
@@ -846,11 +831,11 @@
       type="button"
       class="btn btn-sm btn-primary top-action"
       onclick={() => save(true)}
-      title={t('saveAndGetTemplate', lang)}
-      aria-label={t('saveAndGetTemplate', lang)}
+      title={actionLabel}
+      aria-label={actionLabel}
     >
       <DownloadIcon size={18} />
-      <span class="top-action-label">{t('saveAndGetTemplate', lang)}</span>
+      <span class="top-action-label">{actionLabel}</span>
       {#if unsaved}<span class="unsaved-dot" aria-hidden="true"></span>{/if}
     </button>
   </PageHeader>
@@ -973,9 +958,6 @@
   </Modal>
 </div>
 
-{#if DownloadDialog}
-  <DownloadDialog designs={downloadDesigns} {lang} open={downloadOpen} onClose={closeDownload} />
-{/if}
 
 <style>
   .editor {
@@ -1104,6 +1086,14 @@
 
   .advanced .marker.open {
     transform: rotate(90deg);
+  }
+
+  .heart-name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--deep);
+    overflow-wrap: anywhere;
   }
 
   .action-buttons {

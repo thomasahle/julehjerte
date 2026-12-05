@@ -4388,7 +4388,9 @@
 								onChange={setSymmetry}
 								disabled={{ lobes: !canSymmetryBetweenLobes() }}
 							/>
-							<!-- As in the Escher tab: the size, and a way to start over. -->
+							<!-- As in the Escher tab: the size, and a way to start over. They are the heart's, not its
+							     symmetry's, so a line sets them off from the rows above. -->
+							<div class="strips-group">
 							<SizeButtons
 								sizes={HEART_SIZES}
 								size={gridSize.x === gridSize.y ? gridSize.x : null}
@@ -4400,6 +4402,7 @@
 							<div class="heart-actions">
 								<RestartButton label={tr('patternRestart')} title={tr('editorRestartHint')} onclick={restartHeart} />
 								<RandomButton label={tr('editorRandomHeart')} title={tr('editorRandomHeartHint')} onclick={drawRandomHeart} />
+							</div>
 							</div>
 						{/if}
 					</section>
@@ -5236,6 +5239,14 @@
 				flex: 0 0 auto;
 			}
 		}
+
+	.strips-group {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding-top: 12px;
+		border-top: 1px solid var(--line);
+	}
 
 	/* "Tilfældigt mønster", in the look of the Escher tab's "Start forfra". */
 	.heart-actions {

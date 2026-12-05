@@ -41,6 +41,8 @@
 		 * no form for them), and this keeps what was written.
 		 */
 		onDetails?: (details: { name: string; author: string; description: string }) => void;
+		/** Open the form as the heart arrives: it came from the editor under a name nobody typed. */
+		askDetails?: boolean;
 	}
 
 	let {
@@ -51,18 +53,27 @@
 		extraMeta = [],
 		templateSymmetry,
 		isShared = false,
-		onDetails
+		onDetails,
+		askDetails = false
 	}: Props = $props();
 
 	// The form the visitor's own heart is named in, opened from the line under the description.
 	let editing = $state(false);
 	let draft = $state({ name: '', author: '', description: '' });
 	let nameInput = $state<HTMLInputElement | null>(null);
-	function startEditing(): void {
+	function startEditing(focus = true): void {
 		draft = { name: info.name, author: info.author ?? '', description: description ?? '' };
 		editing = true;
-		queueMicrotask(() => nameInput?.select());
+		if (focus) queueMicrotask(() => nameInput?.select());
 	}
+	// Asked once, and without taking the focus from the page the visitor has just come to.
+	let asked = false;
+	$effect(() => {
+		if (askDetails && onDetails && !asked) {
+			asked = true;
+			startEditing(false);
+		}
+	});
 	function keepDetails(event: SubmitEvent): void {
 		event.preventDefault();
 		onDetails?.({ name: draft.name.trim() || info.name, author: draft.author.trim(), description: draft.description.trim() });
@@ -137,7 +148,7 @@
 			</div>
 		</form>
 	{:else if onDetails}
-		<button type="button" class="edit-details" onclick={startEditing}>
+		<button type="button" class="edit-details" onclick={() => startEditing()}>
 			<PencilIcon size={15} />{t('editHeartDetails', lang)}
 		</button>
 	{/if}

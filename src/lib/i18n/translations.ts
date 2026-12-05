@@ -439,7 +439,6 @@ export const translations = {
     // Heart page: the download dialog ("Hent skabelon", docs/redesign/DOWNLOAD.md),
     // for the printer PDF and the laser file (docs/redesign/LASER.md)
     getTemplate: 'Hent skabelon',
-    getTemplatePhone: 'Hent PDF',
     getTemplateTitle: 'Hent skabelon',
     getTemplatesTitle: 'Hent skabeloner',
     downloadMode: 'Til',
@@ -734,7 +733,6 @@ export const translations = {
     editorAdvanced: 'Avanceret',
     editHeartDetails: 'Ret navn og beskrivelse',
     saveHeartDetails: 'Gem',
-    editorDownloadPdf: 'Hent PDF',
     editorExportSvg: 'Eksportér SVG',
     editorImportSvg: 'Importér SVG',
     /** The notice after "Importér SVG": what the importer made of the file. */
@@ -1714,7 +1712,6 @@ export const translations = {
     // Heart page: the download dialog ("Hent skabelon", docs/redesign/DOWNLOAD.md),
     // for the printer PDF and the laser file (docs/redesign/LASER.md)
     getTemplate: 'Get template',
-    getTemplatePhone: 'Get PDF',
     getTemplateTitle: 'Get template',
     getTemplatesTitle: 'Get templates',
     downloadMode: 'For',
@@ -2007,7 +2004,6 @@ export const translations = {
     editorAdvanced: 'Advanced',
     editHeartDetails: 'Edit name and description',
     saveHeartDetails: 'Save',
-    editorDownloadPdf: 'Download PDF',
     editorExportSvg: 'Export SVG',
     editorImportSvg: 'Import SVG',
     editorImportSummary: 'Imported: {grid}. Cuts in each half: {cuts}.',

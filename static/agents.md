@@ -230,7 +230,7 @@ Choose the route that fits what you can reach:
 
 **You control the person's own browser** (a browser extension, or a browser they are watching). Import
 the SVG in the editor as in section 5 (the heart takes its name from the file's `<title>`), and press the
-red **Save and get the template** button (Gem og hent skabelon), in the header or the Actions box. It
+red **Save and get the template** button (Gem og hent skabelon; on a heart already in My hearts it reads **Get template**, Hent skabelon), in the header or the Actions box. It
 saves the heart and opens its own page at `/hjerte/heart-…/`; the message "… is saved in My hearts"
 confirms it, and the heart appears on the front page under **My hearts** (Mine hjerter). On that page
 **Edit name and description** (Ret navn og beskrivelse) changes its name, author and description. To

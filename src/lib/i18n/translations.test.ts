@@ -77,7 +77,6 @@ describe('translations', () => {
 
   it('words getting a template the same way everywhere', () => {
     // Danish says "Hent" for every download, the editor and paint mode too.
-    expect(translations.da.editorDownloadPdf).toBe('Hent PDF');
     expect(translations.da.getTemplate).toBe('Hent skabelon');
     // English: the button and the dialog it opens say the same thing, in
     // sentence case, on the heart page and in the gallery.

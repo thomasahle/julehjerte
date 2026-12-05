@@ -23,6 +23,7 @@
   import { myPhotos } from "$lib/myPhotos";
   import HeartPanel from "$lib/components/detail/HeartPanel.svelte";
   import { sanitizeHtml } from "$lib/utils";
+  import { takeNameAsk } from "$lib/utils/defaultName";
   import HeartStage from "$lib/components/detail/HeartStage.svelte";
   import RelatedHearts from "$lib/components/detail/RelatedHearts.svelte";
   import TraceMode from "$lib/components/detail/TraceMode.svelte";
@@ -133,6 +134,7 @@
     if (userDesign) {
       clientDesign = userDesign;
       isUserCreated = true;
+      nameAsked = takeNameAsk(id);
       clientLoading = false;
       return;
     }
@@ -265,6 +267,8 @@
 
   // The visitor's own heart is named, signed and described here (the editor has no form for it): what
   // they write goes straight into "Mine hjerter". A new name is the heart's one name in every language.
+  // The heart came from the editor under a name nobody typed: its form opens with it ($lib/utils/defaultName).
+  let nameAsked = $state(false);
   function keepDetails(details: { name: string; author: string; description: string }) {
     if (!design || !isUserCreated) return;
     const name = sanitizeHtml(details.name) || design.name;
@@ -571,6 +575,7 @@
             {templateSymmetry}
             {isShared}
             onDetails={isUserCreated ? keepDetails : undefined}
+            askDetails={nameAsked}
           />
 
           <div class="actions-slot">

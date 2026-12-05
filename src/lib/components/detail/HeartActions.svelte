@@ -102,9 +102,7 @@
 	{#if part === 'rest'}
 	{#snippet getLabel()}
 		<DownloadIcon size={18} />
-		<!-- A phone says what the button gives, a PDF, next to the red "Tegn af". -->
-		<span class="wide">{t('getTemplate', lang)}</span>
-		<span class="narrow">{t('getTemplatePhone', lang)}</span>
+		{t('getTemplate', lang)}
 	{/snippet}
 	{#if pdfHref && hasDesign}
 		<a class="btn btn-primary get" href={pdfHref} onclick={openDialog}>{@render getLabel()}</a>

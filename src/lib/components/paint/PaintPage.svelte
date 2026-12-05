@@ -22,8 +22,7 @@
 		ChevronRightIcon,
 		CloseIcon,
 		DownloadIcon,
-		HelpIcon,
-		SaveIcon
+		HelpIcon
 	} from '$lib/components/icons';
 	import FrameOutline from './FrameOutline.svelte';
 	import FramePanel from './FramePanel.svelte';
@@ -35,7 +34,7 @@
 	import { pageTitle } from '$lib/seo';
 	import { t, tArray, type Language } from '$lib/i18n';
 	import { SQUARE_MM } from '$lib/paint/units';
-	import { editorHref, homeAnchorHref } from '$lib/i18n/routes';
+	import { editorHref, heartHref } from '$lib/i18n/routes';
 	import { NARROW_QUERY } from '$lib/breakpoints';
 	import { readPanelCollapsed, writePanelCollapsed } from '$lib/editor/panelState';
 	import { getSessionStorage, readStorage, removeStorage, writeStorage } from '$lib/utils/safeStorage';
@@ -116,7 +115,6 @@
 	import { shownColors, subscribeShownColors } from '$lib/stores/colorMode';
 	import { saveUserDesign } from '$lib/stores/collection';
 	import { toHexColors } from '$lib/utils/heartColors';
-	import { makeHeartAnchorId } from '$lib/utils/heartAnchors';
 	import type { HeartColors, HeartDesign } from '$lib/types/heart';
 
 	interface Props {
@@ -927,6 +925,11 @@
 		}
 	}
 
+	/**
+	 * "Gem og hent skabelon": the heart into "Mine hjerter", and on to its own page, where the template is
+	 * fetched beside the film of the weaving and Tegn af (as Tegn and the design pages do). Where the
+	 * browser cannot keep the heart, its PDF comes straight from here.
+	 */
 	function save(): void {
 		const design = session.result ? { ...session.result.design, colors: toHexColors(colors, DEFAULT_COLORS_HEX) } : undefined;
 		if (!design) return;
@@ -935,9 +938,10 @@
 		} catch (err) {
 			console.error('Saving the heart failed', err);
 			notice = t('saveFailed', lang);
+			void downloadPdf();
 			return;
 		}
-		void goto(homeAnchorHref(makeHeartAnchorId(design.id), lang));
+		void goto(heartHref(design.id, lang));
 	}
 
 	function closeHelp(): void {
@@ -975,26 +979,14 @@
 		<button
 			type="button"
 			class="btn btn-sm btn-primary top-action"
-			onclick={downloadPdf}
-			aria-disabled={!session.result}
-			aria-describedby={session.result ? undefined : 'paint-needs-heart'}
-			title={session.result ? t('editorDownloadPdf', lang) : t('paintNeedsHeart', lang)}
-			aria-label={t('editorDownloadPdf', lang)}
-		>
-			<DownloadIcon size={18} />
-			<span class="top-action-label">{t('editorDownloadPdf', lang)}</span>
-		</button>
-		<button
-			type="button"
-			class="btn btn-sm btn-dark top-action"
 			onclick={save}
 			aria-disabled={!session.result}
 			aria-describedby={session.result ? undefined : 'paint-needs-heart'}
-			title={session.result ? t('saveToMyHearts', lang) : t('paintNeedsHeart', lang)}
-			aria-label={t('saveToMyHearts', lang)}
+			title={session.result ? t('saveAndGetTemplate', lang) : t('paintNeedsHeart', lang)}
+			aria-label={t('saveAndGetTemplate', lang)}
 		>
-			<SaveIcon size={18} />
-			<span class="top-action-label">{t('editorSave', lang)}</span>
+			<DownloadIcon size={18} />
+			<span class="top-action-label">{t('saveAndGetTemplate', lang)}</span>
 		</button>
 		{#if !session.result}
 			<span id="paint-needs-heart" class="sr-only">{t('paintNeedsHeart', lang)}</span>
@@ -1322,11 +1314,6 @@
 	.top-action[aria-disabled='true']:hover {
 		background: var(--red);
 		border-color: var(--red);
-	}
-
-	.btn-dark.top-action[aria-disabled='true']:hover {
-		background: var(--green);
-		border-color: var(--green);
 	}
 
 	/* Three panels (Værktøj, Symmetri, Kanten) that fit a desktop window in their

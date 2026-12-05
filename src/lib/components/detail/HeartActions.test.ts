@@ -34,8 +34,8 @@ describe('HeartActions', () => {
 		document.body.append(target);
 		component = mount(HeartActions, { target, props });
 		const buttons = [...target.querySelectorAll('button')].slice(0, 2);
-		// The first button carries its wide label and its phone label; CSS shows one of them.
-		expect(buttons.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Hent skabelon Hent PDF', 'Tegn af Tegn skabelon']);
+		// "Tegn af" carries its wide label and its phone label; CSS shows one of them.
+		expect(buttons.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Hent skabelon', 'Tegn af Tegn skabelon']);
 		for (const button of buttons) {
 			expect(button.disabled).toBe(true);
 			expect(button.title).toBe('Kræver JavaScript');
@@ -62,7 +62,7 @@ describe('HeartActions', () => {
 		component = mount(HeartActions, { target, props: { ...props, pdfHref: '/skabelon/stjerne.pdf', onDownload } });
 		const link = target.querySelector<HTMLAnchorElement>('a.get')!;
 		expect(link.getAttribute('href')).toBe('/skabelon/stjerne.pdf');
-		expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe('Hent skabelon Hent PDF');
+		expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe('Hent skabelon');
 		expect(target.querySelector('button.get')).toBeNull();
 
 		// Before the script runs the link is followed.
