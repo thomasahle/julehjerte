@@ -69,15 +69,16 @@ function render(address = '/editor/') {
 		await unmount(component);
 		target.remove();
 	});
-	const field = (id: string) => target.querySelector<HTMLInputElement>(`#${id}`)!.value;
+	// The heart's name and author have no field here: the page says them on its root (data-heart-…).
+	const carried = () => target.querySelector<HTMLElement>('.editor')!.dataset;
 	return {
 		target,
 		svg: () => target.querySelector<SVGSVGElement>('.canvas-wrapper > svg')!,
 		/** The hit path of the cut drawn `index`th: the left lobe's from its top edge, then the right's from its left edge. */
 		cut: (index: number) => target.querySelectorAll<SVGPathElement>('path[stroke-opacity="0.001"]')[index]!,
 		cuts: () => target.querySelectorAll('path[stroke-opacity="0.001"]').length,
-		name: () => field('name'),
-		author: () => field('author'),
+		name: () => carried().heartName,
+		author: () => carried().heartAuthor,
 		unsaved: () => target.querySelector('.unsaved-dot') !== null
 	};
 }
@@ -206,6 +207,9 @@ describe('the editor page', () => {
 
 	it('opens an imported SVG as a new heart, kept as the draft', async () => {
 		const page = render();
+		// "Importér SVG" is one of the actions behind "Avanceret".
+		page.target.querySelector<HTMLButtonElement>('.action-buttons .advanced')!.click();
+		flushSync();
 		const input = page.target.querySelector<HTMLInputElement>('#import-svg')!;
 		Object.defineProperty(input, 'files', { configurable: true, value: [new File([boelgerSvg], 'boelger.svg', { type: 'image/svg+xml' })] });
 		input.dispatchEvent(new Event('change', { bubbles: true }));

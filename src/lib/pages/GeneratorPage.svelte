@@ -1259,7 +1259,7 @@
 					class="btn btn-primary"
 					disabled={!result || busy || downloadBusy}
 					onclick={save}
-					><SaveIcon size={18} />{t('generatorSave', lang)}</button
+					><SaveIcon size={18} />{t('saveAndGetTemplate', lang)}</button
 				>
 				<p class="hint">{t('generatorSaveHint', lang)}</p>
 				<button class="edit-button" disabled={!result || busy} onclick={edit}

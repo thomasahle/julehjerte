@@ -22,6 +22,7 @@
   import HeartActions from "$lib/components/detail/HeartActions.svelte";
   import { myPhotos } from "$lib/myPhotos";
   import HeartPanel from "$lib/components/detail/HeartPanel.svelte";
+  import { sanitizeHtml } from "$lib/utils";
   import HeartStage from "$lib/components/detail/HeartStage.svelte";
   import RelatedHearts from "$lib/components/detail/RelatedHearts.svelte";
   import TraceMode from "$lib/components/detail/TraceMode.svelte";
@@ -261,6 +262,27 @@
       cancelled = true;
     };
   });
+
+  // The visitor's own heart is named, signed and described here (the editor has no form for it): what
+  // they write goes straight into "Mine hjerter". A new name is the heart's one name in every language.
+  function keepDetails(details: { name: string; author: string; description: string }) {
+    if (!design || !isUserCreated) return;
+    const name = sanitizeHtml(details.name) || design.name;
+    const next: HeartDesign = {
+      ...design,
+      name,
+      names: name === design.name ? design.names : undefined,
+      author: sanitizeHtml(details.author),
+      description: sanitizeHtml(details.description) || undefined,
+    };
+    try {
+      saveUserDesign(next);
+      clientDesign = next;
+      saveError = null;
+    } catch {
+      saveError = t("saveFailed", lang);
+    }
+  }
 
   function handleSaveShared() {
     if (!design) return;
@@ -548,6 +570,7 @@
             {extraMeta}
             {templateSymmetry}
             {isShared}
+            onDetails={isUserCreated ? keepDetails : undefined}
           />
 
           <div class="actions-slot">

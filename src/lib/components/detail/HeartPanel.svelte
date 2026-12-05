@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
 	import DifficultyDots from '$lib/components/DifficultyDots.svelte';
+	import { PencilIcon } from '$lib/components/icons';
 	import { t, type Language } from '$lib/i18n';
 	import type { HeartInfo } from '$lib/types/heart';
 	import { parseDescription } from '$lib/utils/descriptionLinks';
@@ -35,6 +36,11 @@
 		templateSymmetry: TemplateSymmetry;
 		/** A heart someone sent by link, not one from the gallery. */
 		isShared?: boolean;
+		/**
+		 * A heart of the visitor's own: its name, author and description are written here (the editor has
+		 * no form for them), and this keeps what was written.
+		 */
+		onDetails?: (details: { name: string; author: string; description: string }) => void;
 	}
 
 	let {
@@ -44,8 +50,24 @@
 		description = null,
 		extraMeta = [],
 		templateSymmetry,
-		isShared = false
+		isShared = false,
+		onDetails
 	}: Props = $props();
+
+	// The form the visitor's own heart is named in, opened from the line under the description.
+	let editing = $state(false);
+	let draft = $state({ name: '', author: '', description: '' });
+	let nameInput = $state<HTMLInputElement | null>(null);
+	function startEditing(): void {
+		draft = { name: info.name, author: info.author ?? '', description: description ?? '' };
+		editing = true;
+		queueMicrotask(() => nameInput?.select());
+	}
+	function keepDetails(event: SubmitEvent): void {
+		event.preventDefault();
+		onDetails?.({ name: draft.name.trim() || info.name, author: draft.author.trim(), description: draft.description.trim() });
+		editing = false;
+	}
 </script>
 
 <div class="panel">
@@ -93,6 +115,31 @@
 				{/each}
 			</p>
 		</div>
+	{/if}
+
+	{#if onDetails && editing}
+		<form class="details" onsubmit={keepDetails}>
+			<label class="field">
+				{t('name', lang)}
+				<input bind:this={nameInput} type="text" name="heart-name" autocomplete="off" bind:value={draft.name} />
+			</label>
+			<label class="field">
+				{t('author', lang)}
+				<input type="text" name="author" autocomplete="name" placeholder={t('yourName', lang)} bind:value={draft.author} />
+			</label>
+			<label class="field">
+				{t('description', lang)}
+				<textarea name="description" autocomplete="off" rows="3" placeholder={t('optionalDescription', lang)} bind:value={draft.description}></textarea>
+			</label>
+			<div class="details-actions">
+				<button type="button" class="btn btn-sm btn-ghost" onclick={() => (editing = false)}>{t('cancel', lang)}</button>
+				<button type="submit" class="btn btn-sm btn-dark">{t('saveHeartDetails', lang)}</button>
+			</div>
+		</form>
+	{:else if onDetails}
+		<button type="button" class="edit-details" onclick={startEditing}>
+			<PencilIcon size={15} />{t('editHeartDetails', lang)}
+		</button>
 	{/if}
 
 	<div class="facts">
@@ -203,6 +250,73 @@
 		font-size: 17px;
 		line-height: 1.5;
 		color: var(--ink);
+	}
+
+	.edit-details {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		align-self: flex-start;
+		min-height: 32px;
+		margin: -8px 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--green);
+		font: inherit;
+		font-size: 14px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.edit-details:hover {
+		color: var(--red);
+	}
+
+	.details {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+
+	.field input,
+	.field textarea {
+		width: 100%;
+		min-height: 40px;
+		padding: 8px 10px;
+		border: 1.5px solid var(--line);
+		border-radius: 8px;
+		background: var(--white);
+		box-sizing: border-box;
+		font: inherit;
+		font-size: 16px;
+		font-weight: 400;
+		color: var(--ink);
+	}
+
+	.field textarea {
+		min-height: 80px;
+		resize: vertical;
+	}
+
+	.field input:focus,
+	.field textarea:focus {
+		border-color: var(--green);
+	}
+
+	.details-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
 	}
 
 	.facts {

@@ -47,7 +47,7 @@
     UploadIcon
   } from '$lib/components/icons';
   import { NARROW_QUERY } from '$lib/breakpoints';
-  import { editorHref, generatorHref, homeAnchorHref, href } from '$lib/i18n/routes';
+  import { editorHref, generatorHref, heartHref, homeAnchorHref, href } from '$lib/i18n/routes';
   import { takeHandoff } from '$lib/editor/handoff';
   import { makeHeartAnchorId } from '$lib/utils/heartAnchors';
 
@@ -199,7 +199,8 @@
   // The Escher tab's tile, while the cuts are its own (HeartDesign.pattern).
   let currentPattern: HeartPattern | undefined = $state(opening.heart.pattern);
 
-  // Form fields
+  // The heart's name, author and description ride along as it was opened: they are written on the
+  // heart's own page ($lib/components/detail/HeartPanel), not here.
   let heartName = $state('');
   let authorName = $state(opening.author);
   let description = $state(opening.description);
@@ -229,8 +230,6 @@
   let hasDesignEdits = false;
   // The cuts as last reported, so the same cuts again (an edit that moved nothing) are no edit.
   let lastCuts: string | null = null;
-  // The visitor has typed in the heart's name, author or description since it opened.
-  let fieldsEdited = false;
   // The heart came in as work that is in no collection: a restored draft, or the heart Mal found.
   let cameUnsaved = false;
   // Whether the heart holds work that is not in "Mine hjerter": a heart that is not
@@ -251,6 +250,8 @@
   // h1 and heading navigation should not start at the panel titles.
   let pageHeading = $derived(editingExisting ? t('editHeart', lang) : t('createNewHeartTitle', lang));
   // What "Gem" says it does, on hover and to a screen reader: that the heart is not saved yet, while it is not.
+  // The panel's other actions, behind "Avanceret": the one button shown saves the heart and opens its page.
+  let advancedOpen = $state(false);
   let saveLabel = $derived(unsaved ? t('saveNotYetSaved', lang) : isEditMode ? t('saveChanges', lang) : t('saveToMyHearts', lang));
 
   onMount(() => {
@@ -392,14 +393,9 @@
     }
     scheduleAutosave();
     // Taken back (Fortryd) to the cuts it opened with, and nothing else changed: nothing to save.
-    if (snapshot === designBaseline && !fieldsEdited && !cameUnsaved) unsaved = false;
+    if (snapshot === designBaseline && !cameUnsaved) unsaved = false;
   }
 
-  /** The visitor typed in the name, author or description. */
-  function editField(): void {
-    fieldsEdited = true;
-    scheduleAutosave();
-  }
 
   /**
    * Tegn on another heart, drawn afresh (PaperHeart remounts): its cuts, its details, the design that
@@ -426,7 +422,6 @@
     designBaseline = null;
     hasDesignEdits = false;
     lastCuts = null;
-    fieldsEdited = false;
     // A drag in the heart going away is not the new heart's.
     dragStep = null;
   }
@@ -579,21 +574,6 @@
     autosaveTimeout = null;
   }
 
-  // A name the visitor has not typed (the default, a copy's, an import's, Mal's) is taken whole by the
-  // click into the field, so what they type replaces it. Safari puts the caret where the click let go,
-  // so that mouseup is kept back.
-  let nameJustTaken = false;
-  let nameTyped = false;
-  function takeDefaultName(event: FocusEvent & { currentTarget: HTMLInputElement }): void {
-    if (nameTyped) return;
-    event.currentTarget.select();
-    nameJustTaken = true;
-  }
-  function keepNameTaken(event: MouseEvent): void {
-    if (nameJustTaken) event.preventDefault();
-    nameJustTaken = false;
-  }
-
   function scheduleAutosave(): void {
     if (!browser) return;
     autosaveDirty = true;
@@ -627,37 +607,12 @@
     clearDraft();
   }
 
-  // A name the visitor has not typed ("Bølger (Kopi)", "Mit hjerte") is asked for once, as the heart is
-  // saved or exported, so it does not end up in "Mine hjerter" or a file as a copy of something.
-  let askName = $state<null | (() => void)>(null);
-  let nameDraft = $state('');
-  let nameInput = $state<HTMLInputElement | null>(null);
-  function hasDefaultName(): boolean {
-    if (nameTyped) return false;
-    const name = heartName.trim();
-    return (['da', 'en'] as const).some((l) => name === t('myHeart', l) || name.endsWith(t('copy', l)));
-  }
-  function withName(action: () => void): void {
-    if (!hasDefaultName()) return action();
-    nameDraft = heartName;
-    askName = action;
-  }
-  function confirmName(event: SubmitEvent): void {
-    event.preventDefault();
-    const action = askName;
-    askName = null;
-    if (nameDraft.trim()) heartName = nameDraft.trim();
-    nameTyped = true; // asked once; an empty answer keeps the name as it was
-    editField();
-    action?.();
-  }
-
   function downloadSVG() {
-    withName(() => downloadHeartSvg(createHeartDesign()));
+    downloadHeartSvg(createHeartDesign());
   }
 
-  // "Hent skabelon", in the panel and the top bar: the dialog the heart's own page opens, with the
-  // PDF for a printer and the file for a laser cutter. Loaded on demand, with jsPDF behind it.
+  // The dialog the heart's own page opens, with the PDF for a printer and the file for a laser cutter:
+  // here only where the heart cannot be saved, so its page cannot open (see `save`). Loaded on demand.
   type DialogProps = { designs: readonly HeartDesign[]; lang: typeof lang; open: boolean; onClose: () => void };
   let DownloadDialog = $state.raw<Component<DialogProps> | null>(null);
   let downloadDesigns = $state.raw<HeartDesign[]>([]);
@@ -686,10 +641,13 @@
    * is a heart of "Mine hjerter": it saves its own edits (autosave), and the page's address opens it
    * again (`?edit=true`), so a reload, or Back and Forward, finds it rather than a blank heart or a
    * second copy to save.
+   *
+   * "Gem og hent skabelon" (`open`) saves the same way and then opens the heart's own page, where the
+   * template is fetched beside the film of the weaving and Tegn af. Where the browser cannot keep the
+   * heart, the download dialog opens here instead.
    */
-  function save() {
+  function save(open = false) {
     if (!browser) return;
-    if (hasDefaultName() && !askName) return withName(save);
 
     // The save below writes exactly what the pending autosave would have.
     clearAutosaveTimer();
@@ -701,6 +659,7 @@
       clearStatus('save');
     } catch (err) {
       reportSaveError(err);
+      if (open) void openDownload();
       return;
     }
 
@@ -716,6 +675,7 @@
     const payload = encodeDesignLink(design);
     replaceState(editorHref(lang, `?edit=true#design=${payload}`), {});
     noteSaved(design.name || t('myHeart', lang), homeAnchorHref(makeHeartAnchorId(design.id), lang));
+    if (open) void goto(heartHref(design.id, lang));
   }
 
   function handleImport(event: Event) {
@@ -804,50 +764,6 @@
 
 {#snippet heartPanels()}
   <section class="editor-panel">
-    <h2 class="panel-title">{t('heartDetails', lang)}</h2>
-    <label class="field" for="name">
-      {t('name', lang)}
-      <input
-        id="name"
-        name="heart-name"
-        type="text"
-        autocomplete="off"
-        bind:value={heartName}
-        onfocus={takeDefaultName}
-        onmouseup={keepNameTaken}
-        oninput={() => {
-          nameTyped = true;
-          editField();
-        }}
-      />
-    </label>
-    <label class="field" for="author">
-      {t('author', lang)}
-      <input
-        id="author"
-        name="author"
-        type="text"
-        autocomplete="name"
-        bind:value={authorName}
-        placeholder={t('yourName', lang)}
-        oninput={editField}
-      />
-    </label>
-    <label class="field" for="desc">
-      {t('description', lang)}
-      <textarea
-        id="desc"
-        name="description"
-        autocomplete="off"
-        bind:value={description}
-        rows="3"
-        placeholder={t('optionalDescription', lang)}
-        oninput={editField}
-      ></textarea>
-    </label>
-  </section>
-
-  <section class="editor-panel">
     <h2 class="panel-title">{t('actions', lang)}</h2>
     {#if statusMessage}
       <div class={`status-message ${statusMessage.kind}`} role="alert">
@@ -863,9 +779,21 @@
       </div>
     {/if}
     <div class="action-buttons">
+      <button type="button" class="btn btn-primary action" onclick={() => save(true)}>
+        <PrinterIcon size={16} />
+        {t('saveAndGetTemplate', lang)}
+      </button>
+      <button type="button" class="advanced" aria-expanded={advancedOpen} onclick={() => (advancedOpen = !advancedOpen)}>
+        <span class="marker" class:open={advancedOpen} aria-hidden="true">▸</span>{t('editorAdvanced', lang)}
+      </button>
+      {#if advancedOpen}
+      <button type="button" class="btn btn-ghost action" onclick={() => save()} title={saveLabel}>
+        <SaveIcon size={16} />
+        {t('editorSave', lang)}
+      </button>
       <button
         type="button"
-        class="btn btn-outline action"
+        class="btn btn-ghost action"
         onclick={() => paintOnHeart()}
         disabled={paintBusy}
         aria-busy={paintBusy}
@@ -890,15 +818,14 @@
         onchange={handleImport}
         hidden
       />
-      <button type="button" class="btn btn-ghost action" onclick={openDownload}>
-        <PrinterIcon size={16} />
-        {t('downloadTemplate', lang)}
-      </button>
+      {/if}
     </div>
   </section>
 {/snippet}
 
-<div class="editor" bind:this={editorEl}>
+<!-- The name and author the heart carries are shown nowhere here (they are written on the heart's own
+     page); the attributes say them to the page's tests. -->
+<div class="editor" bind:this={editorEl} data-heart-name={heartName} data-heart-author={authorName}>
   <!-- variant="editor" is the logo bar; the site nav links and the
        EN/GitHub pills belong on content pages, not in the full-screen tool. The
        `mode` switch is the other half of PAINT.md §2's ask of Tegn: with the
@@ -918,23 +845,12 @@
     <button
       type="button"
       class="btn btn-sm btn-primary top-action"
-      onclick={openDownload}
-      title={t('downloadTemplate', lang)}
-      aria-label={t('downloadTemplate', lang)}
-      aria-haspopup="dialog"
+      onclick={() => save(true)}
+      title={t('saveAndGetTemplate', lang)}
+      aria-label={t('saveAndGetTemplate', lang)}
     >
       <DownloadIcon size={18} />
-      <span class="top-action-label">{t('downloadTemplate', lang)}</span>
-    </button>
-    <button
-      type="button"
-      class="btn btn-sm btn-dark top-action"
-      onclick={save}
-      title={saveLabel}
-      aria-label={saveLabel}
-    >
-      <SaveIcon size={18} />
-      <span class="top-action-label">{t('editorSave', lang)}</span>
+      <span class="top-action-label">{t('saveAndGetTemplate', lang)}</span>
       {#if unsaved}<span class="unsaved-dot" aria-hidden="true"></span>{/if}
     </button>
   </PageHeader>
@@ -969,30 +885,6 @@
     </aside>
   {/if}
   </main>
-
-  <Modal
-    open={askName !== null}
-    labelledBy="name-title"
-    width="min(420px, 100%)"
-    initialFocus={nameInput}
-    onClose={() => (askName = null)}
-  >
-    <form onsubmit={confirmName}>
-      <h2 id="name-title">{t('nameThisHeart', lang)}</h2>
-      <input
-        bind:this={nameInput}
-        type="text"
-        autocomplete="off"
-        aria-labelledby="name-title"
-        bind:value={nameDraft}
-        onfocus={(e) => e.currentTarget.select()}
-      />
-      <div class="name-actions">
-        <button type="button" class="btn btn-sm btn-ghost" onclick={() => (askName = null)}>{t('cancel', lang)}</button>
-        <button type="submit" class="btn btn-sm btn-dark">{t('nameThisHeartSave', lang)}</button>
-      </div>
-    </form>
-  </Modal>
 
   <Modal
     open={showHelp}
@@ -1086,9 +978,6 @@
 {/if}
 
 <style>
-  #name-title { margin: 0 0 12px; font-size: 1.1rem; }
-  .name-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-  form input[type='text'] { width: 100%; box-sizing: border-box; }
   .editor {
     position: relative;
     z-index: 1;
@@ -1193,40 +1082,28 @@
 
   /* .editor-panel and .panel-title come from src/app.css; .field is this
      route's own, for the Hjertedetaljer inputs. */
-  .field {
+  .advanced {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 6px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
     font-size: 13px;
     font-weight: 600;
-    color: var(--muted);
+    cursor: pointer;
   }
 
-  .field input,
-  .field textarea {
-    width: 100%;
-    height: 38px;
-    padding: 8px 10px;
-    border: 1.5px solid var(--line);
-    border-radius: 8px;
-    background: var(--white);
-    box-sizing: border-box;
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--ink);
-    transition: border-color 0.15s;
+  .advanced .marker {
+    display: inline-block;
+    transition: transform 0.15s;
   }
 
-  .field textarea {
-    height: 64px;
-    min-height: 64px;
-    resize: vertical;
-  }
-
-  .field input:focus,
-  .field textarea:focus {
-    border-color: var(--green);
+  .advanced .marker.open {
+    transform: rotate(90deg);
   }
 
   .action-buttons {
