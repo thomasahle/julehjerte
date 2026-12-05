@@ -3724,7 +3724,38 @@
 
 	<!-- The line above the heart (`canvasHint`). With nothing chosen in the Normal tab it also offers a
 	     figure, for a motif such as a tree, which is hard to draw cut by cut. -->
-	{#snippet hintLine()}
+	{#snippet drawingRows()}
+	<!-- What the canvas shows: in the one box with the heart's settings, above its strips. -->
+	<div class="drawing-group">
+		<h3 class="panel-title">{tr('editorDrawing')}</h3>
+						<!-- Each checkbox carries the picture of what it draws, in the
+						     canvas's own cut colours. -->
+						<label class="checkbox" title={tr('editorShowCurveOutlines')}>
+							<input type="checkbox" bind:checked={showCurves} />
+							<OutlineIcon />
+							<span>{tr('editorOutlines')}</span>
+						</label>
+						<!-- Only in the Escher tab: the cells the tile is laid out in, over the heart. -->
+						{#if escherTab}
+							<label class="checkbox" title={tr('editorShowCells')}>
+								<input type="checkbox" bind:checked={showCells} />
+								<CellsIcon />
+								<span>{tr('editorCells')}</span>
+							</label>
+						{/if}
+						<!-- Not in the Escher tab: the points the lobes share there are the crossings, which
+						     the tile places itself. -->
+						{#if !escherTab}
+							<label class="checkbox" title={tr('editorSnapToOppositeTitle')}>
+								<input type="checkbox" bind:checked={snapToOpposite} />
+								<SnapIcon />
+								<span>{tr('editorSnapToOpposite')}</span>
+							</label>
+						{/if}
+	</div>
+{/snippet}
+
+{#snippet hintLine()}
 		{tr(canvasHint)}{#if canvasHint === 'hintNothing'}&nbsp;· {tr('hintFigure')} <a class="hint-link" href={generatorHref(lang, 'figure')}>{tr('hintFigureLink')}</a>{/if}
 	{/snippet}
 
@@ -4316,7 +4347,7 @@
 					</div>
 				</div>
 
-				<!-- The 340px panel. Symmetri and Tegning belong to the editor itself;
+				<!-- The 340px panel. Symmetri (with Tegning and Striber in it) belongs to the editor itself;
 				     the route adds Handlinger through `panelExtra`. -->
 				<div
 					id={panelId}
@@ -4375,6 +4406,7 @@
 									onRandom={drawRandomTile}
 									onCentre={centreEscherTile}
 									compact={isMobileLayout}
+									drawing={drawingRows}
 								/>
 							{/if}
 						{:else}
@@ -4388,8 +4420,8 @@
 								onChange={setSymmetry}
 								disabled={{ lobes: !canSymmetryBetweenLobes() }}
 							/>
-							<!-- As in the Escher tab: the size, and a way to start over. They are the heart's, not its
-							     symmetry's, so a line sets them off from the rows above. -->
+							{@render drawingRows()}
+							<!-- As in the Escher tab: the size, and a way to start over. -->
 							<div class="strips-group">
 							<SizeButtons
 								sizes={HEART_SIZES}
@@ -4404,34 +4436,6 @@
 								<RandomButton label={tr('editorRandomHeart')} title={tr('editorRandomHeartHint')} onclick={drawRandomHeart} />
 							</div>
 							</div>
-						{/if}
-					</section>
-
-					<section class="editor-panel">
-						<h2 class="panel-title">{tr('editorDrawing')}</h2>
-						<!-- Each checkbox carries the picture of what it draws, in the
-						     canvas's own cut colours. -->
-						<label class="checkbox" title={tr('editorShowCurveOutlines')}>
-							<input type="checkbox" bind:checked={showCurves} />
-							<OutlineIcon />
-							<span>{tr('editorOutlines')}</span>
-						</label>
-						<!-- Only in the Escher tab: the cells the tile is laid out in, over the heart. -->
-						{#if escherTab}
-							<label class="checkbox" title={tr('editorShowCells')}>
-								<input type="checkbox" bind:checked={showCells} />
-								<CellsIcon />
-								<span>{tr('editorCells')}</span>
-							</label>
-						{/if}
-						<!-- Not in the Escher tab: the points the lobes share there are the crossings, which
-						     the tile places itself. -->
-						{#if !escherTab}
-							<label class="checkbox" title={tr('editorSnapToOppositeTitle')}>
-								<input type="checkbox" bind:checked={snapToOpposite} />
-								<SnapIcon />
-								<span>{tr('editorSnapToOpposite')}</span>
-							</label>
 						{/if}
 					</section>
 
@@ -5244,14 +5248,32 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		padding-top: 12px;
-		border-top: 1px solid var(--line);
+	}
+
+	.drawing-group {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding-top: 6px;
+	}
+
+	.drawing-group .panel-title {
+		margin: 0;
+	}
+
+	/* Each a row of its own, boxed as the buttons under them are. */
+	.drawing-group .checkbox {
+		min-height: 40px;
+		padding: 6px 12px;
+		border: 1.5px solid var(--line);
+		border-radius: 8px;
+		box-sizing: border-box;
 	}
 
 	/* "Tilfældigt mønster", in the look of the Escher tab's "Start forfra". */
 	.heart-actions {
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
 		gap: 8px;
 	}
 	.random-heart:disabled {

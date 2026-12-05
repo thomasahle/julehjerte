@@ -6,23 +6,31 @@
 </script>
 
 <button type="button" class="restart" {title} {disabled} {onclick}>
-	<RestartIcon size={14} />{label}
+	<RestartIcon size={16} />{label}
 </button>
 
 <style>
+	/* A full row of the panel; "Start forfra" is the filled one of them. */
 	.restart {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
-		gap: 6px;
-		align-self: flex-start;
+		justify-content: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 40px;
 		padding: 6px 10px;
-		border: 1.5px solid var(--line);
+		border: 1.5px solid var(--green);
 		border-radius: 8px;
-		background: var(--white);
-		color: var(--green);
+		background: var(--green);
+		color: var(--white);
 		font: inherit;
-		font-size: 12px;
+		font-size: 14px;
 		font-weight: 600;
 		cursor: pointer;
+	}
+
+	.restart:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 </style>

@@ -9,22 +9,31 @@
 </script>
 
 <button type="button" class="random" {title} {disabled} {onclick}>
-	<DiceIcon size={14} aria-hidden="true" />{label}
+	<DiceIcon size={16} aria-hidden="true" />{label}
 </button>
 
 <style>
+	/* A full row of the panel; "Start forfra" is the filled one of them. */
 	.random {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
-		gap: 6px;
+		justify-content: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 40px;
 		padding: 6px 10px;
 		border: 1.5px solid var(--line);
 		border-radius: 8px;
 		background: var(--white);
 		color: var(--green);
 		font: inherit;
-		font-size: 12px;
+		font-size: 14px;
 		font-weight: 600;
 		cursor: pointer;
+	}
+
+	.random:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 </style>

@@ -19,6 +19,7 @@
               figures, in its middle ($lib/pattern/centre).
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { t, type Language, type TranslationKey } from '$lib/i18n';
 	import type { TileRule } from '$lib/pattern/rules';
 	import CentreButton from '$lib/components/editor/CentreButton.svelte';
@@ -30,6 +31,8 @@
 	import type { Opening } from '$lib/pattern/escherTab';
 
 	interface Props {
+		/** The panel's Tegning rows (what the canvas shows), laid between the types and the tile's settings. */
+		drawing?: Snippet;
 		lang: Language;
 		/** The chosen type, or null while none is. */
 		rule: TileRule | null;
@@ -54,7 +57,7 @@
 		disabled?: boolean;
 	}
 
-	let { lang, rule, size, frameHint, cornersHint = null, opening = null, openings = [], onOpen = () => {}, turn, onChoose, onSize, onTurn, onTurnDone, onRestart, onRandom, onCentre, compact = false, disabled = false }: Props = $props();
+	let { lang, rule, size, frameHint, cornersHint = null, opening = null, openings = [], onOpen = () => {}, turn, onChoose, onSize, onTurn, onTurnDone, onRestart, onRandom, onCentre, compact = false, disabled = false, drawing }: Props = $props();
 
 	const tr = (key: TranslationKey) => t(key, lang);
 	/** The most the pattern turns either way, in degrees: further, the lines near the corners would leave the square at its sides. */
@@ -68,6 +71,7 @@
 			<OpeningButtons {lang} {opening} options={openings} {onOpen} {disabled} />
 		{/if}
 	</RuleTemplates>
+	{@render drawing?.()}
 	{#if rule}
 		<SizeButtons sizes={[3, 4, 5, 6, 7]} {size} name={tr('patternSizes')} {onSize} {disabled} />
 		<label class="pattern-turn">
@@ -111,7 +115,7 @@
 
 	.pattern-actions {
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
 		gap: 8px;
 	}
 

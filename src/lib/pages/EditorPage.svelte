@@ -748,8 +748,6 @@
 {#snippet heartPanels()}
   <section class="editor-panel">
     <h2 class="panel-title">{t('actions', lang)}</h2>
-    <!-- Which heart this is: its name is written on its own page, and shown nowhere else here. -->
-    <p class="heart-name">{heartName}</p>
     {#if statusMessage}
       <div class={`status-message ${statusMessage.kind}`} role="alert">
         <span class="status-text">{statusMessage.text}</span>
@@ -1086,14 +1084,6 @@
 
   .advanced .marker.open {
     transform: rotate(90deg);
-  }
-
-  .heart-name {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--deep);
-    overflow-wrap: anywhere;
   }
 
   .action-buttons {

@@ -47,6 +47,7 @@
 	}
 
 	.size {
+		min-height: 32px;
 		padding: 6px 0;
 		border: 1.5px solid var(--line);
 		border-radius: 8px;
@@ -61,6 +62,7 @@
 
 	.size.active {
 		border-color: var(--green);
-		box-shadow: inset 0 0 0 1px var(--green);
+		background: var(--green);
+		color: var(--white);
 	}
 </style>
