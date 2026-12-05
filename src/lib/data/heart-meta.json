@@ -307,7 +307,8 @@
     "photo": {
       "src": "/hearts/photos/permo-sol.jpg",
       "width": 383,
-      "height": 350
+      "height": 350,
+      "credit": "Per V. Mortensen"
     },
     "film": {
       "v": "9b502960ab",
@@ -938,7 +939,8 @@
     "photo": {
       "src": "/hearts/photos/lilje1.jpg",
       "width": 580,
-      "height": 580
+      "height": 580,
+      "credit": "Spejderjul 1980"
     },
     "film": {
       "v": "7dca473f1e",
@@ -972,7 +974,8 @@
     "photo": {
       "src": "/hearts/photos/lilje2.jpg",
       "width": 580,
-      "height": 580
+      "height": 580,
+      "credit": "Spejderjul 1980"
     },
     "film": {
       "v": "28740082e7",
@@ -1223,7 +1226,8 @@
     "photo": {
       "src": "/hearts/photos/permo-cirkler.jpg",
       "width": 380,
-      "height": 348
+      "height": 348,
+      "credit": "Per V. Mortensen"
     },
     "film": {
       "v": "b2f5dfc1f6",
@@ -1939,7 +1943,8 @@
     "photo": {
       "src": "/hearts/photos/permo-kroge.jpg",
       "width": 374,
-      "height": 343
+      "height": 343,
+      "credit": "Per V. Mortensen"
     },
     "film": {
       "v": "ae1bb00885",
@@ -2007,7 +2012,8 @@
     "photo": {
       "src": "/hearts/photos/puslespil.jpg",
       "width": 1200,
-      "height": 1200
+      "height": 1200,
+      "credit": "Emilie Ginnerup"
     },
     "film": {
       "v": "d4836d1a25",
@@ -2216,7 +2222,8 @@
     "photo": {
       "src": "/hearts/photos/hanefod.jpg",
       "width": 1200,
-      "height": 1200
+      "height": 1200,
+      "credit": "Emilie Ginnerup"
     },
     "film": {
       "v": "d6c4a7966a",
@@ -2250,7 +2257,8 @@
     "photo": {
       "src": "/hearts/photos/permo-draaber.jpg",
       "width": 381,
-      "height": 348
+      "height": 348,
+      "credit": "Per V. Mortensen"
     },
     "film": {
       "v": "e2b1d343d8",
@@ -2617,7 +2625,8 @@
     "photo": {
       "src": "/hearts/photos/angel.jpg",
       "width": 1200,
-      "height": 1200
+      "height": 1200,
+      "credit": "Emilie Ginnerup"
     },
     "film": {
       "v": "657f710537",
@@ -2779,7 +2788,8 @@
     "photo": {
       "src": "/hearts/photos/tulipan.jpg",
       "width": 1200,
-      "height": 1200
+      "height": 1200,
+      "credit": "Emilie Ginnerup"
     },
     "film": {
       "v": "bd186e4d92",

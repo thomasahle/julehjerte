@@ -394,6 +394,7 @@ export const translations = {
     weaveHangTitle: 'Fyld hjertet, og hæng det op',
     weaveHangText: 'Hjertet er en lille kurv: de to sider åbner sig til en lomme til slik eller småkager. Hæng det på træet.',
     photoAlt: 'Foto af det færdige hjerte: {name}',
+    photoBy: 'Foto: {name}',
     /** {n} = the grid, already formatted as "3 × 3" by formatStrips() */
     stripsCount: '{n} striber',
     symmetryOneTemplate: 'Spejlsymmetri – én skabelon til begge sider',
@@ -1669,6 +1670,7 @@ export const translations = {
     weaveHangTitle: 'Fill the heart and hang it',
     weaveHangText: 'The heart is a small basket: the two sides open into a pocket for sweets or biscuits. Hang it on the tree.',
     photoAlt: 'Photo of the finished heart: {name}',
+    photoBy: 'Photo: {name}',
     /** {n} = the grid, already formatted as "3 × 3" by formatStrips() */
     stripsCount: '{n} strips',
     symmetryOneTemplate: 'Mirror symmetry – one template for both sides',

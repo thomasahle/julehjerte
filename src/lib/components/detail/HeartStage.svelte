@@ -57,7 +57,7 @@
 		/** Null while a user/shared heart is still being read in the browser. */
 		design: HeartDesign | null;
 		/** Photo of the finished heart, if this gallery heart has one. */
-		photo?: { src: string; width: number; height: number; alt: string } | null;
+		photo?: { src: string; width: number; height: number; alt: string; credit?: string } | null;
 		/** The heart's recorded weaving film, if this gallery heart has one; other hearts get one worked out in the browser. */
 		film?: (WeaveFilmEntry & { id: string }) | null;
 		lang: Language;
@@ -200,7 +200,7 @@
 			{/if}
 		</div>
 	{:else if shownView === 'photo' && photo}
-		<div class="stage-media">
+		<figure class="stage-media stage-figure">
 			<img
 				class="stage-photo"
 				src={photo.src}
@@ -212,7 +212,10 @@
 				decoding="async"
 				alt={photo.alt}
 			/>
-		</div>
+			{#if photo.credit}
+				<figcaption>{t('photoBy', lang, { name: photo.credit })}</figcaption>
+			{/if}
+		</figure>
 	{:else if shownView === 'film'}
 		<!-- The film itself is below: it stays when another view is chosen. -->
 	{:else}
@@ -414,6 +417,29 @@
 		object-fit: contain;
 		border-radius: 12px;
 		box-shadow: 0 8px 20px var(--shadow-color);
+	}
+
+	/* The photographer's name under the photo, which leaves it the room. */
+	.stage-figure {
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 6px;
+		margin: 0;
+	}
+
+	.stage-figure .stage-photo {
+		max-height: calc(100% - 26px);
+	}
+
+	.stage-figure figcaption {
+		/* On a wide screen it lies on the landscape drawing: the thumbnails' white keeps it readable. */
+		padding: 2px 10px;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.8);
+		color: var(--ink);
+		font-size: 13px;
+		line-height: 16px;
 	}
 
 	/* No card: the pieces are drawn as paper in their lobes' colours and lie on the sky, as the

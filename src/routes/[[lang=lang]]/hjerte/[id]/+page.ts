@@ -13,7 +13,8 @@ import type { WeaveFilmEntry } from '$lib/weave/film';
 
 export const prerender = true;
 
-export type HeartPhoto = { src: string; width: number; height: number };
+/** `credit`: who took the photo, where we know it (src/lib/data/photo-credits.json). */
+export type HeartPhoto = { src: string; width: number; height: number; credit?: string };
 
 // Build-time metadata for a gallery heart (see scripts/generate-heart-data.mjs).
 export type HeartMeta = {

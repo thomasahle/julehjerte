@@ -79,6 +79,8 @@ const designsPath = path.join(root, 'src/lib/data/heart-designs.json');
 const svgDir = path.join(root, 'static/hearts');
 const photoDir = path.join(root, 'static/hearts/photos');
 const ogDir = path.join(root, 'static/og');
+// Who took each photo, where we know it: written by hand, heart id -> name as it is shown.
+const photoCredits = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/data/photo-credits.json'), 'utf8'));
 const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 const COORD_DECIMALS = 3;
 // How near each other, in sides of the heart's square, two drawn cuts run to be one cut: 0.16 mm on an 80 mm heart.
@@ -148,7 +150,7 @@ function findPhoto(id) {
     if (!size) {
       throw new Error(`Could not read image dimensions of ${path.relative(root, file)}`);
     }
-    return { src: `/hearts/photos/${id}.${ext}`, ...size };
+    return { src: `/hearts/photos/${id}.${ext}`, ...size, ...(photoCredits[id] ? { credit: photoCredits[id] } : {}) };
   }
   return null;
 }
