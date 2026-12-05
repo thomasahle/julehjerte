@@ -71,6 +71,24 @@
       "/small/hearts/photos/amy-rosette-960.jpg"
     ]
   ],
+  "/hearts/photos/angel.jpg": [
+    [
+      160,
+      "/small/hearts/photos/angel-160.jpg"
+    ],
+    [
+      480,
+      "/small/hearts/photos/angel-480.jpg"
+    ],
+    [
+      720,
+      "/small/hearts/photos/angel-720.jpg"
+    ],
+    [
+      960,
+      "/small/hearts/photos/angel-960.jpg"
+    ]
+  ],
   "/hearts/photos/ball.jpg": [
     [
       160,
@@ -187,6 +205,24 @@
     [
       960,
       "/small/hearts/photos/firkloever-hjerte-960.jpg"
+    ]
+  ],
+  "/hearts/photos/hanefod.jpg": [
+    [
+      160,
+      "/small/hearts/photos/hanefod-160.jpg"
+    ],
+    [
+      480,
+      "/small/hearts/photos/hanefod-480.jpg"
+    ],
+    [
+      720,
+      "/small/hearts/photos/hanefod-720.jpg"
+    ],
+    [
+      960,
+      "/small/hearts/photos/hanefod-960.jpg"
     ]
   ],
   "/hearts/photos/hjertekloever.jpg": [
@@ -369,6 +405,24 @@
       "/small/hearts/photos/permo-sol-160.jpg"
     ]
   ],
+  "/hearts/photos/puslespil.jpg": [
+    [
+      160,
+      "/small/hearts/photos/puslespil-160.jpg"
+    ],
+    [
+      480,
+      "/small/hearts/photos/puslespil-480.jpg"
+    ],
+    [
+      720,
+      "/small/hearts/photos/puslespil-720.jpg"
+    ],
+    [
+      960,
+      "/small/hearts/photos/puslespil-960.jpg"
+    ]
+  ],
   "/hearts/photos/santa.jpg": [
     [
       160,
@@ -431,6 +485,24 @@
     [
       720,
       "/small/hearts/photos/sun-720.jpg"
+    ]
+  ],
+  "/hearts/photos/tulipan.jpg": [
+    [
+      160,
+      "/small/hearts/photos/tulipan-160.jpg"
+    ],
+    [
+      480,
+      "/small/hearts/photos/tulipan-480.jpg"
+    ],
+    [
+      720,
+      "/small/hearts/photos/tulipan-720.jpg"
+    ],
+    [
+      960,
+      "/small/hearts/photos/tulipan-960.jpg"
     ]
   ],
   "/hearts/photos/venus.png": [

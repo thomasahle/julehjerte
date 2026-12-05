@@ -2004,7 +2004,11 @@
       "mirrorSymmetry": false,
       "sharedTemplate": true
     },
-    "photo": null,
+    "photo": {
+      "src": "/hearts/photos/puslespil.jpg",
+      "width": 1200,
+      "height": 1200
+    },
     "film": {
       "v": "d4836d1a25",
       "bytes": 489380
@@ -2209,7 +2213,11 @@
       "mirrorSymmetry": false,
       "sharedTemplate": false
     },
-    "photo": null,
+    "photo": {
+      "src": "/hearts/photos/hanefod.jpg",
+      "width": 1200,
+      "height": 1200
+    },
     "film": {
       "v": "d6c4a7966a",
       "bytes": 493832
@@ -2606,7 +2614,11 @@
       "mirrorSymmetry": true,
       "sharedTemplate": true
     },
-    "photo": null,
+    "photo": {
+      "src": "/hearts/photos/angel.jpg",
+      "width": 1200,
+      "height": 1200
+    },
     "film": {
       "v": "657f710537",
       "bytes": 252451
@@ -2764,7 +2776,11 @@
       "mirrorSymmetry": true,
       "sharedTemplate": true
     },
-    "photo": null,
+    "photo": {
+      "src": "/hearts/photos/tulipan.jpg",
+      "width": 1200,
+      "height": 1200
+    },
     "film": {
       "v": "bd186e4d92",
       "bytes": 337106
