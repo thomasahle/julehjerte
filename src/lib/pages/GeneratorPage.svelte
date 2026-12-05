@@ -30,10 +30,9 @@
 	import { lobesShareTemplate } from '$lib/utils/symmetry';
 	import DifficultyDots from '$lib/components/DifficultyDots.svelte';
 	import { calculateDifficulty } from '$lib/utils/difficulty';
-	import { printsOneTemplate } from '$lib/utils/orientationMarks';
 	import DesignStart, { type StartArt } from '$lib/components/DesignStart.svelte';
 	import { t, type Language, type TranslationKey } from '$lib/i18n';
-	import { href, editorHref, generatorHref, homeAnchorHref, otherLanguage, type GeneratorMode } from '$lib/i18n/routes';
+	import { href, editorHref, generatorHref, heartHref, homeAnchorHref, otherLanguage, type GeneratorMode } from '$lib/i18n/routes';
 	import { noteSaved } from '$lib/editor/savedNotice.svelte';
 	import { makeHeartAnchorId } from '$lib/utils/heartAnchors';
 	import { pageTitle } from '$lib/seo';
@@ -67,7 +66,6 @@
 	import type { PaperReport } from '$lib/geometry/paperNecks';
 	import type { HeartDesign } from '$lib/types/heart';
 	import {
-		DownloadIcon,
 		PencilIcon,
 		SaveIcon
 	} from '$lib/components/icons';
@@ -791,15 +789,15 @@
 		limit = 24;
 		if (mode === 'start' && mounted) replaceState(href('generator', lang), {});
 	}
-	/** The heart's PDF, at `widthMm` where its paper would tear at the visitor's width. */
-	async function download(widthMm?: number) {
+	/** The heart's PDF straight from here: only where the heart cannot be saved, so its own page cannot open. */
+	async function download() {
 		if (!result || downloadBusy) return;
 		const design = currentDesign()!;
 		downloadBusy = true;
 		notice = '';
 		try {
 			const { downloadDesignPDF } = await import('$lib/pdf/template');
-			await downloadDesignPDF(design, lang, widthMm);
+			await downloadDesignPDF(design, lang);
 		} catch {
 			notice = t('generatorFailedDownload', lang);
 		} finally {
@@ -821,19 +819,27 @@
 		textJustTaken = false;
 	}
 
-	function save() {
+	/**
+	 * Saves the heart among the visitor's own and opens its page: the template is fetched there, beside the
+	 * film of the weaving and Tegn af, which this page does not have. Where the browser cannot keep the
+	 * heart, its PDF comes straight from here instead.
+	 */
+	async function save() {
 		if (!result) return;
+		let design;
 		try {
 			savedId ??= `user-${crypto.randomUUID()}`;
-			const design = { ...currentDesign()!, id: savedId };
+			design = { ...currentDesign()!, id: savedId };
 			saveUserDesign(design);
-			// Said as Tegn says it, a moment over the page with a way to the heart's card, rather than a
-			// line in the panel that pushed the heart down and led nowhere (user test round 2).
-			notice = '';
-			noteSaved(design.name || t('myHeart', lang), homeAnchorHref(makeHeartAnchorId(design.id), lang));
 		} catch {
-			notice = t('generatorFailedSave', lang);
+			await download();
+			notice ||= t('generatorFailedSave', lang);
+			return;
 		}
+		// Said as Tegn says it, a moment over the page with a way to the heart's card.
+		notice = '';
+		noteSaved(design.name || t('myHeart', lang), homeAnchorHref(makeHeartAnchorId(design.id), lang));
+		void goto(heartHref(design.id, lang));
 	}
 	function edit() {
 		if (result) {
@@ -1091,12 +1097,6 @@
 			{#if error}<div class="error" role="alert">{error}</div>{/if}
 			{#if result?.hardToCut || paperFault}<div class="warning" role="status">
 					{result?.hardToCut ? hardToCutText(result.hardToCut.letters) : paperText(paperFault!)}
-					{#if paperFault?.holdsMm}{@const width = paperFault.holdsMm}<button
-							class="wider"
-							disabled={busy || downloadBusy}
-							onclick={() => download(width)}
-							><DownloadIcon size={16} />{t('generatorPaperWider', lang, { width: String(width) })}</button
-						>{/if}
 				</div>{/if}
 			{#if draggable && preview}<p class="drag-hint">
 					{t('generatorDragFigure', lang)}{#if config.place !== undefined || config.side !== undefined}
@@ -1258,16 +1258,10 @@
 				<button
 					class="btn btn-primary"
 					disabled={!result || busy || downloadBusy}
-					onclick={() => download()}
-					><DownloadIcon size={18} />{t('generatorDownload', lang)}</button
-				>
-				<p class="hint">{t(result && printsOneTemplate(result.design) ? 'generatorPaperHintOne' : 'generatorPaperHint', lang)}</p>
-				<button
-					class="btn btn-outline"
-					disabled={!result || busy}
 					onclick={save}
 					><SaveIcon size={18} />{t('generatorSave', lang)}</button
 				>
+				<p class="hint">{t('generatorSaveHint', lang)}</p>
 				<button class="edit-button" disabled={!result || busy} onclick={edit}
 					><PencilIcon size={16} />{t('generatorEdit', lang)}</button
 				>
@@ -1781,26 +1775,6 @@
 		font-size: 13px;
 		line-height: 1.6;
 		max-width: 420px;
-	}
-	.warning .wider {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		width: fit-content;
-		min-height: 24px;
-		margin: 10px auto 0;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		font-weight: 700;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-	.warning .wider:disabled {
-		opacity: 0.6;
-		cursor: default;
 	}
 
 	.range-label {
