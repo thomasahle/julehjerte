@@ -126,6 +126,45 @@
 
 	let shownView = $derived(views.some((v) => v.id === view) ? view : 'heart');
 
+	function choose(id: ViewId) {
+		view = id;
+		if (id === 'film' && design) filmOpened = film?.id ?? design.id;
+	}
+
+	// A finger swiped sideways over the stage goes to the next or the previous view, as in a
+	// photo album. Not on the film, where a drag turns the heart: its tile row leads on from there.
+	const SWIPE_MIN = 40;
+	let swipeFrom: { x: number; y: number } | null = null;
+	let thumbRow = $state<HTMLElement | null>(null);
+
+	function swipeStart(event: TouchEvent) {
+		const one = event.touches.length === 1 && shownView !== 'film';
+		swipeFrom = one ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+	}
+
+	function swipeEnd(event: TouchEvent) {
+		const from = swipeFrom;
+		swipeFrom = null;
+		const end = event.changedTouches[0];
+		if (!from || !end || event.touches.length > 0) return;
+		const dx = end.clientX - from.x;
+		const dy = end.clientY - from.y;
+		// Clearly sideways: a slanted scroll of the page is not a swipe.
+		if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+		const at = views.findIndex((v) => v.id === shownView);
+		const next = views[at + (dx < 0 ? 1 : -1)];
+		if (!next) return;
+		choose(next.id);
+		// The row of tiles can be wider than a phone: the chosen one comes into view.
+		const tile = thumbRow?.querySelector<HTMLElement>(`[data-view="${next.id}"]`);
+		if (thumbRow && tile) {
+			const tileBox = tile.getBoundingClientRect();
+			const rowBox = thumbRow.getBoundingClientRect();
+			const left = thumbRow.scrollLeft + tileBox.left - rowBox.left - (rowBox.width - tileBox.width) / 2;
+			thumbRow.scrollTo({ left, behavior: 'smooth' });
+		}
+	}
+
 	let photoInput = $state<HTMLInputElement | null>(null);
 	let hydrated = $state(false);
 	let photoBusy = $state(false);
@@ -177,7 +216,9 @@
 	}
 </script>
 
-<div class="stage">
+<!-- The swipe is a shortcut for a finger: the tiles below are the buttons for the same. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="stage" ontouchstart={swipeStart} ontouchend={swipeEnd} ontouchcancel={() => (swipeFrom = null)}>
 	{#if !design}
 		<p class="stage-loading">{t('loadingTemplate', lang)}</p>
 	{:else if shownView === 'heart'}
@@ -246,7 +287,7 @@
 	/>
 {/if}
 
-<div class="thumbs" class:is-many={views.length > 3}>
+<div class="thumbs" class:is-many={views.length > 3} bind:this={thumbRow}>
 	{#each views as v (v.id)}
 		{@const pair = v.id !== 'photo' && v.id !== 'mine' && design ? pairAttributes(design.id) : undefined}
 		<button
@@ -254,10 +295,8 @@
 			class="thumb-btn"
 			class:is-active={shownView === v.id}
 			aria-pressed={shownView === v.id}
-			onclick={() => {
-				view = v.id;
-				if (v.id === 'film' && design) filmOpened = film?.id ?? design.id;
-			}}
+			data-view={v.id}
+			onclick={() => choose(v.id)}
 		>
 			<!-- Decorative: the button is named by its label below. The heart's
 			     thumbnail carries its colourful-mode pair, like the big heart above
@@ -373,6 +412,8 @@
 	.stage {
 		position: relative;
 		height: 420px;
+		/* Up and down scrolls the page; sideways is ours (the swipe between views). */
+		touch-action: pan-y;
 	}
 
 	.stage-hang {
