@@ -5,7 +5,7 @@ import { boardOutline } from './boardOutline';
 import { constructionOf, fromTopology, generate, knownOf, spurless, storedHearts } from './generate';
 import { sharedCuts, withoutCut } from './cutMoves';
 import { betterCuts, cutHooks, cutMeasures } from './cutQuality';
-import { surelyBetter, templateScore } from './templateScore';
+import { narrowestNecks, surelyBetter, templateScore } from './templateScore';
 import { picture } from './picture';
 import { lobesShareTemplate } from '$lib/utils/symmetry';
 import { paperFaults, thinnestNeck } from '$lib/geometry/paperNecks';
@@ -22,6 +22,7 @@ import cow from '../../../static/generator/motifs/hi-cow.json';
 import house from '../../../static/generator/motifs/house.json';
 import bird from '../../../static/generator/motifs/mdi-bird.json';
 import candyCane from '../../../static/generator/motifs/mdi-candy-cane.json';
+import sleigh from '../../../static/generator/motifs/fa-sleigh.json';
 import heartSolves from '../../../scripts/generator/solves/heart.board.json';
 import nisseSolves from '../../../scripts/generator/solves/nisse.board.json';
 import circleSolves from '../../../scripts/generator/solves/circle.board-5.sym.json';
@@ -306,6 +307,26 @@ describe('stored recipes', () => {
 		expect(templateScore(design).terms.hidden).toBeLessThan(215);
 		expect(cutHooks(design)).toBe(0);
 		expect(paperFaults(design).weak).toBe(0);
+	}, 60000);
+
+	slow('slides an end of a hidden cut away along its outline where paper hangs by under 2 mm beside it', () => {
+		// The heart on five strips at 94%: by the top of each lobe two hidden cuts ended 3 units apart on the heart's
+		// outline, the tongue of paper between them 1.7 mm wide, a piece hanging by it on either template. With one
+		// end slid along the outline nothing hangs by under 2 mm (what is left, 2.3 mm, is the circle by the paper's edge).
+		const asked = { mode: 'figure' as const, name: 'Heart', contours: heart.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .94, gap: 3 };
+		const { design } = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
+		expect(paperFaults(design).weak).toBe(0);
+		expect(thinnestNeck(design)).toBeGreaterThanOrEqual(2);
+		expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+	}, 60000);
+
+	slow('goes on sliding such an end where the paper holds but is narrow: a sleigh on five strips at 80%', () => {
+		// Its narrowest neck was 2.7 mm on one template and 3.1 on the other, each beside an end of a hidden cut.
+		const asked = { mode: 'figure' as const, name: 'Sleigh', contours: sleigh.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .8, gap: 3 };
+		const { design } = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
+		expect(narrowestNecks(design)[0]).toBeGreaterThan(3.2);
+		expect(paperFaults(design).weak).toBe(0);
+		expect(cutHooks(design)).toBe(0);
 	}, 60000);
 
 	slow('finishes a pair\'s recipe hard to cut where the generator\'s heart is, shown where that cuts better', () => {

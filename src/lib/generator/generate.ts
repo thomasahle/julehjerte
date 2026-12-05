@@ -22,7 +22,7 @@ import { generateBranchedText, hasOverlappingTextBranches, fittedBranchedTextFil
 import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayouts, printCornerInsets } from './checkeredGrid';
 import { generateMixedCheckeredGrid, mixedCheckeredGridCache } from './mixedCheckeredGrid';
 import { betterCuts, cutHooks, cutMeasures, cutTipCounts, cutTipPoints, fewerCutTips, middleNeedleBases, middleNeedles } from './cutQuality';
-import { SECOND_TEMPLATE, faultsOf, narrowestNecks, surelyBetter, tearsNoMore, templateScore } from './templateScore';
+import { PIECE_MM, SECOND_TEMPLATE, faultsOf, narrowestNecks, surelyBetter, tearsNoMore, templateScore } from './templateScore';
 import { trickyLetters } from './trickyLetters';
 import { normalizeContours, closedAtContacts, withoutSpurs } from './contours';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
@@ -1148,6 +1148,8 @@ const SHORTEN_CLEAR = 1.2, SHORTEN_CLEAR_ENDS = 2.5;
 /** What a hidden cut's end off a corner of the outline it leaves counts as, in the sheet's units of length:
  * both papers' lines turn there, where on a corner one runs on (see `shortened`, `offCorner`). */
 const OFF_CORNER_COST = 2;
+/** How near a narrow neck, in the sheet's units, an end of a hidden cut is slid away from it for the paper's sake, by how much either way and how many hearts are drawn anew at most in a row without one kept (where a piece hangs by under 2 mm; where none does), up to which width of the neck in millimetres, and how many hearts are drawn in all (see `shortened`). */
+const WIDEN_NEAR = 2.5, WIDEN_STEPS = [1.5, -1.5, 3, -3], WIDEN_FAILS = 4, WIDER_STEPS = [1.5, -1.5], WIDER_FAILS = 2, WIDE_ENOUGH = 2 * PAPER_NECK_MM, WIDEN_DRAWS = 24;
 /** What two necks' widths, in millimetres, differ by without the paper check telling them apart: a cell of its grid. */
 const NECK_TOLD = .2;
 /** How many hearts are drawn anew at most to go on from the heart chosen, one cut at a time, and how many in a row not kept (see `shortened`). */
@@ -1192,7 +1194,8 @@ const heartWeight = (design: HeartDesign) => templateScore(design).score + SECON
  * thinnest under 2 mm, unless the heart's thinnest gets wider), no second template, no more tips or turns, and its
  * cuts shorter. Of the two the heart by weight is kept where it tears nowhere the other holds and weighs less or
  * has a fault less. Then hidden cuts the heart can do without are taken out (`fewer` below), and from that heart
- * every cut still worth drawing anew gets a turn of its own (`onward` below). (A last step drew the hidden cuts of
+ * every cut still worth drawing anew gets a turn of its own (`onward` below); last, where paper hangs by a narrow
+ * neck beside an end of a hidden cut, that end is slid away along its outline (`widened` below). (A step drew the hidden cuts of
  * a nearly symmetric heart as each other's mirror images, for one template; its hearts had thinner paper and were
  * judged no better on 2026-12-02, and it was taken out.)
  */
@@ -1259,6 +1262,12 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		return weights.get(design)! + off(d.edges);
 	};
 	const tearsLess = (a: Drawn, b: Drawn) => (!a.heart.hardToCut || !!b.heart.hardToCut) && tearsNoMore(a.heart.design, b.heart.design);
+	// Whether a heart's lobes share a template.
+	const sharing = new WeakMap<HeartDesign, boolean>(), shares = (d: Drawn) => {
+		const design = d.heart.design;
+		if (!sharing.has(design)) sharing.set(design, lobesShareTemplate(design.fingers, design.gridSize));
+		return sharing.get(design)!;
+	};
 	const lighter = (a: Drawn, b: Drawn) => tearsLess(a, b) && weight(a) < weight(b) - LIGHTER;
 	const at = (p: Point) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`, apart = (p: Point, q: Point) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 	// Two points named alike: told from the numbers first, the names only of points that near.
@@ -1277,8 +1286,14 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	};
 	// How an end is moved: to the next corner of that paper's outline, along the motif's outline to the point
 	// nearest the cut's other end, or not.
-	type Slide = 'A' | 'B' | 'near' | undefined;
-	const image = (slide: Slide): Slide => slide === 'A' ? 'B' : slide === 'B' ? 'A' : slide;
+	// (Or by so many units along its outline, see `widened` below.)
+	type Slide = 'A' | 'B' | 'near' | number | undefined;
+	const image = (slide: Slide): Slide => slide === 'A' ? 'B' : slide === 'B' ? 'A' : typeof slide === 'number' ? -slide : slide;
+	// A cut's end slid `by` along its outline (see `slideSwitch`): the edges, and where it went.
+	const slidBy = (edges: Edge[], p: Point, by: number) => {
+		const moved = slideSwitch(edges, p, by), had = new Set(switchesOf(edges).map(at)), to = moved && switchesOf(moved).find(q => !had.has(at(q)));
+		return moved && to ? { edges: moved, to } : undefined;
+	};
 	type Option = { ends: [Point, Point]; slides: [Slide, Slide]; gain: number; shorter: number };
 	// A cut (its points) drawn straight, each end moved or left: the edges, and its ends. The ends put on
 	// corners first; one put nearest the other is then nearest where that one went.
@@ -1291,7 +1306,8 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			if (!slide || (slide === 'near') !== near) continue;
 			// An end on the heart's middle line stays on it.
 			if (onAxis(p)) return;
-			const slid = slide === 'near' ? slideNearest(edges, p, k ? pts[0] : pts[pts.length - 1], SHORTEN_NEAR, framed) : slideToCorner(edges, p, slide, SHORTEN_REACH);
+			const slid = slide === 'near' ? slideNearest(edges, p, k ? pts[0] : pts[pts.length - 1], SHORTEN_NEAR, framed)
+				: typeof slide === 'number' ? slidBy(edges, p, slide) : slideToCorner(edges, p, slide, SHORTEN_REACH);
 			if (!slid) return;
 			edges = slid.edges;
 			pts = k ? [...pts.slice(0, -1), slid.to] : [slid.to, ...pts.slice(1)];
@@ -1561,11 +1577,73 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		framed = false;
 		return best;
 	};
+	// Wider paper last. Two hidden cuts that end a few units apart on one outline leave a tongue of paper between
+	// them, and no step before this moves an end for the paper's sake once the cuts are short (a heart on five
+	// strips at 94% hung two pieces by 1.7 mm so). Where a piece hangs by under 2 mm, or the heart's narrowest neck
+	// is under WIDE_ENOUGH, an end of a hidden cut within WIDEN_NEAR of that place is slid a step along its outline,
+	// away from the place (of 242 hearts drawn with ends slid either way, 114 were kept, 106 of them slid away),
+	// with its image where the lobes share a template. Kept where nothing more tears, no end more is hooked, no
+	// template more is needed, and either a piece fewer hangs by under 2 mm or the narrowest neck is wider than the
+	// check tells apart and the heart no heavier; then on from that heart, the paper wider still, until no such end
+	// is left, WIDEN_FAILS hearts in a row were drawn anew and not kept, or WIDEN_DRAWS in all. Where nothing hangs
+	// by under 2 mm it is given up sooner (WIDER_FAILS) and slid the shorter step only (WIDER_STEPS): of 163 such
+	// hearts drawn over 139 hearts' making, none slid 3 units was kept, and 28 of the 31 kept were the first drawn
+	// after the last one kept. (The same thrift where pieces hang by under 2 mm left 17 of 78 of them hanging.)
+	const widened = (from: Drawn): Drawn => {
+		let best = from, draws = 0, fails = 0;
+		const tried = new Set<string>();
+		// Whether the lobes' narrowest necks are wider, the narrower lobe's first: by more than the check tells apart, and up to WIDE_ENOUGH.
+		const wider = (a: Drawn, b: Drawn) => {
+			const [x, y] = [a, b].map(d => narrowestNecks(d.heart.design));
+			for (let k = 0; k < Math.max(x.length, y.length); k++) {
+				const d = Math.min(x[k] ?? Infinity, WIDE_ENOUGH) - Math.min(y[k] ?? Infinity, WIDE_ENOUGH);
+				if (Math.abs(d) > NECK_TOLD) return d > 0;
+			}
+			return false;
+		};
+		const firmer = (a: Drawn, b: Drawn) => tearsLess(a, b) && cutHooks(a.heart.design) <= cutHooks(b.heart.design) && (shares(a) || !shares(b))
+			&& (paper(a.heart.design).weak < paper(b.heart.design).weak || (wider(a, b) && weight(a) <= weight(b)));
+		// Where the paper is narrow: the necks of the pieces under 2 mm, else each lobe's narrowest under WIDE_ENOUGH.
+		const placesOf = (design: HeartDesign) => {
+			const weak = weakPoints(design, true);
+			if (weak.length) return weak;
+			const found: WeakPiece[] = [];
+			for (const lobe of LOBES) {
+				const here: WeakPiece[] = [];
+				if (thinnestNeck(design, { lobes: [lobe], pieceMm: PIECE_MM, at: here }) < WIDE_ENOUGH) found.push(...here);
+			}
+			return inPicture(design, found);
+		};
+		search: while (draws < WIDEN_DRAWS) {
+			const places = placesOf(best.heart.design), weak = paper(best.heart.design).weak > 0, most = weak ? WIDEN_FAILS : WIDER_FAILS;
+			if (!places.length || fails >= most) break;
+			const away = (p: Point) => Math.min(...places.map(place => apart(p, place)));
+			const ends = sharedCuts(best.edges).flatMap(points => ([0, 1] as const).map(k => ({ points, k, p: k ? points[points.length - 1] : points[0] })))
+				.map(end => ({ ...end, d: away(end.p) })).filter(end => end.d < WIDEN_NEAR && !onAxis(end.p)).sort((x, y) => x.d - y.d);
+			for (const end of ends) for (const by of weak ? WIDEN_STEPS : WIDER_STEPS) {
+				const name = `${cutName(end.points)} ${end.k} ${by}`;
+				if (tried.has(name)) continue;
+				tried.add(name);
+				const slid = slidBy(best.edges, end.p, by);
+				if (!slid || away(slid.to) <= end.d) continue;
+				const slides: Option['slides'] = end.k ? [undefined, by] : [by, undefined];
+				const made = applied(best.edges, end.points, { ends: [end.points[0], end.points[end.points.length - 1]], slides, gain: 0, shorter: 0 }, !best.m[1]);
+				if (!made || !quick(made.edges)) continue;
+				const before = drawnAs.size, next = draw(made.edges), anew = drawnAs.size > before;
+				if (anew) draws++;
+				if (next && firmer(next, best)) { best = next; fails = 0; continue search; }
+				if (anew) fails++;
+				if (draws >= WIDEN_DRAWS || fails >= most) break search;
+			}
+			break;
+		}
+		return best;
+	};
 	const measured = pass(false);
 	// A text's heart is left at that: the weights were judged on figures, and the rest measured on them.
 	if (request.mode !== 'figure') return measured.heart;
 	const together = pass(true);
-	return onward(fewer(better(together, measured) ? together : measured)).heart;
+	return widened(onward(fewer(better(together, measured) ? together : measured))).heart;
 }
 
 /** A sunburst's border round its circle's figure (see `borderedSunburst`), and round the figure's mirror

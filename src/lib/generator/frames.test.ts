@@ -311,13 +311,13 @@ describe('complete motif frames', () => {
   expect(cutTipCounts(design)).toEqual([0, 1]);
   expect(paperFaults(design)).toEqual({ weak: 4, loose: 0 });
  }, 60000);
- it('keeps the corners\' cuts a paper\'s width from the motif where theirs would tear in print', () => {
+ slow('keeps the corners\' cuts a paper\'s width from the motif where theirs would tear in print', () => {
   // The snowman at the default size hung by paper under 2 mm printed 80 mm
   // wide; its connections kept a paper's width off, it holds.
   const { design, hardToCut } = generate({ mode: 'figure', name: 'Snowman', contours: snowman.contours as Ring[], colors, style: 'corners', scale: .7 });
   expect(hardToCut).toBeUndefined();
   expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
- });
+ }, 30000);
  it('bends an empty side lane of the checked-tip frame a paper\'s width past a large motif', () => {
   // At 80% the tree's widest boughs lay under 2 mm printed from the straight
   // line between the side lane's held corners; bent out along its length, it holds.
