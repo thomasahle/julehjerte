@@ -2504,6 +2504,24 @@
 		}
 	}
 
+	/**
+	 * In the phone's layout the canvas lets a finger scroll the page (the svg's touch-action), except one
+	 * that lands on the heart or within reach of one of the chosen cut's points: that touch is the
+	 * editor's, and is kept from scrolling as it starts. A listener of its own, since it must not be passive.
+	 */
+	function keepHeartTouches(event: TouchEvent) {
+		if (!isMobileLayout || !event.cancelable) return;
+		const touch = event.changedTouches[0];
+		const onHeart = event.target instanceof Element && event.target.closest('.heart-view');
+		if (onHeart || event.touches.length > 1 || (touch && selectedFingerId && pointNear(touch.clientX, touch.clientY, TOUCH_REACH_PX))) event.preventDefault();
+	}
+	$effect(() => {
+		const el = svgEl;
+		if (!el) return;
+		el.addEventListener('touchstart', keepHeartTouches, { passive: false });
+		return () => el.removeEventListener('touchstart', keepHeartTouches);
+	});
+
 	function handleTouchMove(event: TouchEvent) {
 		// (No preventDefault: Svelte registers touch handlers as passive, and the svg's
 		// touch-action: none already keeps the browser from scrolling or zooming the page.)
@@ -2932,6 +2950,10 @@
 	function handleSvgPointerDown(e: PointerEvent) {
 		if (multiTouch) return;
 		if (e.pointerType !== 'mouse') {
+			// Under the canvas the page goes on (the phone's layout): a finger beside the heart scrolls the
+			// page, which the browser does by itself (the svg's touch-action; `keepHeartTouches`), and
+			// only one on the heart moves the heart.
+			if (isMobileLayout && !(e.target instanceof Element && e.target.closest('.heart-view'))) return;
 			// One finger on empty canvas pans; whether it was a tap (deselect) is known on release.
 			beginPan(e);
 			return;
@@ -3866,7 +3888,7 @@
 					xmlns="http://www.w3.org/2000/svg"
 				>
 					{#if weaveData}
-						<g transform={viewTransform} id="heart-view-{componentId}">
+						<g transform={viewTransform} id="heart-view-{componentId}" class="heart-view">
 							<g bind:this={rotatedGroup} transform={rotationTransform}>
 								<defs>
 									<filter id="heart-shadow-{componentId}" x="-50%" y="-50%" width="200%" height="200%">
@@ -4531,6 +4553,17 @@
 			touch-action: none;
 			width: 100%;
 			height: 100%;
+		}
+
+		/* Where the page scrolls on under the canvas, a finger beside the heart scrolls it. On the heart
+		   and its cuts and points the finger is the editor's: browsers read touch-action from the svg
+		   alone, not from the shapes in it, so there the touch itself is kept from scrolling
+		   (`keepHeartTouches`). */
+		@media (max-width: 899px) {
+			.heart-svg {
+				touch-action: pan-y;
+			}
+
 		}
 
 		/* The glass shown over a finger's drag. */
