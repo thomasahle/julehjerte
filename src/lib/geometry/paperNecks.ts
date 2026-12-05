@@ -49,7 +49,7 @@ export function paperFaults(design: HeartDesign, options: PaperOptions = {}): Pa
 	const rect = inferOverlapRect(design.fingers, design.gridSize);
 	const faults = { weak: 0, loose: 0 };
 	for (const lobe of ['left', 'right'] as const) {
-		const lobeFaults = templateFaults(design.fingers.filter((f) => f.lobe === lobe), lobe, rect, options);
+		const lobeFaults = templateFaults(design, lobe, rect, options);
 		faults.weak += lobeFaults.weak;
 		faults.loose += lobeFaults.loose;
 	}
@@ -105,7 +105,7 @@ export function thinnestNeck(design: HeartDesign, options: PaperOptions & { at?:
 	const { widthMm = PRINT_WIDTH_MM, neckMm = PAPER_NECK_MM, pxPerMm = 5 } = options;
 	let least = Infinity, place: WeakPiece | undefined;
 	for (const lobe of options.lobes ?? ['left', 'right'] as const) {
-		const grid = templateGrid(design.fingers.filter((f) => f.lobe === lobe), lobe, rect, widthMm, neckMm, pxPerMm, options.spared, options.sparedMm);
+		const grid = gridOf(design, lobe, rect, widthMm, neckMm, pxPerMm, options.spared, options.sparedMm);
 		const { mm, from } = neckOn(grid, pxPerMm, options.pieceMm);
 		if (mm >= least) continue;
 		least = mm;
@@ -151,10 +151,10 @@ export function papersAt(reports: readonly PaperReport[]): { widthMm: number; lo
 }
 
 /** A lobe's template as a grid: across, and along from the fold, with a band of the ear above it. */
-function templateFaults(fingers: Finger[], lobe: LobeId,
+function templateFaults(design: HeartDesign, lobe: LobeId,
 	rect: { left: number; top: number; width: number; height: number }, options: PaperOptions): PaperFaults {
 	const { widthMm = PRINT_WIDTH_MM, neckMm = PAPER_NECK_MM, bulgeMm = 0.85 * PAPER_NECK_MM, pxPerMm = 5 } = options;
-	const grid = templateGrid(fingers, lobe, rect, widthMm, neckMm, pxPerMm), { W, H, cut } = grid, n = W * H;
+	const grid = gridOf(design, lobe, rect, widthMm, neckMm, pxPerMm), { W, H, cut } = grid, n = W * H;
 	// Paper: what the knife left. Held: joined to the ear's band, the top row.
 	const paper = new Uint8Array(n);
 	for (let i = 0; i < n; i++) paper[i] = cut[i] ? 0 : 1;
@@ -170,11 +170,51 @@ function templateFaults(fingers: Finger[], lobe: LobeId,
 	return { weak, loose };
 }
 
+/** The grids last made of templates as cut, no paper cut away about a point (see `gridOf`). */
+const gridsKept: { design: HeartDesign; print: number[]; name: string; grid: ReturnType<typeof templateGrid> }[] = [];
+/** How many such grids are kept: a heart's two templates, for the few hearts being compared. */
+const GRIDS_KEPT = 8;
+
+/** A design's cuts as a few numbers that are others for other cuts: whether a grid kept for it is still its own. */
+function printOf(design: HeartDesign): number[] {
+	let n = 0, a = 0, b = 0;
+	for (const f of design.fingers) {
+		const side = f.lobe === 'left' ? 1 : 2;
+		for (const s of f.segments) {
+			a += side * (++n * s.p0.x + s.p1.x) + s.p2.y - n * s.p3.y;
+			b += side * (n * s.p0.y - s.p1.y) + n * s.p2.x + s.p3.x;
+		}
+	}
+	return [design.fingers.length, n, a, b, design.gridSize.x, design.gridSize.y];
+}
+
+/**
+ * A lobe's template's grid (see `templateGrid`). The same heart's paper is looked at for its faults, its necks and
+ * its score, each a grid of the same cuts: where no paper is cut away about a point, the grid is made once and kept
+ * (the last GRIDS_KEPT of them), for as long as the design's cuts are those it was made of.
+ */
+function gridOf(design: HeartDesign, lobe: LobeId, rect: { left: number; top: number; width: number; height: number },
+	widthMm: number, neckMm: number, pxPerMm: number, spared: Spared[] = [], sparedMm?: number): ReturnType<typeof templateGrid> {
+	const fingers = () => design.fingers.filter((f) => f.lobe === lobe), here = spared.filter((p) => !p.lobe || p.lobe === lobe);
+	if (here.some((p) => !p.kept)) return templateGrid(fingers(), lobe, rect, widthMm, neckMm, pxPerMm, spared, sparedMm);
+	const print = printOf(design), name = `${lobe} ${widthMm} ${neckMm} ${pxPerMm} ${rect.left} ${rect.top} ${rect.width} ${rect.height}`;
+	let k = gridsKept.findIndex((kept) => kept.design === design && kept.name === name && kept.print.every((v, i) => v === print[i]));
+	if (k < 0) {
+		if (gridsKept.length >= GRIDS_KEPT) gridsKept.shift();
+		k = gridsKept.push({ design, print, name, grid: templateGrid(fingers(), lobe, rect, widthMm, neckMm, pxPerMm) }) - 1;
+	}
+	const { grid } = gridsKept[k]!;
+	// Paper kept about a point is marked on a sheet of its own: the cuts, and the distances from them, are the same.
+	return here.length ? templateGrid([], lobe, rect, widthMm, neckMm, pxPerMm, spared, sparedMm, grid) : grid;
+}
+
 /** A lobe's template as the knife leaves it on a grid of `pxPerMm`, printed
  * `widthMm` wide, with an ear's band on top deep enough for necks of
- * `neckMm`: its cut cells, and each cell's squared distance from one. */
+ * `neckMm`: its cut cells, and each cell's squared distance from one. On `made`,
+ * a grid of the same template, only the paper kept about points is marked anew. */
 function templateGrid(fingers: Finger[], lobe: LobeId,
-	rect: { left: number; top: number; width: number; height: number }, widthMm: number, neckMm: number, pxPerMm: number, spared: Spared[] = [], sparedMm = SPARED_MM) {
+	rect: { left: number; top: number; width: number; height: number }, widthMm: number, neckMm: number, pxPerMm: number, spared: Spared[] = [], sparedMm = SPARED_MM,
+	made?: { cut: Uint8Array; dist: Float64Array }) {
 	// Both templates share one scale, the wider side printed `widthMm` wide (as `heartScale`).
 	const px = (widthMm * pxPerMm) / Math.max(rect.width, rect.height);
 	const across = lobe === 'left' ? rect.height : rect.width, along = lobe === 'left' ? rect.width : rect.height;
@@ -183,14 +223,16 @@ function templateGrid(fingers: Finger[], lobe: LobeId,
 	const W = Math.ceil(across * px) + 2, H = Math.ceil(along * px) + ear + 1;
 	// Grid cell of a template point: one column of cut on each side, the ear's band on top, the open end below.
 	const cell = (u: number, v: number) => [Math.floor(u * px) + 1, Math.floor(v * px) + ear] as const;
-	const cut = new Uint8Array(W * H);
-	for (let y = 0; y < H; y++) cut[y * W] = cut[y * W + W - 1] = 1;
-	for (let x = 0; x < W; x++) cut[(H - 1) * W + x] = 1;
+	const cut = made?.cut ?? new Uint8Array(W * H);
+	if (!made) {
+		for (let y = 0; y < H; y++) cut[y * W] = cut[y * W + W - 1] = 1;
+		for (let x = 0; x < W; x++) cut[(H - 1) * W + x] = 1;
+	}
 	const mark = (u: number, v: number) => {
 		const [x, y] = cell(u, v);
 		if (x >= 0 && x < W && y >= ear && y < H) cut[y * W + x] = 1;
 	};
-	for (const finger of fingers) for (const seg of finger.segments) {
+	for (const finger of made ? [] : fingers) for (const seg of finger.segments) {
 		// The cut, in template units (as `templateSegments`), stepped through finer than a cell.
 		const point = (t: number) => {
 			const p = bezierPoint(seg, t);
@@ -213,7 +255,7 @@ function templateGrid(fingers: Finger[], lobe: LobeId,
 			else if (x >= 0 && x < W && y >= ear && y < H) kept[y * W + x] = 1;
 		}
 	}
-	return { W, H, cut, ear, px, kept, dist: distances(cut, W, H) };
+	return { W, H, cut, ear, px, kept, dist: made?.dist ?? distances(cut, W, H) };
 }
 
 /** How far about a spared point (see `thinnestNeck`) the paper is left out, in millimetres. */
