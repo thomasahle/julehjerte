@@ -23,6 +23,7 @@ import house from '../../../static/generator/motifs/house.json';
 import bird from '../../../static/generator/motifs/mdi-bird.json';
 import candyCane from '../../../static/generator/motifs/mdi-candy-cane.json';
 import sleigh from '../../../static/generator/motifs/fa-sleigh.json';
+import polarStar from '../../../static/generator/motifs/gi-polar-star.json';
 import heartSolves from '../../../scripts/generator/solves/heart.board.json';
 import nisseSolves from '../../../scripts/generator/solves/nisse.board.json';
 import circleSolves from '../../../scripts/generator/solves/circle.board-5.sym.json';
@@ -340,6 +341,26 @@ describe('stored recipes', () => {
 		const corner = sharedCuts(constructionOf(design)!.edges).find(cut => [cut[0], cut[cut.length - 1]].some(p => Math.hypot(p[0] - 94.3, p[1] - 71.4) < .5));
 		expect(corner?.length).toBe(3);
 	}, 120000);
+
+	slow('makes the finished heart of a symmetric figure its own mirror image where that costs no paper: one template', () => {
+		// A polar star on seven strips at 80%: the heart needed two templates, a hooked end on one. One half and its
+		// image, joined along the heart's middle, hold as well (no piece under 2 mm) with no hooked end.
+		const asked = { mode: 'figure' as const, name: 'Polar star', contours: polarStar.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, board: 7, frame: 'circle' as const, frameSize: 70, scale: .8, gap: 3 };
+		const { design } = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
+		expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+		expect(paperFaults(design).weak).toBe(0);
+		expect(cutHooks(design)).toBe(0);
+	}, 120000);
+
+	slow('joins the halves of such a heart by a hidden cut along the middle: a heart in two rings at 70%', () => {
+		// Each sheet's line around the heart ended on the middle at its notch and at its point; the cut between them
+		// lies in both sheets, 34 hundredths of the side more hidden cut for one template.
+		const { design } = generate({ mode: 'figure', name: 'Heart', contours: heart.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'layers', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
+		expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+		expect(paperFaults(design).weak).toBe(0);
+		const along = sharedCuts(constructionOf(design)!.edges).filter(cut => cut.every(p => Math.abs(p[0] - p[1]) < .1));
+		expect(along.length).toBeGreaterThan(0);
+	}, 60000);
 
 	slow('finishes a pair\'s recipe hard to cut where the generator\'s heart is, shown where that cuts better', () => {
 		// The cow on seven strips at 45%: no recipe of its pair finishes clean, the generator's heart is

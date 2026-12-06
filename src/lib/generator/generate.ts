@@ -22,7 +22,8 @@ import { generateBranchedText, hasOverlappingTextBranches, fittedBranchedTextFil
 import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayouts, printCornerInsets } from './checkeredGrid';
 import { generateMixedCheckeredGrid, mixedCheckeredGridCache } from './mixedCheckeredGrid';
 import { betterCuts, cutHooks, cutMeasures, cutTipCounts, cutTipPoints, fewerCutTips, middleNeedleBases, middleNeedles } from './cutQuality';
-import { PIECE_MM, SECOND_TEMPLATE, faultsOf, narrowestNecks, surelyBetter, tearsNoMore, templateScore } from './templateScore';
+import { NECK_FREE, PIECE_MM, SECOND_TEMPLATE, faultsOf, narrowestNecks, surelyBetter, tearsNoMore, templateScore } from './templateScore';
+import { ownImageOfHalf, ownImageOfRings } from './ownImage';
 import { trickyLetters } from './trickyLetters';
 import { normalizeContours, closedAtContacts, withoutSpurs } from './contours';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
@@ -1148,6 +1149,8 @@ const SHORTEN_CLEAR = 1.2, SHORTEN_CLEAR_ENDS = 2.5;
 /** What a hidden cut's end off a corner of the outline it leaves counts as, in the sheet's units of length:
  * both papers' lines turn there, where on a corner one runs on (see `shortened`, `offCorner`). */
 const OFF_CORNER_COST = 2;
+/** How near the heart's middle a point lies on it, and how far along its outline an end of a hidden cut beside the middle is slid onto it, where a heart's cuts are made their own mirror image (see `shortened`). */
+const OWN_ON = .05, OWN_REACH = 8;
 /** How near a narrow neck, in the sheet's units, an end of a hidden cut is slid away from it for the paper's sake, by how much either way and how many hearts are drawn anew at most in a row without one kept (where a piece hangs by under 2 mm; where none does), up to which width of the neck in millimetres, and how many hearts are drawn in all (see `shortened`). */
 const WIDEN_NEAR = 2.5, WIDEN_STEPS = [1.5, -1.5, 3, -3], WIDEN_FAILS = 4, WIDER_STEPS = [1.5, -1.5], WIDER_FAILS = 2, WIDE_ENOUGH = 2 * PAPER_NECK_MM, WIDEN_DRAWS = 24;
 /** What two necks' widths, in millimetres, differ by without the paper check telling them apart: a cell of its grid. */
@@ -1207,18 +1210,21 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	const shown = picture(spurless(request), knownOf(heart, request.scale ?? .7));
 	// A heart on a finer board than its frame's usual one has no picture: in the two circle frames its hidden
 	// cuts are then those both papers cut alike (see `cutMeasures`).
-	if (!shown?.rings.length && request.style !== 'rays' && request.style !== 'check') return heart;
+	// (Such a heart in another frame only has its cuts made their own mirror image, below: nothing there asks the picture.)
+	const unseen = !shown?.rings.length && request.style !== 'rays' && request.style !== 'check';
 	const rings = shown?.rings.length ? shown.rings : undefined;
 	// The request the heart was built to: its frame moved out for the air about the motif is another size,
 	// and a heart drawn anew is checked inside that frame (every one drawn to the request's own was refused).
 	const madeAs = madeFrom.get(heart.design)?.request ?? request;
 	type Drawn = { heart: GeneratorResult; m: number[]; edges: Edge[] };
+	// The picture a heart drawn anew is held to: the heart's own, or that made its own mirror image (see `asOwnImage`).
+	let artwork = construction.artwork;
 	const paper = faultsOf;
 	const drawOnce = (edges: Edge[]): Drawn | undefined => {
 		try {
 			// The outline's runs between the cuts' ends are mostly those already fitted: the heart's own fits serve.
 			// What says the heart was kept only as its paper holds is left off: a heart drawn anew is held to more below.
-			const unbent: GeneratorResult = { ...heart, ...finishConstruction(madeAs, { ...construction, edges, geometry: compile(edges), holdsOnly: undefined, mirrorOnly: undefined } as Construction, heart.recipe, undefined, sharedFits) };
+			const unbent: GeneratorResult = { ...heart, ...finishConstruction(madeAs, { ...construction, artwork, edges, geometry: compile(edges), holdsOnly: undefined, mirrorOnly: undefined } as Construction, heart.recipe, undefined, sharedFits) };
 			const bent = improveSharedConnections(unbent, { keepTemplate: true });
 			return { heart: bent, m: cutMeasures(bent.design, rings, paper(bent.design)), edges };
 		} catch (error) {
@@ -1229,7 +1235,8 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	const drawnAs = new Map<string, Drawn | undefined>(), checkedAs = new Map<string, boolean>();
 	const named = (edges: Edge[]) => edges.map(e => `${e.family}${e.kind[0]}${e.from[0]},${e.from[1]},${e.to[0]},${e.to[1]}`).join(';');
 	const draw = (edges: Edge[]) => {
-		const key = named(edges);
+		// (The same cuts on the picture made its own mirror image are another heart.)
+		const key = artwork === construction.artwork ? named(edges) : `own ${named(edges)}`;
 		if (!drawnAs.has(key)) drawnAs.set(key, drawOnce(edges));
 		return drawnAs.get(key);
 	};
@@ -1418,9 +1425,68 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		const both = redrawn(made.edges, partner, mirrored, way.legs);
 		return both && { edges: both.edges, cuts: [cutName(points), cutName(partner)] };
 	};
-	const start: Drawn = { heart, m: cutMeasures(heart.design, rings, paper(heart.design)), edges: construction.edges };
-	// The heart's cuts worth drawing anew, found once; each way there drops from its own list what it could not keep.
-	const first = cutsOf(start.edges);
+	const given: Drawn = { heart, m: cutMeasures(heart.design, rings, paper(heart.design)), edges: construction.edges };
+	// One template, where the picture is its own mirror image and the heart needs two: its cuts made their own
+	// image from either half (see `ownImageOfHalf`), and the lighter heart of the two kept where its lobes then
+	// share a template and its paper holds as well (`asGood`): nothing tears that held, no needle more, no end
+	// of a hidden cut more hooked, and the heart's narrowest neck no narrower than the paper check tells apart
+	// (under NECK_FREE: one template for thinner paper was judged no gain on 2026-12-02).
+	const asGood = (next: Drawn, from: Drawn) => tearsLess(next, from) && cutTipCounts(next.heart.design)[0] <= cutTipCounts(from.heart.design)[0]
+		&& cutHooks(next.heart.design) <= cutHooks(from.heart.design)
+		&& (narrowestNecks(next.heart.design)[0] ?? Infinity) >= Math.min(narrowestNecks(from.heart.design)[0] ?? Infinity, NECK_FREE) - NECK_TOLD;
+	const asOwnImage = (from: Drawn): Drawn => {
+		if (request.mode !== 'figure' || shares(from)) return from;
+		artwork = construction.artwork;
+		const holds = (next: Drawn) => asGood(next, from);
+		// A hidden cut from the middle to an outline beside it (a frame's gate above a heart, joined to it a little to
+		// one side of its notch): that end slid along the outline onto the middle first, where the outline meets it
+		// within OWN_REACH; the cut then lies along the middle, its own image.
+		let middled = from.edges;
+		for (const cut of sharedCuts(from.edges)) {
+			const ends = [cut[0], cut[cut.length - 1]], k = ends.findIndex(p => Math.abs(p[0] - p[1]) >= OWN_ON);
+			if (cut.length !== 2 || k < 0 || Math.abs(ends[1 - k][0] - ends[1 - k][1]) >= OWN_ON) continue;
+			const q = ends[k], meets: Point[] = [];
+			for (const e of middled) {
+				if (e.family === 'AB') continue;
+				const [a, b] = [e.from[0] - e.from[1], e.to[0] - e.to[1]];
+				if (Math.abs(a) < OWN_ON) meets.push(e.from);
+				else if (Math.abs(b) < OWN_ON) meets.push(e.to);
+				else if (a * b < 0) meets.push([e.from[0] + a / (a - b) * (e.to[0] - e.from[0]), e.from[1] + a / (a - b) * (e.to[1] - e.from[1])]);
+			}
+			for (const target of meets.filter(p => apart(p, q) < OWN_REACH).sort((x, y) => apart(x, q) - apart(y, q))) {
+				const slid = slideNearest(middled, q, target, OWN_REACH, true);
+				if (!slid || apart(slid.to, target) > OWN_ON) continue;
+				middled = slid.edges;
+				break;
+			}
+		}
+		// The picture goes with the cuts: the half kept and its image (a holly's two leaves differ by half a
+		// millimetre printed, which nobody cuts, and the picture is checked to a fifth of one).
+		const drawn = artwork;
+		let best: Drawn | undefined, shown = drawn;
+		for (const side of [1, -1] as const) {
+			const edges = [false, true].map(spokes => ownImageOfHalf(middled, side, spokes)).find(made => made && quick(made));
+			if (!edges) continue;
+			artwork = ownImageOfRings(drawn, side);
+			oneFit = true;
+			let next: Drawn | undefined;
+			try {
+				next = draw(edges);
+			} finally {
+				oneFit = false;
+			}
+			if (next && shares(next) && holds(next) && (!best || weight(next) < weight(best))) [best, shown] = [next, artwork];
+			// One that cannot be drawn is not tried from the other half: that heart is this one's mirror image
+			// but for the hidden cuts, and a heart refused is the dearest to draw.
+			if (!next) break;
+		}
+		artwork = best ? shown : drawn;
+		return best ?? from;
+	};
+	if (unseen) return asOwnImage(given).heart;
+	// The heart the cuts are drawn anew from, and its cuts worth drawing anew, found once; each way there drops
+	// from its own list what it could not keep.
+	let start = given, first = cutsOf(start.edges);
 	// The cuts drawn anew one way: `weighed`, a heart is kept where it weighs less (`lighter`), else where no measure
 	// of it is worse (`noWorse`).
 	const pass = (weighed: boolean): Drawn => {
@@ -1698,17 +1764,39 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		}
 		return best;
 	};
-	const measured = pass(false);
-	// A text's heart is left at that: the weights were judged on figures, and the rest measured on them.
-	if (request.mode !== 'figure') return measured.heart;
-	const together = pass(true);
+	// A text's heart is left at the first way there: the weights were judged on figures, and the rest measured on them.
+	if (request.mode !== 'figure') return pass(false).heart;
 	// The ways that keep a cut's bends come last, from the heart finished without them, and the paper is widened
 	// once more after any kept: tried before the widening they sent it another way, and hearts ended with a neck
 	// narrower than without (a cow on five strips at 80%, a dove on seven at 94%). With the bends `widened` moves,
 	// 69 of 1,666 hearts change for 1% of the time: pieces under 2 mm 221 → 199 over them (8 of 33 hearts left
 	// with none), no narrowest neck narrower and 35 wider, hooked ends 46 → 35.
-	const straight = widened(onward(fewer(better(together, measured) ? together : measured))), bent = onward(straight, true);
-	return (bent === straight ? straight : widened(bent)).heart;
+	const wider = (from: Drawn): Drawn => {
+		const straight = widened(from), bent = onward(straight, true);
+		return bent === straight ? straight : widened(bent);
+	};
+	const finished = (from: Drawn): Drawn => {
+		start = from;
+		first = from === given ? first : cutsOf(from.edges);
+		const measured = pass(false), together = pass(true);
+		return wider(onward(fewer(better(together, measured) ? together : measured)));
+	};
+	const plain = finished(given);
+	if (shares(plain)) return plain.heart;
+	// One template last, where that heart needs two and its picture is its own mirror image: the finished heart's
+	// cuts made their own image, the paper widened once more; or, where that cannot be kept, the heart's cuts as
+	// they were given made their own image and drawn anew from there, every cut with its image. Either is held to
+	// the finished heart (`asGood`): made its own image from the start, a polar star on seven strips at 80% ended
+	// with four pieces hanging by under 2 mm where the heart of two templates had none.
+	const late = asOwnImage(plain);
+	if (late !== plain) {
+		const wide = wider(late);
+		return (shares(wide) && asGood(wide, plain) ? wide : late).heart;
+	}
+	const early = asOwnImage(given);
+	if (early === given) return plain.heart;
+	const drawn = finished(early);
+	return (shares(drawn) && asGood(drawn, plain) ? drawn : plain).heart;
 }
 
 /** A sunburst's border round its circle's figure (see `borderedSunburst`), and round the figure's mirror
@@ -1767,6 +1855,9 @@ function finishConstruction(request: GeneratorRequest, r: Construction, recipe: 
 	const [ours, theirs] = [cutTipCounts(mirrored.design), cutTipCounts(made.design)];
 	return held(fewerCutTips(ours, theirs) || fewerCutTips(theirs, ours) ? made : mirrored);
 }
+/** Set while a heart is drawn that is given up where its first fit does not pass (see `shortened`: a heart's cuts
+ * made their own mirror image; one refused after all three fits costs as much as three hearts). */
+let oneFit = false;
 function finishConstructionOnce(request: GeneratorRequest, r: Construction, recipe: GeneratorResult['recipe'],
 	geometry = r.geometry, curveFitter?: ReturnType<typeof createExactCurveFitter>, spacing = 1): GeneratorResult {
 	const curved = geometry !== r.geometry;
@@ -1803,7 +1894,7 @@ function finishConstructionOnce(request: GeneratorRequest, r: Construction, reci
 		// Paper as the generator judges it (see `searchClearance`), and the
 		// fits it was tuned with: one finer fit, then the exact cuts.
 		issues: searchFingerIssues,
-		refinements: [1, .4, 0]
+		refinements: oneFit ? [1] : [1, .4, 0]
 	});
 	const domain = r.domain ?? [
 		frameRing(request.frame ?? 'circle', request.frameSize ?? 70)
