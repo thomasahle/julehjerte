@@ -67,3 +67,10 @@ for (const [name, motif, tips, strips] of [
 		expect(rasterizeDesign(restored!, 240).data).toEqual(original);
 	}
 }, 20000);
+
+it('weaves two triangles touching at a corner, where a gate stands on an island\'s centre', () => {
+	const corner: Ring[] = [[[-.25, .18], [-.32, .44], [-.5, .12]], [[.32, .44], [-.32, .44], [0, .25]]];
+	const { hardToCut } = generate({ mode: 'figure', name: 'corner', contours: corner, style: 'fitted', frame: 'circle', scale: .7, gap: 3,
+		colors: { left: '#fffdf5', right: '#b72f2b' } });
+	expect(hardToCut).toBeUndefined();
+});
