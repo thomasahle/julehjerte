@@ -8,11 +8,11 @@
  */
 import type { Finger, LobeId, Vec } from '$lib/types/heart';
 import { clamp } from '$lib/utils/math';
-import type { inferOverlapRect } from '$lib/utils/overlapRect';
+import type { OverlapRect } from '$lib/utils/overlapRect';
 import { cloneSegments, reverseSegments, updateFingerSegments, type BezierSegment } from '$lib/geometry/bezierSegments';
 import { dot, midpoint, normalize, perp, vecAdd, vecLerp, vecScale, vecSub } from '$lib/geometry/vec';
 
-export type OverlapRect = ReturnType<typeof inferOverlapRect>;
+export type { OverlapRect };
 
 /** The nodes of a cut, in order: one more than its segments. */
 export function getAnchorPositions(segments: BezierSegment[]): Vec[] {

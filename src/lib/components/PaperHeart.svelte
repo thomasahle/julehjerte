@@ -36,7 +36,7 @@
 	import { normalizeWeaveParity } from '$lib/utils/heartDesign';
 	import { dampenColors } from '$lib/utils/heartColors';
 	import { getCenteredRectParams, inferOverlapRect } from '$lib/utils/overlapRect';
-	import { BASE_CANVAS_SIZE, CENTER, MAX_GRID_SIZE, MIN_GRID_SIZE, PRECISION_GRID_SIZE, STRIP_WIDTH } from '$lib/constants';
+	import { BASE_CANVAS_SIZE, CENTER, MIN_GRID_SIZE, PRECISION_GRID_SIZE, STRIP_WIDTH } from '$lib/constants';
 	import { computeWeaveData } from '$lib/rendering/svgWeave';
 	import HeartWeaveFill from './HeartWeaveFill.svelte';
 	import SharedCutOverlay from './editor/SharedCutOverlay.svelte';
@@ -59,6 +59,7 @@
 	import { normalize, vecAdd, vecDist, vecScale, vecSub } from '$lib/geometry/vec';
 	import { insertNodeInFinger, shiftNodeTypesOnDelete } from '$lib/editor/commands';
 	import * as sym from '$lib/editor/curveSymmetry';
+	import { endsOnEdges, nearEdgeBoundariesRemoved, outerBoundariesEnsured, renumbered, type OuterBoundaries } from '$lib/editor/boundaries';
 	import { addMissingHandles, getAnchorNodeType, isHandleCollapsed } from '$lib/editor/nodes';
 	import { inferGridSizeFromFingers, normalizeGridSize } from '$lib/editor/gridSize';
 	import { getTouchCenter, getTouchDistance, isEditableTarget, keysForCanvas } from '$lib/editor/input';
@@ -161,8 +162,6 @@
 	const tr = (key: TranslationKey) => translate(key, lang);
 	/** A handle let go this near its node, in screen pixels, is folded into it: the two circles touch. */
 	const HANDLE_SNAP_EPS = 8;
-	const OUTER_EDGE_TOL = 0.75;
-	const OUTER_EDGE_REMOVE_TOL = 5;
 
 		function createDefaultFingers(sizeInput: GridSize): Finger[] {
 			const size = normalizeGridSize(sizeInput);
@@ -207,31 +206,6 @@
 
 		return result;
 	}
-
-		function makeNewBoundary(lobe: LobeId, pos: number): Finger {
-			const id = `${lobePrefix(lobe)}-tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-			const { left, right, top, bottom } = getOverlapRect();
-			const width = right - left;
-		const height = bottom - top;
-
-		if (lobe === 'right') {
-			const x = pos;
-			const p0: Vec = { x, y: bottom };
-			const p3: Vec = { x, y: top };
-				// Add slight curve like createDefaultFingers (with bow = 0 for neutral curve)
-				const p1: Vec = { x: p0.x, y: p0.y - height * 0.3 };
-				const p2: Vec = { x: p3.x, y: p3.y + height * 0.3 };
-				return { id, lobe, segments: [{ p0, p1, p2, p3 }] };
-			}
-
-		const y = pos;
-		const p0: Vec = { x: right, y };
-		const p3: Vec = { x: left, y };
-			// Add slight curve like createDefaultFingers (with bow = 0 for neutral curve)
-			const p1: Vec = { x: p0.x - width * 0.3, y: p0.y };
-			const p2: Vec = { x: p3.x + width * 0.3, y: p3.y };
-			return { id, lobe, segments: [{ p0, p1, p2, p3 }] };
-		}
 
 	// State
 	// Paper colours follow the header's shared controls; changing them does not edit cuts.
@@ -424,39 +398,8 @@
 		return base ?? getFingerById(fingerId) ?? null;
 	}
 
-		function clampEndpoints(fingerId: string) {
-			updateFinger(fingerId, (f) => {
-				const segments = cloneSegments(f.segments);
-				if (!segments.length) return f;
-				const first = segments[0]!;
-				const last = segments[segments.length - 1]!;
-				const nextP0 = projectEndpoint(f, first.p0, 'p0');
-			if (nextP0.x !== first.p0.x || nextP0.y !== first.p0.y) {
-				const d = vecSub(nextP0, first.p0);
-				first.p0 = nextP0;
-				first.p1 = vecAdd(first.p1, d);
-			}
-			const nextP3 = projectEndpoint(f, last.p3, 'p3');
-			if (nextP3.x !== last.p3.x || nextP3.y !== last.p3.y) {
-				const d = vecSub(nextP3, last.p3);
-				last.p3 = nextP3;
-				last.p2 = vecAdd(last.p2, d);
-			}
-			return updateFingerSegments(f, segments);
-		});
-	}
-
-	function translateFinger(fingerId: string, delta: Vec) {
-		updateFinger(fingerId, (f) => {
-			const segs = cloneSegments(f.segments);
-			for (const seg of segs) {
-				seg.p0 = vecAdd(seg.p0, delta);
-				seg.p1 = vecAdd(seg.p1, delta);
-				seg.p2 = vecAdd(seg.p2, delta);
-				seg.p3 = vecAdd(seg.p3, delta);
-			}
-			return updateFingerSegments(f, segs);
-		});
+	function clampEndpoints(fingerId: string) {
+		updateFinger(fingerId, (f) => endsOnEdges(getOverlapRect(), f));
 	}
 
 	function syncGridSizeToFingers() {
@@ -470,28 +413,8 @@
 	}
 
 	function renumberBoundaryIds(): Map<string, string> {
-		const idMap = new Map<string, string>();
-		const left = fingers
-			.filter((f) => f.lobe === 'left')
-			.slice()
-			.sort((a, b) => (a.segments[0]?.p0.y ?? 0) - (b.segments[0]?.p0.y ?? 0));
-		const right = fingers
-			.filter((f) => f.lobe === 'right')
-			.slice()
-			.sort((a, b) => (a.segments[0]?.p0.x ?? 0) - (b.segments[0]?.p0.x ?? 0));
-
-		const nextLeft = left.map((f, i) => {
-			const nextId = idForBoundary('left', i);
-			idMap.set(f.id, nextId);
-			return f.id === nextId ? f : { ...f, id: nextId };
-		});
-		const nextRight = right.map((f, i) => {
-			const nextId = idForBoundary('right', i);
-			idMap.set(f.id, nextId);
-			return f.id === nextId ? f : { ...f, id: nextId };
-		});
-
-		fingers = [...nextLeft, ...nextRight];
+		const { fingers: named, idMap } = renumbered(fingers);
+		fingers = named;
 
 		if (selectedFingerId) selectedFingerId = idMap.get(selectedFingerId) ?? selectedFingerId;
 		if (hoverFingerId) hoverFingerId = idMap.get(hoverFingerId) ?? hoverFingerId;
@@ -520,138 +443,14 @@
 		if (dragTarget && removedIds.has(dragTarget.fingerId)) dragTarget = null;
 	}
 
-	function ensureOuterBoundaryCurves(): {
-		changed: boolean;
-		insertedTop: boolean;
-		insertedBottom: boolean;
-		insertedLeft: boolean;
-		insertedRight: boolean;
-	} {
-		const { left, right, top, bottom } = getOverlapRect();
-
-		const endpoints = (f: Finger) => {
-			const segs = f.segments;
-			if (!segs.length) return null;
-			return { p0: segs[0]!.p0, p3: segs[segs.length - 1]!.p3 };
-		};
-
-		const leftCurves = fingers.filter((f) => f.lobe === 'left');
-		const rightCurves = fingers.filter((f) => f.lobe === 'right');
-
-		const minBy = (arr: Finger[], key: (f: Finger) => number) => {
-			let best: Finger | null = null;
-			let bestK = Infinity;
-			for (const f of arr) {
-				const k = key(f);
-				if (k < bestK) {
-					best = f;
-					bestK = k;
-				}
-			}
-			return best;
-		};
-		const maxBy = (arr: Finger[], key: (f: Finger) => number) => {
-			let best: Finger | null = null;
-			let bestK = -Infinity;
-			for (const f of arr) {
-				const k = key(f);
-				if (k > bestK) {
-					best = f;
-					bestK = k;
-				}
-			}
-			return best;
-		};
-
-		const topFinger = minBy(leftCurves, (f) => f.segments[0]?.p0.y ?? 0);
-		const bottomFinger = maxBy(leftCurves, (f) => f.segments[0]?.p0.y ?? 0);
-		const leftFinger = minBy(rightCurves, (f) => f.segments[0]?.p0.x ?? 0);
-		const rightFinger = maxBy(rightCurves, (f) => f.segments[0]?.p0.x ?? 0);
-
-		const topE = topFinger ? endpoints(topFinger) : null;
-		const bottomE = bottomFinger ? endpoints(bottomFinger) : null;
-		const leftE = leftFinger ? endpoints(leftFinger) : null;
-		const rightE = rightFinger ? endpoints(rightFinger) : null;
-
-		const hasTop = !!topE && Math.abs(topE.p0.y - top) <= OUTER_EDGE_TOL && Math.abs(topE.p3.y - top) <= OUTER_EDGE_TOL;
-		const hasBottom =
-			!!bottomE && Math.abs(bottomE.p0.y - bottom) <= OUTER_EDGE_TOL && Math.abs(bottomE.p3.y - bottom) <= OUTER_EDGE_TOL;
-		const hasLeft =
-			!!leftE && Math.abs(leftE.p0.x - left) <= OUTER_EDGE_TOL && Math.abs(leftE.p3.x - left) <= OUTER_EDGE_TOL;
-		const hasRight =
-			!!rightE && Math.abs(rightE.p0.x - right) <= OUTER_EDGE_TOL && Math.abs(rightE.p3.x - right) <= OUTER_EDGE_TOL;
-
-		const missingTop = !hasTop;
-		const missingBottom = !hasBottom;
-		const missingLeft = !hasLeft;
-		const missingRight = !hasRight;
-
-		const toAddLeft = (missingTop ? 1 : 0) + (missingBottom ? 1 : 0);
-		const toAddRight = (missingLeft ? 1 : 0) + (missingRight ? 1 : 0);
-
-		const newCurves: Finger[] = [];
-		let changed = false;
-		let insertedTop = false;
-		let insertedBottom = false;
-		let insertedLeft = false;
-		let insertedRight = false;
-
-		if (toAddLeft) {
-			const nextStrips = leftCurves.length + toAddLeft - 1;
-			if (nextStrips <= MAX_GRID_SIZE) {
-				if (missingTop) {
-					newCurves.push(makeNewBoundary('left', top));
-					insertedTop = true;
-				}
-				if (missingBottom) {
-					newCurves.push(makeNewBoundary('left', bottom));
-					insertedBottom = true;
-				}
-				changed = true;
-			} else {
-				// At max strips: snap the existing outer boundary back to the edge.
-				if (missingTop && topFinger && topE) {
-					translateFinger(topFinger.id, { x: 0, y: top - topE.p0.y });
-					clampEndpoints(topFinger.id);
-					changed = true;
-				}
-				if (missingBottom && bottomFinger && bottomE) {
-					translateFinger(bottomFinger.id, { x: 0, y: bottom - bottomE.p0.y });
-					clampEndpoints(bottomFinger.id);
-					changed = true;
-				}
-			}
-		}
-
-		if (toAddRight) {
-			const nextStrips = rightCurves.length + toAddRight - 1;
-			if (nextStrips <= MAX_GRID_SIZE) {
-				if (missingLeft) {
-					newCurves.push(makeNewBoundary('right', left));
-					insertedLeft = true;
-				}
-				if (missingRight) {
-					newCurves.push(makeNewBoundary('right', right));
-					insertedRight = true;
-				}
-				changed = true;
-			} else {
-				if (missingLeft && leftFinger && leftE) {
-					translateFinger(leftFinger.id, { x: left - leftE.p0.x, y: 0 });
-					clampEndpoints(leftFinger.id);
-					changed = true;
-				}
-				if (missingRight && rightFinger && rightE) {
-					translateFinger(rightFinger.id, { x: right - rightE.p0.x, y: 0 });
-					clampEndpoints(rightFinger.id);
-					changed = true;
-				}
-			}
-		}
-
-		if (newCurves.length) fingers = [...fingers, ...newCurves];
-		const added = newCurves.length > 0;
-		return { changed: changed || added, insertedTop, insertedBottom, insertedLeft, insertedRight };
+	function ensureOuterBoundaryCurves(): OuterBoundaries {
+		const ensured = outerBoundariesEnsured(
+			fingers,
+			(cuts) => (cuts === fingers ? getOverlapRect() : inferOverlapRect(cuts, gridSize)),
+			(lobe) => `${lobePrefix(lobe)}-tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+		);
+		if (ensured.fingers !== fingers) fingers = ensured.fingers;
+		return ensured;
 	}
 
 	function reconcileBoundaryCurves(options?: { allowEdgeRemoval?: boolean; forceRenumber?: boolean }): boolean {
@@ -660,54 +459,10 @@
 		let changed = false;
 
 		if (allowEdgeRemoval) {
-			const { left, right, top, bottom } = getOverlapRect();
-
-			const endpointsMatch = (finger: Finger, axis: 'x' | 'y', pos: number, tol: number) => {
-				const segs = finger.segments;
-				if (!segs.length) return false;
-				const first = segs[0]!;
-				const last = segs[segs.length - 1]!;
-				const a = axis === 'x' ? first.p0.x : first.p0.y;
-				const b = axis === 'x' ? last.p3.x : last.p3.y;
-				return Math.abs(a - pos) <= tol && Math.abs(b - pos) <= tol;
-			};
-
-			const sortedLeft = fingers
-				.filter((f) => f.lobe === 'left')
-				.slice()
-				.sort((a, b) => (a.segments[0]?.p0.y ?? 0) - (b.segments[0]?.p0.y ?? 0));
-			const sortedRight = fingers
-				.filter((f) => f.lobe === 'right')
-				.slice()
-				.sort((a, b) => (a.segments[0]?.p0.x ?? 0) - (b.segments[0]?.p0.x ?? 0));
-
-			const toRemove = new Set<string>();
-
-			const maybeRemoveNearEdge = (
-				boundaries: Finger[],
-				which: 'min' | 'max',
-				axis: 'x' | 'y',
-				edgePos: number
-			): boolean => {
-				const strips = Math.max(0, boundaries.length - 1);
-				if (strips <= MIN_GRID_SIZE) return false;
-				const idx = which === 'min' ? 1 : boundaries.length - 2;
-				const candidate = boundaries[idx];
-				if (!candidate) return false;
-				if (endpointsMatch(candidate, axis, edgePos, OUTER_EDGE_REMOVE_TOL)) {
-					toRemove.add(candidate.id);
-					return true;
-				}
-				return false;
-			};
-
-			const removedTop = maybeRemoveNearEdge(sortedLeft, 'min', 'y', top);
-			maybeRemoveNearEdge(sortedLeft, 'max', 'y', bottom);
-			const removedLeft = maybeRemoveNearEdge(sortedRight, 'min', 'x', left);
-			maybeRemoveNearEdge(sortedRight, 'max', 'x', right);
+			const { fingers: kept, removed: toRemove, removedTop, removedLeft } = nearEdgeBoundariesRemoved(fingers, getOverlapRect());
 
 			if (toRemove.size) {
-				fingers = fingers.filter((f) => !toRemove.has(f.id));
+				fingers = kept;
 				dropSelectionForRemovedFingers(toRemove);
 				changed = true;
 
@@ -771,11 +526,9 @@
 		return sym.applyDeltaToAnchorsInSegments(getOverlapRect(), finger, segments, anchors, delta);
 	}
 
-
 	function applyWithinCurveSymmetryForControlInSegments(segments: BezierSegment[], segmentIndex: number, driver: 'p1' | 'p2' = 'p1') {
 		sym.applyWithinCurveSymmetryForControlInSegments(segments, segmentIndex, driver, antiWithinCurve);
 	}
-
 
 	function applyWithinCurveSymmetryForMovedAnchors(finger: Finger, segments: BezierSegment[], movedAnchors: Iterable<number>, draggedAnchorIdx: number) {
 		sym.applyWithinCurveSymmetryForMovedAnchors(getOverlapRect(), finger, segments, movedAnchors, draggedAnchorIdx, antiWithinCurve);
