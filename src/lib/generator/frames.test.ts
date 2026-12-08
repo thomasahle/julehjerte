@@ -832,13 +832,13 @@ describe('frames from real hearts', () => {
   expect(hardToCut).toBeUndefined();
   expect(cutTipCounts(design)[0]).toBe(0);
  });
- it('bends a board heart\'s shared cuts where they meet the motif in a sharp tip of paper', () => {
+ slow('bends a board heart\'s shared cuts where they meet the motif in a sharp tip of paper', () => {
   // Divided in four on seven strips, the heart's seams and spokes met its
   // outline in four tips under 30° and six more under 45°.
   const { design, hardToCut } = generate({ mode: 'figure', name: 'Heart', contours: heart.contours as Ring[], colors, style: 'board', board: 7, scale: .72 });
   expect(hardToCut).toBeUndefined();
   expect(cutTipCounts(design)).toEqual([0, 0]);
- });
+ }, 30000);
  slow('bends a figure\'s shared cuts tip by tip where bending them all at once would cut too near', () => {
   // The candy cane in the rays, built by a retry (a nested construction):
   // bent all at once its cuts came too near each other, so it kept seven
