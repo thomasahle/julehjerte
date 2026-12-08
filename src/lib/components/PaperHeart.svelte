@@ -32,7 +32,7 @@
 	import { NARROW_QUERY } from '$lib/breakpoints';
 	import { readPanelCollapsed, writePanelCollapsed } from '$lib/editor/panelState';
 	import type { Finger, GridSize, HeartPattern, Vec, LobeId, NodeType } from '$lib/types/heart';
-	import { clamp, clampInt } from '$lib/utils/math';
+	import { clamp } from '$lib/utils/math';
 	import { normalizeWeaveParity } from '$lib/utils/heartDesign';
 	import { dampenColors } from '$lib/utils/heartColors';
 	import { getCenteredRectParams, inferOverlapRect } from '$lib/utils/overlapRect';
@@ -59,6 +59,9 @@
 	import { normalize, vecAdd, vecDist, vecScale, vecSub } from '$lib/geometry/vec';
 	import { insertNodeInFinger, shiftNodeTypesOnDelete } from '$lib/editor/commands';
 	import * as sym from '$lib/editor/curveSymmetry';
+	import { addMissingHandles, getAnchorNodeType, isHandleCollapsed } from '$lib/editor/nodes';
+	import { inferGridSizeFromFingers, normalizeGridSize } from '$lib/editor/gridSize';
+	import { getTouchCenter, getTouchDistance, isEditableTarget, keysForCanvas } from '$lib/editor/input';
 	import { getAnchorPositions, oppositeLobe } from '$lib/editor/curveSymmetry';
 	import { emptyHistory, recorded, redone, undone, type History } from '$lib/editor/history';
 	import { boundaryCurveCount, boundaryIndexFromId, idForBoundary, lobePrefix } from '$lib/editor/cutIds';
@@ -156,28 +159,10 @@
 	const size = 800;
 	// UI strings in the language of the page hosting the editor.
 	const tr = (key: TranslationKey) => translate(key, lang);
-	const HANDLE_COLLAPSE_EPS = 0.25;
 	/** A handle let go this near its node, in screen pixels, is folded into it: the two circles touch. */
 	const HANDLE_SNAP_EPS = 8;
 	const OUTER_EDGE_TOL = 0.75;
 	const OUTER_EDGE_REMOVE_TOL = 5;
-
-	function normalizeGridSize(raw: GridSize | number): GridSize {
-		if (typeof raw === 'number' && Number.isFinite(raw)) {
-			const n = clampInt(raw, MIN_GRID_SIZE, MAX_GRID_SIZE);
-			return { x: n, y: n };
-		}
-		const x = (raw as GridSize)?.x;
-		const y = (raw as GridSize)?.y;
-		if (typeof x === 'number' && typeof y === 'number') {
-			return { x: clampInt(x, MIN_GRID_SIZE, MAX_GRID_SIZE), y: clampInt(y, MIN_GRID_SIZE, MAX_GRID_SIZE) };
-		}
-		return { x: 3, y: 3 };
-	}
-
-	function isHandleCollapsed(handle: Vec, anchor: Vec): boolean {
-		return vecDist(handle, anchor) <= HANDLE_COLLAPSE_EPS;
-	}
 
 		function createDefaultFingers(sizeInput: GridSize): Finger[] {
 			const size = normalizeGridSize(sizeInput);
@@ -221,16 +206,6 @@
 			}
 
 		return result;
-	}
-
-	function inferGridSizeFromFingers(curFingers: Finger[], fallbackGridSize: GridSize): GridSize {
-		const leftCount = curFingers.filter((f) => f.lobe === 'left').length;
-		const rightCount = curFingers.filter((f) => f.lobe === 'right').length;
-		// Boundaries include the two outer edges, so strips = boundaries - 1.
-		const x = clampInt(rightCount - 1, MIN_GRID_SIZE, MAX_GRID_SIZE);
-		const y = clampInt(leftCount - 1, MIN_GRID_SIZE, MAX_GRID_SIZE);
-		if (x === fallbackGridSize.x && y === fallbackGridSize.y) return fallbackGridSize;
-		return { x, y };
 	}
 
 		function makeNewBoundary(lobe: LobeId, pos: number): Finger {
@@ -1870,54 +1845,6 @@
 		pushUndo(before);
 	}
 
-	/**
-	 * The handles node `anchorIdx` of `segs` lacks, added in place: along the curve through the node, a
-	 * third of the way to the node on that side; at an end of the cut, towards the next node.
-	 */
-	function addMissingHandles(segs: BezierSegment[], anchorIdx: number) {
-		const n = segs.length;
-		if (anchorIdx <= 0) {
-			const seg = segs[0]!;
-			if (isHandleCollapsed(seg.p1, seg.p0)) {
-				const dir = normalize(vecSub(seg.p3, seg.p0));
-				const len = vecDist(seg.p0, seg.p3) / 3;
-				seg.p1 = vecAdd(seg.p0, vecScale(dir, len));
-			}
-			return;
-		}
-		if (anchorIdx >= n) {
-			const seg = segs[n - 1]!;
-			if (isHandleCollapsed(seg.p2, seg.p3)) {
-				const dir = normalize(vecSub(seg.p0, seg.p3));
-				const len = vecDist(seg.p0, seg.p3) / 3;
-				seg.p2 = vecAdd(seg.p3, vecScale(dir, len));
-			}
-			return;
-		}
-
-		const prev = segs[anchorIdx - 1]!;
-		const next = segs[anchorIdx]!;
-		const anchor = next.p0;
-
-		const inChord = normalize(vecSub(anchor, prev.p0));
-		const outChord = normalize(vecSub(next.p3, anchor));
-		const dir = normalize(vecAdd(inChord, outChord));
-		if (!(dir.x || dir.y)) return;
-
-		if (isHandleCollapsed(prev.p2, anchor)) {
-			const len = vecDist(prev.p0, anchor) / 3;
-			prev.p2 = vecAdd(anchor, vecScale(dir, -len));
-		}
-		if (isHandleCollapsed(next.p1, anchor)) {
-			const len = vecDist(anchor, next.p3) / 3;
-			next.p1 = vecAdd(anchor, vecScale(dir, len));
-		}
-	}
-
-	function getAnchorNodeType(finger: Finger, anchorIdx: number): NodeType {
-		return finger.nodeTypes?.[String(anchorIdx)] ?? 'corner';
-	}
-
 	function setSelectedAnchorsNodeType(type: NodeType) {
 		const fingerId = selectedFingerId;
 		if (!fingerId) return;
@@ -2183,21 +2110,6 @@
 				userPanOffset = next;
 			}
 		}
-	}
-
-	function getTouchDistance(touches: TouchList): number {
-		if (touches.length < 2) return 0;
-		const dx = touches[0]!.clientX - touches[1]!.clientX;
-		const dy = touches[0]!.clientY - touches[1]!.clientY;
-		return Math.sqrt(dx * dx + dy * dy);
-	}
-
-	function getTouchCenter(touches: TouchList): { x: number; y: number } {
-		if (touches.length < 2) return { x: 0, y: 0 };
-		return {
-			x: (touches[0]!.clientX + touches[1]!.clientX) / 2,
-			y: (touches[0]!.clientY + touches[1]!.clientY) / 2
-		};
 	}
 
 	function handleTouchStart(event: TouchEvent) {
@@ -2996,13 +2908,6 @@
 	}
 
 	/** Controls that use the arrow keys themselves. */
-	const ARROW_CONTROLS =
-		'[role="radiogroup"], [role="radio"], [role="slider"], [role="tablist"], [role="tab"], [role="listbox"], [role="menu"], [role="menubar"], [role="toolbar"], [role="dialog"], [role="combobox"], [role="spinbutton"], select';
-
-	/** Whether keys pressed with focus on `target` are the canvas's: not a toggle's, slider's or menu's, which use arrows themselves. */
-	function keysForCanvas(target: EventTarget | null): boolean {
-		return !(target instanceof Element) || !target.closest(ARROW_CONTROLS);
-	}
 
 	// init from props
 		$effect.pre(() => {
@@ -3183,13 +3088,6 @@
 		// What the route reads as it is told is its own, not this effect's to follow.
 		untrack(() => now.to?.(now.fingers, now.gridSize, now.weaveParity, savedTile, isStart, now.settled));
 	});
-
-	function isEditableTarget(target: EventTarget | null): boolean {
-		if (!(target instanceof HTMLElement)) return false;
-		if (target.isContentEditable) return true;
-		const tag = target.tagName;
-		return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-	}
 
 	function handleKeyDown(e: KeyboardEvent) {
 		// Leave text fields alone: Backspace/Delete/undo/redo there belong to the field.
