@@ -863,14 +863,6 @@
 		color: var(--muted);
 	}
 
-	.checkbox {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		color: var(--ink);
-		cursor: pointer;
-	}
-
 	.advanced-footer {
 		display: flex;
 		align-items: center;

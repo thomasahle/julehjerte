@@ -933,67 +933,6 @@
 		color: var(--muted);
 	}
 
-	.checkbox {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-size: 14px;
-		color: var(--ink);
-		cursor: pointer;
-	}
-
-	.checkbox input {
-		width: 18px;
-		height: 18px;
-		margin: 0;
-		accent-color: var(--green);
-	}
-
-	/* The same restyled ToggleGroup as the paint mode's panels. */
-	.segmented :global([data-slot='toggle-group']) {
-		display: flex;
-		gap: 0;
-		padding: 0;
-		border: 1.5px solid var(--line);
-		border-radius: 8px;
-		overflow: hidden;
-		background: var(--white);
-	}
-
-	.segmented :global([data-slot='toggle-group-item']) {
-		flex: 1 1 0;
-		padding: 7px 8px;
-		border-radius: 0;
-		background: var(--white);
-		color: var(--green);
-		font-family: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		box-shadow: none;
-		cursor: pointer;
-	}
-
-	.segmented :global([data-slot='toggle-group-item']:hover) {
-		background: var(--cream2);
-		color: var(--green);
-	}
-
-	.segmented :global([data-slot='toggle-group-item'][data-state='on']) {
-		background: var(--green);
-		color: var(--white);
-	}
-
-	/* The group's overflow: hidden would clip an outline, and box-shadow: none
-	   above cancels the shadcn ring, so the keyboard ring is drawn inset: 3px of
-	   --blue (3.5:1 on the white segment) with a 2px white halo inside it, which
-	   is what carries the 3:1 against the green "on" segment (SC 1.4.11). */
-	.segmented :global([data-slot='toggle-group-item']:focus-visible) {
-		outline: none;
-		box-shadow:
-			inset 0 0 0 3px var(--blue),
-			inset 0 0 0 5px var(--white);
-	}
-
 	.preview {
 		margin: 0;
 		display: flex;

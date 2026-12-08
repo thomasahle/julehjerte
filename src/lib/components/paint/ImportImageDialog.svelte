@@ -1429,20 +1429,6 @@
 		cursor: pointer;
 	}
 
-	.checkbox {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 14px;
-		color: var(--ink);
-	}
-
-	.checkbox input {
-		width: 16px;
-		height: 16px;
-		accent-color: var(--red);
-	}
-
 	.preview {
 		display: grid;
 		place-items: center;

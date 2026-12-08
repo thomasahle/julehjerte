@@ -6,6 +6,7 @@
   choose how the tool edits the binary mask; they never change the paper colours.
 -->
 <script lang="ts">
+	import RangeField from '$lib/components/RangeField.svelte';
 	import { ToggleGroup, ToggleGroupItem } from '$lib/components/ui/toggle-group';
 	import { Tooltip, TooltipContent, TooltipTrigger } from '$lib/components/ui/tooltip';
 	import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '$lib/components/ui/dropdown-menu';
@@ -294,23 +295,16 @@
 					</button>
 				{/each}
 			</div>
-			<label class="field brush-field">
-				<span class="field-label brush-label">
-					<span>{tr('paintSmudgeStrength')}</span>
-					<output>{t('paintSmudgeStrengthValue', lang, { n: smudgeStrength })}</output>
-				</span>
-				<input
-					type="range"
-					min={MIN_SMUDGE_STRENGTH}
-					max={MAX_SMUDGE_STRENGTH}
-					step="5"
-					value={smudgeStrength}
-					aria-label={tr('paintSmudgeStrength')}
-					aria-valuetext={t('paintSmudgeStrengthValue', lang, { n: smudgeStrength })}
-					oninput={(event) => onSmudgeStrength(clampStrength(event.currentTarget.valueAsNumber))}
-					{disabled}
-				/>
-			</label>
+			<RangeField
+				label={tr('paintSmudgeStrength')}
+				valueText={t('paintSmudgeStrengthValue', lang, { n: smudgeStrength })}
+				min={MIN_SMUDGE_STRENGTH}
+				max={MAX_SMUDGE_STRENGTH}
+				step="5"
+				value={smudgeStrength}
+				oninput={(event) => onSmudgeStrength(clampStrength(event.currentTarget.valueAsNumber))}
+				{disabled}
+			/>
 		{/if}
 
 		<!-- While a selection holds the tools, say so where the tools are, with the
@@ -325,8 +319,20 @@
 
 		<!-- The brush's head and size, only for the tools that paint with it. -->
 		{#if BRUSH_TOOLS.includes(tool)}
-			<label class="field brush-field">
-				<span class="field-label brush-label">
+			<!-- The slider moves the size by ratio (see `sizeOfSlider`): a pen
+			     reaches 200 cells, and a fine one must stay easy to set. -->
+			<RangeField
+				label={tr('paintBrush')}
+				valueText={t('paintBrushSize', lang, { size: formatMm(brushSize, lang) })}
+				min="0"
+				max={SIZE_SLIDER_STEPS}
+				step="1"
+				value={sliderOfSize(brushSize, smallest, largest)}
+				aria-valuetext={t('paintBrushRadius', lang, { size: formatMm(brushSize, lang) })}
+				oninput={(event) => onBrushSize(sizeOfSlider(event.currentTarget.valueAsNumber, smallest, largest))}
+				{disabled}
+			>
+				{#snippet lead()}
 					<span>{tr('paintBrush')}</span>
 					<span class="brush-heads" role="group" aria-label={tr('paintBrushShape')}>
 						{#each BRUSH_SHAPES as shape (shape)}
@@ -344,22 +350,8 @@
 							</button>
 						{/each}
 					</span>
-					<output>{t('paintBrushSize', lang, { size: formatMm(brushSize, lang) })}</output>
-				</span>
-				<!-- The slider moves the size by ratio (see `sizeOfSlider`): a pen
-				     reaches 200 cells, and a fine one must stay easy to set. -->
-				<input
-					type="range"
-					min="0"
-					max={SIZE_SLIDER_STEPS}
-					step="1"
-					value={sliderOfSize(brushSize, smallest, largest)}
-					aria-label={tr('paintBrush')}
-					aria-valuetext={t('paintBrushRadius', lang, { size: formatMm(brushSize, lang) })}
-					oninput={(event) => onBrushSize(sizeOfSlider(event.currentTarget.valueAsNumber, smallest, largest))}
-					{disabled}
-				/>
-			</label>
+				{/snippet}
+			</RangeField>
 		{/if}
 
 		<div class="field">
@@ -648,23 +640,6 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 8px;
-	}
-
-	.brush-label output {
-		font-weight: 400;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.brush-field input {
-		width: 100%;
-		margin: 0;
-		accent-color: var(--green);
-		cursor: pointer;
-	}
-
-	.brush-field input:disabled {
-		opacity: 0.35;
-		cursor: not-allowed;
 	}
 
 	/* The two papers it swaps between, in the colours the header chose. */

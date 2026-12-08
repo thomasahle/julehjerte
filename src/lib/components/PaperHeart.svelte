@@ -4391,7 +4391,7 @@
 						<h2 class="panel-title">{tr('symmetry')}</h2>
 						<!-- The Normal and Escher tabs. The usual rows map whole cuts onto whole cuts; a
 						     rule in the Escher tab repeats one tile, stretch by stretch, over the heart. -->
-						<div class="symmetry-tabs">
+						<div class="segmented symmetry-tabs">
 							<ToggleGroup
 								type="single"
 								role="radiogroup"
@@ -4884,51 +4884,6 @@
 			transform: rotate(180deg);
 		}
 
-		.checkbox {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			font-size: 14px;
-			color: var(--ink);
-			cursor: pointer;
-		}
-
-		/* The glyph between the box and the label keeps its 28px; only the label
-		   gives way when the panel narrows. */
-		.checkbox :global(svg) {
-			flex: none;
-		}
-
-		.checkbox input {
-			appearance: none;
-			-webkit-appearance: none;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			flex: none;
-			width: 20px;
-			height: 20px;
-			margin: 0;
-			border: 1.5px solid var(--green);
-			border-radius: 5px;
-			background: var(--white);
-			cursor: pointer;
-		}
-
-		.checkbox input:checked {
-			background: var(--green);
-		}
-
-		.checkbox input:checked::after {
-			content: '';
-			width: 10px;
-			height: 5px;
-			margin-top: -3px;
-			border-left: 2px solid var(--white);
-			border-bottom: 2px solid var(--white);
-			transform: rotate(-45deg);
-		}
-
 		.tooltip-wrapper {
 			display: inline-flex;
 		}
@@ -5307,51 +5262,6 @@
 	.random-heart:disabled {
 		opacity: 0.5;
 		cursor: default;
-	}
-
-	/* The same restyled ToggleGroup as Mal's Fast / Fri, so the editor's segmented
-	   controls look like one control. */
-	.symmetry-tabs :global([data-slot='toggle-group']) {
-		display: flex;
-		gap: 0;
-		padding: 0;
-		border: 1.5px solid var(--line);
-		border-radius: 8px;
-		overflow: hidden;
-		background: var(--white);
-	}
-
-	.symmetry-tabs :global([data-slot='toggle-group-item']) {
-		flex: 1 1 0;
-		padding: 6px 8px;
-		border-radius: 0;
-		background: var(--white);
-		color: var(--green);
-		font-family: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		box-shadow: none;
-		cursor: pointer;
-	}
-
-	.symmetry-tabs :global([data-slot='toggle-group-item']:hover:not(:disabled)) {
-		background: var(--cream2);
-		color: var(--green);
-	}
-
-	.symmetry-tabs :global([data-slot='toggle-group-item'][data-state='on']) {
-		background: var(--green);
-		color: var(--white);
-	}
-
-	/* Keyboard focus, as the download dialog's segments have it: `box-shadow: none` above cancels the ring the
-	   component draws, and the group clips an outline, so the ring is drawn inset: blue, with a white line inside
-	   it that carries the contrast on the green tab. */
-	.symmetry-tabs :global([data-slot='toggle-group-item']:focus-visible) {
-		outline: none;
-		box-shadow:
-			inset 0 0 0 3px var(--blue),
-			inset 0 0 0 5px var(--white);
 	}
 
 	.canvas-notice.drag-stop {

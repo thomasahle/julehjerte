@@ -19,6 +19,7 @@
               figures, in its middle ($lib/pattern/centre).
 -->
 <script lang="ts">
+	import RangeField from '$lib/components/RangeField.svelte';
 	import type { Snippet } from 'svelte';
 	import { t, type Language, type TranslationKey } from '$lib/i18n';
 	import type { TileRule } from '$lib/pattern/rules';
@@ -74,23 +75,18 @@
 	{@render drawing?.()}
 	{#if rule}
 		<SizeButtons sizes={[3, 4, 5, 6, 7]} {size} name={tr('patternSizes')} {onSize} {disabled} />
-		<label class="pattern-turn">
-			<span class="pattern-turn-head">
-				<span>{tr('patternTurn')}</span>
-				<output>{degrees}</output>
-			</span>
-			<input
-				type="range"
-				min={-MAX_TURN}
-				max={MAX_TURN}
-				step="0.5"
-				value={turn}
-				aria-valuetext={degrees}
-				{disabled}
-				oninput={(event) => onTurn(event.currentTarget.valueAsNumber)}
-				onchange={onTurnDone}
-			/>
-		</label>
+		<RangeField
+			class="pattern-turn"
+			label={tr('patternTurn')}
+			valueText={degrees}
+			min={-MAX_TURN}
+			max={MAX_TURN}
+			step="0.5"
+			value={turn}
+			{disabled}
+			oninput={(event) => onTurn(event.currentTarget.valueAsNumber)}
+			onchange={onTurnDone}
+		/>
 		{#if !compact}
 			<p class="pattern-hint">{[tr('patternDragHint'), frameHint && tr(frameHint), cornersHint && tr(cornersHint)].filter(Boolean).join(' ')}</p>
 		{/if}
@@ -117,34 +113,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-	}
-
-	.pattern-turn {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--ink);
-	}
-
-	.pattern-turn-head {
-		display: flex;
-		justify-content: space-between;
-		gap: 8px;
-	}
-
-	.pattern-turn output {
-		font-variant-numeric: tabular-nums;
-		color: var(--muted);
-	}
-
-	.pattern-turn input[type='range'] {
-		width: 100%;
-		/* A finger's height, in the room it had (as the sliders of Design). */
-		min-height: 24px;
-		margin-block: -4px;
-		accent-color: var(--green);
 	}
 
 	.pattern-hint {

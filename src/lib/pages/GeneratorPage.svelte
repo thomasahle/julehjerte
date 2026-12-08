@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RangeField from '$lib/components/RangeField.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { GeometryCache, geometryKey } from '$lib/generator/cache';
 	import { FIGURE_TEMPLATES, TEXT_TEMPLATES, templateVariants } from '$lib/generator/templates';
@@ -1190,11 +1191,10 @@
 					{/each}
 				</div>
 				<!-- Every frame takes the motif's size, up to 100% where the frame has room for it (see largestScale), and all but the board frames, whose squares hold the motif, the space around it. -->
-				<label class="range-label" for="motif-size"
-					>{t('generatorSize', lang)}<output>{config.scale}%</output></label
-				><input
+				<RangeField
 					id="motif-size"
-					type="range"
+					label={t('generatorSize', lang)}
+					valueText="{config.scale}%"
 					min="45"
 					max={largestScale(config.style)}
 					step="1"
@@ -1205,11 +1205,10 @@
 					</p>{/if}
 				{@render stripButtons()}
 				{#if SPACED_STYLES.includes(config.style)}
-					<label class="range-label" for="frame-spacing"
-						>{t('generatorSpacing', lang)}<output>{config.spacing}%</output></label
-					><input
+					<RangeField
 						id="frame-spacing"
-						type="range"
+						label={t('generatorSpacing', lang)}
+						valueText="{config.spacing}%"
 						min="0"
 						max="15"
 						step="1"
@@ -1241,11 +1240,10 @@
 					{/each}
 				</div>
 				{#if CELL_FRAMES.includes(config.textFrame)}
-					<label class="range-label" for="text-room"
-						>{t('generatorTextSpacing', lang)}<output>{config.room}%</output></label
-					><input
+					<RangeField
 						id="text-room"
-						type="range"
+						label={t('generatorTextSpacing', lang)}
+						valueText="{config.room}%"
 						min={ROOM_RANGE[0]}
 						max={ROOM_RANGE[1]}
 						step="1"
@@ -1331,8 +1329,7 @@
 		color: #2f4634;
 	}
 	.panel h3,
-	.panel label:not(.search),
-	.panel .range-label {
+	.panel label:not(.search) {
 		font-size: 12px;
 		font-weight: 800;
 		color: #495944;
@@ -1778,22 +1775,21 @@
 		max-width: 420px;
 	}
 
-	.range-label {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin: 22px 0 8px;
+	/* The sliders (RangeField) in this panel's own olive. */
+	.panel :global(.range-field) {
+		margin-top: 22px;
+		/* The room the slider had under it as a word in a line. */
+		padding-bottom: 10px;
+		gap: 8px;
+		--range-label-size: 12px;
+		--range-label-weight: 800;
+		--range-label-color: #495944;
+		--range-value-color: #6b7a5d;
+		--range-accent: #7a8d4d;
 	}
-	.range-label output {
+	.panel :global(.range-field output) {
 		font-size: 11px;
-		color: #6b7a5d;
-	}
-	/* A finger's height to drag by, in the room it had: the track stays in the middle. */
-	input[type='range'] {
-		width: 100%;
-		min-height: 24px;
-		margin-block: -4px;
-		accent-color: #7a8d4d;
+		font-weight: 800;
 	}
 	.frame-options {
 		display: grid;

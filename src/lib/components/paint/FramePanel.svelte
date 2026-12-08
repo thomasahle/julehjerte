@@ -17,6 +17,7 @@
   way the visitor will see it and cannot drift from what is drawn.
 -->
 <script lang="ts">
+	import RangeField from '$lib/components/RangeField.svelte';
 	import { tick, untrack } from 'svelte';
 	import { ToggleGroup, ToggleGroupItem } from '$lib/components/ui/toggle-group';
 	import PanelHint from './PanelHint.svelte';
@@ -219,24 +220,19 @@
 			</div>
 		</div>
 
-		<div class="field">
-			<label class="field-label" for="paint-frame-size">
-				{tr('paintFrameSize')}
-				<span class="value">{percent} %</span>
-			</label>
-			<input
-				id="paint-frame-size"
-				type="range"
-				min={Math.round(FRAME_MIN_SIZE * 100)}
-				max={Math.round(FRAME_MAX_SIZE * 100)}
-				step="1"
-				value={percent}
-				onpointerdown={startSize}
-				onkeydown={startSize}
-				oninput={(e) => setSize(e.currentTarget.value)}
-				{disabled}
-			/>
-		</div>
+		<RangeField
+			id="paint-frame-size"
+			label={tr('paintFrameSize')}
+			valueText="{percent} %"
+			min={Math.round(FRAME_MIN_SIZE * 100)}
+			max={Math.round(FRAME_MAX_SIZE * 100)}
+			step="1"
+			value={percent}
+			onpointerdown={startSize}
+			onkeydown={startSize}
+			oninput={(e) => setSize(e.currentTarget.value)}
+			{disabled}
+		/>
 
 		<p class="note">{tr('paintFrameHintFree')}</p>
 	{/if}
@@ -259,73 +255,11 @@
 		color: var(--muted);
 	}
 
-	.value {
-		font-variant-numeric: tabular-nums;
-		color: var(--ink);
-	}
-
 	.note {
 		margin: 0;
 		font-size: 12px;
 		line-height: 1.5;
 		color: var(--muted);
-	}
-
-	/* The same restyled ToggleGroup as the brush row opposite, so the two
-	   segmented controls in the column are one control seen twice. */
-	.segmented :global([data-slot='toggle-group']) {
-		display: flex;
-		gap: 0;
-		padding: 0;
-		border: 1.5px solid var(--line);
-		border-radius: 8px;
-		overflow: hidden;
-		background: var(--white);
-	}
-
-	.segmented :global([data-slot='toggle-group-item']) {
-		flex: 1 1 0;
-		padding: 6px 8px;
-		border-radius: 0;
-		background: var(--white);
-		color: var(--green);
-		font-family: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		box-shadow: none;
-		cursor: pointer;
-	}
-
-	.segmented :global([data-slot='toggle-group-item']:hover:not(:disabled)) {
-		background: var(--cream2);
-		color: var(--green);
-	}
-
-	.segmented :global([data-slot='toggle-group-item'][data-state='on']) {
-		background: var(--green);
-		color: var(--white);
-	}
-
-	/* The chosen segment keeps its fill under the pointer. Without this the plain
-	   hover rule above outranks `[data-state='on']` — one pseudo-class more — so
-	   resting the pointer on the option already chosen made the whole control
-	   show nothing as chosen, which reads as having lost the setting. `.btn-dark`
-	   answers the same question with the same token. */
-	.segmented :global([data-slot='toggle-group-item'][data-state='on']:hover:not(:disabled)) {
-		background: var(--green-hover);
-		color: var(--white);
-	}
-
-	/* The keyboard's place: the ring the base rule's `box-shadow: none` took away, drawn inside the segment as in
-	   Tegn's tab groups and the download dialog, so the neighbours do not cover it. */
-	.segmented :global([data-slot='toggle-group-item']:focus-visible) {
-		outline: none;
-		box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px var(--white);
-	}
-
-	.segmented :global([data-slot='toggle-group-item']:disabled) {
-		opacity: 0.35;
-		cursor: not-allowed;
 	}
 
 	.shape-grid {
@@ -380,14 +314,4 @@
 		font-weight: 600;
 	}
 
-	input[type='range'] {
-		width: 100%;
-		accent-color: var(--green);
-		cursor: pointer;
-	}
-
-	input[type='range']:disabled {
-		opacity: 0.35;
-		cursor: not-allowed;
-	}
 </style>

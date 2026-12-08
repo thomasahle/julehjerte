@@ -345,6 +345,116 @@
     background: var(--cream2);
     color: var(--green);
   }
+
+  /* A checkbox with its label: <label class="checkbox"><input type="checkbox" /> … </label>.
+     The box is drawn here, 20px in the site's green, so it is the same in every browser.
+     An icon may stand between the box and the text. */
+  .checkbox {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .checkbox svg {
+    flex: none;
+  }
+
+  .checkbox input {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border: 1.5px solid var(--green);
+    border-radius: 5px;
+    background: var(--white);
+    cursor: pointer;
+  }
+
+  .checkbox input:checked {
+    background: var(--green);
+  }
+
+  .checkbox input:checked::after {
+    content: '';
+    width: 10px;
+    height: 5px;
+    margin-top: -3px;
+    border-left: 2px solid var(--white);
+    border-bottom: 2px solid var(--white);
+    transform: rotate(-45deg);
+  }
+
+  .checkbox input:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   The segmented control: a ToggleGroup ($lib/components/ui/toggle-group) inside
+   <div class="segmented">, drawn as one bar whose chosen part is green.
+   Outside any layer: the group's own look is Tailwind utilities, which a rule
+   in the components layer would not outrank.
+--------------------------------------------------------------------------- */
+.segmented [data-slot='toggle-group'] {
+  display: flex;
+  gap: 0;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--white);
+}
+
+.segmented [data-slot='toggle-group-item'] {
+  flex: 1 1 0;
+  padding: 6px 8px;
+  border-radius: 0;
+  background: var(--white);
+  color: var(--green);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.segmented [data-slot='toggle-group-item']:hover:not(:disabled) {
+  background: var(--cream2);
+  color: var(--green);
+}
+
+.segmented [data-slot='toggle-group-item'][data-state='on'] {
+  background: var(--green);
+  color: var(--white);
+}
+
+/* The chosen part keeps its fill under the pointer: the plain hover rule has one
+   pseudo-class more than `[data-state='on']` and would otherwise outrank it. */
+.segmented [data-slot='toggle-group-item'][data-state='on']:hover:not(:disabled) {
+  background: var(--green-hover);
+  color: var(--white);
+}
+
+/* The keyboard's place. `box-shadow: none` above cancels the ring the component
+   draws and the bar clips an outline, so the ring is drawn inside the part: blue,
+   with a white line inside it that carries the contrast on the green part. */
+.segmented [data-slot='toggle-group-item']:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px var(--white);
+}
+
+.segmented [data-slot='toggle-group-item']:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 /*
