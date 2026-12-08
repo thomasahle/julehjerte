@@ -329,6 +329,18 @@ describe('stored recipes', () => {
 		expect(cutHooks(design)).toBe(0);
 	}, 60000);
 
+	slow('ends a bent hidden cut on a corner and keeps the bends on its way there: a wreath on seven strips at 94%', () => {
+		// A hidden cut ran down the channel between the bow's round end and the circle, 2.6 mm wide, to the circle
+		// below it: paper 1.1 mm wide beside it on either template, and no straight cut from its other end clear of
+		// the bow. Ended on the circle's corner above the channel it keeps one bend, and nothing hangs by under 2 mm.
+		const asked = { mode: 'figure' as const, name: 'Wreath', contours: wreath.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, board: 7, frame: 'circle' as const, frameSize: 70, gap: 3, recipes: (board as unknown as RecipeFile).recipes };
+		const { layout } = generate({ ...asked, scale: .7 }), { design } = generate({ ...asked, scale: .94, layout });
+		expect(paperFaults(design).weak).toBe(0);
+		expect(narrowestNecks(design)[0]).toBeGreaterThan(2);
+		const corner = sharedCuts(constructionOf(design)!.edges).find(cut => [cut[0], cut[cut.length - 1]].some(p => Math.hypot(p[0] - 94.3, p[1] - 71.4) < .5));
+		expect(corner?.length).toBe(3);
+	}, 120000);
+
 	slow('finishes a pair\'s recipe hard to cut where the generator\'s heart is, shown where that cuts better', () => {
 		// The cow on seven strips at 45%: no recipe of its pair finishes clean, the generator's heart is
 		// hard to cut with five places the paper may tear, a recipe's hard to cut as narrow with none.

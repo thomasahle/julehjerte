@@ -1294,12 +1294,14 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		const moved = slideSwitch(edges, p, by), had = new Set(switchesOf(edges).map(at)), to = moved && switchesOf(moved).find(q => !had.has(at(q)));
 		return moved && to ? { edges: moved, to } : undefined;
 	};
-	type Option = { ends: [Point, Point]; slides: [Slide, Slide]; gain: number; shorter: number };
+	type Option = { ends: [Point, Point]; slides: [Slide, Slide]; gain: number; shorter: number; legs?: boolean };
 	// A cut (its points) drawn straight, each end moved or left: the edges, and its ends. The ends put on
 	// corners first; one put nearest the other is then nearest where that one went.
 	// (`framed`: an end on a frame's own line may be put nearest the other along that line too; the last step's only.)
 	let framed = false;
-	const redrawn = (edges: Edge[], points: Point[], slides: Option['slides']) => {
+	// (`legs`: a cut with bends keeps them, but for those next to an end that was moved, which go while the cut runs
+	// clear from the bend before to that end: a cut that winds round the motif cannot be drawn straight.)
+	const redrawn = (edges: Edge[], points: Point[], slides: Option['slides'], legs = false) => {
 		let pts = points;
 		for (const near of [false, true]) for (const k of [0, 1] as const) {
 			const slide = slides[k], p = k ? pts[pts.length - 1] : pts[0];
@@ -1312,8 +1314,29 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			edges = slid.edges;
 			pts = k ? [...pts.slice(0, -1), slid.to] : [slid.to, ...pts.slice(1)];
 		}
-		const ends: [Point, Point] = [pts[0], pts[pts.length - 1]], out = redrawShared(edges, pts, ...ends);
-		return out && { edges: out, ends };
+		const ends: [Point, Point] = [pts[0], pts[pts.length - 1]];
+		if (!legs || pts.length === 2) {
+			const out = redrawShared(edges, pts, ...ends);
+			return out && { edges: out, ends, path: ends as Point[] };
+		}
+		const piece = (e: Edge) => e.family === 'AB' && pts.some((p, k) => k + 1 < pts.length && ((sameAt(e.from, p) && sameAt(e.to, pts[k + 1])) || (sameAt(e.to, p) && sameAt(e.from, pts[k + 1]))));
+		const model = edges.find(piece);
+		if (!model) return;
+		const rest = edges.filter(e => !piece(e)), along = (path: Point[]) => [...rest, ...path.slice(1).map((p, k): Edge => ({ ...model, from: path[k], to: p }))];
+		// The moved end's leg from each bend in turn (the bends past it dropped): the shortest cut whose leg runs clear.
+		const cost = (path: Point[]) => path.slice(1).reduce((sum, p, k) => sum + apart(path[k], p), 0) + (path.length - 2) * BEND_COST;
+		let path = pts;
+		for (const k of [0, 1] as const) {
+			if (!slides[k] || path.length < 3) continue;
+			let best: Point[] | undefined;
+			for (let m = 1; m <= path.length - 2; m++) {
+				const less = k ? [...path.slice(0, m + 1), path[path.length - 1]] : [path[0], ...path.slice(path.length - 1 - m)], n = less.length - 1;
+				if (clear(along(less), ...(k ? [less[n - 1], less[n]] : [less[0], less[1]]) as [Point, Point]) && (!best || cost(less) < cost(best))) best = less;
+			}
+			if (!best) return;
+			path = best;
+		}
+		return { edges: along(path), ends, path };
 	};
 	// Whether a cut from `p` to `q` keeps clear of the other edges: across none, and past its first and last
 	// SHORTEN_CLEAR_ENDS not within SHORTEN_CLEAR of one it does not end on (paper as narrow would tear, or
@@ -1348,20 +1371,24 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// Each cut worth drawing anew, with the ways to, the most gained first: by its length, its bends and the
 	// turns back at its ends.
 	type Cut = { points: Point[]; ways: Option[] };
-	const cutsOf = (edges: Edge[]): Cut[] => sharedCuts(edges).flatMap(points => {
+	const cutsOf = (edges: Edge[], legs = false): Cut[] => sharedCuts(edges).flatMap(points => {
 		const last = points.length - 1, length = points.slice(1).reduce((sum, p, k) => sum + apart(points[k], p), 0);
 		if (length < SHORTEN_GAIN) return [];
 		const plain = length + (points.length - 2) * BEND_COST + hairpin(edges, points[0], points[1]) + hairpin(edges, points[last], points[last - 1]);
 		const off = Number(offCorner(edges, points[0])) + Number(offCorner(edges, points[last]));
-		const way = (pair: [Slide, Slide]): Option | undefined => {
-			const made = redrawn(edges, points, pair);
-			if (!made || !clear(made.edges, ...made.ends)) return;
-			const [p, q] = made.ends;
-			const shorter = plain - apart(p, q) - hairpin(made.edges, p, q) - hairpin(made.edges, q, p);
-			return { ends: made.ends, slides: pair, shorter, gain: shorter + OFF_CORNER_COST * (off - Number(offCorner(made.edges, p)) - Number(offCorner(made.edges, q))) };
+		const way = (pair: [Slide, Slide], legs = false): Option | undefined => {
+			const made = redrawn(edges, points, pair, legs);
+			if (!made) return;
+			const path = made.path, n = path.length - 1, [p, q] = made.ends;
+			// With its bends: the legs to the ends that were moved run clear (the others are as they were); straight, the whole cut does.
+			if (legs ? n === 1 || (!!pair[0] && !clear(made.edges, path[0], path[1])) || (!!pair[1] && !clear(made.edges, path[n - 1], path[n])) : !clear(made.edges, p, q)) return;
+			const shorter = plain - path.slice(1).reduce((sum, x, k) => sum + apart(path[k], x), 0) - (n - 1) * BEND_COST - hairpin(made.edges, p, path[1]) - hairpin(made.edges, q, path[n - 1]);
+			return { ends: made.ends, slides: pair, legs, shorter, gain: shorter + OFF_CORNER_COST * (off - Number(offCorner(made.edges, p)) - Number(offCorner(made.edges, q))) };
 		};
-		const kept = slides.flatMap(a => slides.map(b => points.length === 2 && !a && !b ? undefined : way([a, b])))
-			.filter((option): option is Option => !!option && option.gain >= SHORTEN_GAIN).sort((x, y) => y.gain - x.gain);
+		// Straight from end to end, or (`legs`) with its bends kept, for a cut that has any.
+		const worth = (options: (Option | undefined)[]) => options.filter((option): option is Option => !!option && option.gain >= SHORTEN_GAIN).sort((x, y) => y.gain - x.gain);
+		const kept = !legs ? worth(slides.flatMap(a => slides.map(b => points.length === 2 && !a && !b ? undefined : way([a, b]))))
+			: points.length > 2 ? worth(slides.flatMap(a => slides.map(b => a || b ? way([a, b], true) : undefined))) : [];
 		return kept.length ? [{ points, ways: kept }] : [];
 	});
 	// A cut's best way that passes the builder's quick checks (those that do not are dropped); `plain`: its best
@@ -1370,7 +1397,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		for (let k = 0; k < cut.ways.length;) {
 			const way = cut.ways[k];
 			if (plain && way.slides.includes('near')) k++;
-			else if (quick(redrawn(edges, cut.points, way.slides)!.edges)) return way;
+			else if (quick(redrawn(edges, cut.points, way.slides, way.legs)!.edges)) return way;
 			else cut.ways.splice(k, 1);
 		}
 	};
@@ -1379,7 +1406,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// mirrored way (the papers trade places); the cuts drawn. None where the image cannot be drawn so too: one
 	// alone would cost the shared template.
 	const applied = (edges: Edge[], points: Point[], way: Option, shared: boolean): { edges: Edge[]; cuts: string[] } | undefined => {
-		const made = redrawn(edges, points, way.slides);
+		const made = redrawn(edges, points, way.slides, way.legs);
 		if (!made) return;
 		if (!shared) return { edges: made.edges, cuts: [cutName(points)] };
 		const [a, b] = [points[0], points[points.length - 1]];
@@ -1388,7 +1415,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		const partner = sharedCuts(made.edges).find(other => [other[0], other[other.length - 1]].every(p => apart(p, flip(a)) < MIRROR_NEAR || apart(p, flip(b)) < MIRROR_NEAR));
 		if (!partner) return;
 		const mirrored: Option['slides'] = apart(partner[0], flip(a)) < MIRROR_NEAR ? [image(way.slides[0]), image(way.slides[1])] : [image(way.slides[1]), image(way.slides[0])];
-		const both = redrawn(made.edges, partner, mirrored);
+		const both = redrawn(made.edges, partner, mirrored, way.legs);
 		return both && { edges: both.edges, cuts: [cutName(points), cutName(partner)] };
 	};
 	const start: Drawn = { heart, m: cutMeasures(heart.design, rings, paper(heart.design)), edges: construction.edges };
@@ -1553,18 +1580,26 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// 90% had cuts 74 units shorter for fourteen hooked ends where it had six); up to ONWARD_DRAWS hearts drawn
 	// anew, and no more once ONWARD_FAILS in a row were not kept (a heart drawn before costs nothing, and counts as
 	// none). A way not kept is not tried again from a later heart.
-	const onward = (from: Drawn): Drawn => {
+	// `legs`: the ways that keep a cut's bends instead. A cut that winds round the motif cannot be drawn straight,
+	// and may still end on a corner by a short leg from one of its bends (a wreath on seven strips at 94% ran a cut
+	// down a channel 2.6 mm wide between its bow and the circle, the paper 1.1 mm beside it, where the circle's
+	// corner lay just above the channel). Kept as the straight ways are, and only where no lobe's narrowest neck
+	// gets narrower than the check tells apart and no piece more hangs by under 2 mm.
+	const onward = (from: Drawn, legs = false): Drawn => {
 		framed = true;
-		const dropped = new Set<string>(), wayName = (cut: Cut, way: Option) => `${cutName(cut.points)} ${way.slides}`;
-		const left = (edges: Edge[]) => cutsOf(edges).map(cut => ({ points: cut.points, ways: cut.ways.filter(way => !dropped.has(wayName(cut, way))) }));
-		let best = from, cuts = left(best.edges), fails = 0;
+		const dropped = new Set<string>(), wayName = (cut: Cut, way: Option) => `${cutName(cut.points)} ${way.slides} ${way.legs ? 'legs' : ''}`;
+		let best = from;
+		const necks = (d: Drawn) => narrowestNecks(d.heart.design).map(n => Math.min(n, WIDE_ENOUGH));
+		const asWide = (a: Drawn, b: Drawn) => { const [x, y] = [necks(a), necks(b)]; return y.every((n, k) => (x[k] ?? WIDE_ENOUGH) >= n - NECK_TOLD) && x.length <= y.length; };
+		const left = (edges: Edge[]) => cutsOf(edges, legs).map(cut => ({ points: cut.points, ways: cut.ways.filter(way => !dropped.has(wayName(cut, way))) }));
+		let cuts = left(best.edges), fails = 0;
 		for (let draws = 0; draws < ONWARD_DRAWS && fails < ONWARD_FAILS;) {
 			const top = cuts.map(cut => ({ cut, way: wayOf(best.edges, cut) })).filter((x): x is { cut: Cut; way: Option } => !!x.way)
 				.sort((x, y) => y.way.gain - x.way.gain).find(({ way }) => way.shorter >= WEIGHED_GAIN);
 			if (!top) break;
 			const made = applied(best.edges, top.cut.points, top.way, !best.m[1]), before = drawnAs.size, next = made && draw(made.edges), anew = drawnAs.size > before;
 			if (anew) draws++;
-			if (next && lighter(next, best) && cutHooks(next.heart.design) <= cutHooks(best.heart.design)) {
+			if (next && lighter(next, best) && cutHooks(next.heart.design) <= cutHooks(best.heart.design) && (!legs || (asWide(next, best) && paper(next.heart.design).weak <= paper(best.heart.design).weak))) {
 				best = next;
 				cuts = left(best.edges);
 				fails = 0;
@@ -1635,6 +1670,30 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 				if (anew) fails++;
 				if (draws >= WIDEN_DRAWS || fails >= most) break search;
 			}
+			// Then a bend of a hidden cut, one of whose two pieces passes within WIDEN_NEAR of such a place: the bend
+			// moved across that piece, away from the place (with its image where the lobes share a template).
+			const beside = (a: Point, b: Point) => Math.min(...places.map(place => pointDistance(place, a, b)));
+			const bends = sharedCuts(best.edges).flatMap(points => points.slice(1, -1).flatMap((bend, i) => [points[i], points[i + 2]].map(other => ({ bend, other, d: beside(bend, other) }))))
+				.filter(piece => piece.d < WIDEN_NEAR && !onAxis(piece.bend)).sort((x, y) => x.d - y.d);
+			for (const { bend, other, d } of bends) for (const by of weak ? WIDEN_STEPS : WIDER_STEPS) {
+				const name = `bend ${at(bend)} ${at(other)} ${by}`;
+				if (tried.has(name)) continue;
+				tried.add(name);
+				const l = apart(bend, other), to: Point = [bend[0] - (other[1] - bend[1]) / l * by, bend[1] + (other[0] - bend[0]) / l * by];
+				if (beside(to, other) <= d) continue;
+				let edges = bendShared(best.edges, bend, other, by);
+				if (edges && shares(best)) {
+					const points = edges.flatMap(e => [e.from, e.to]), image = (p: Point) => points.find(q => apart(q, [p[1], p[0]]) < MIRROR_NEAR);
+					const [from, far] = [image(bend), image(other)];
+					edges = from && far ? bendShared(edges, from, far, -by) : undefined;
+				}
+				if (!edges || !quick(edges)) continue;
+				const before = drawnAs.size, next = draw(edges), anew = drawnAs.size > before;
+				if (anew) draws++;
+				if (next && firmer(next, best)) { best = next; fails = 0; continue search; }
+				if (anew) fails++;
+				if (draws >= WIDEN_DRAWS || fails >= most) break search;
+			}
 			break;
 		}
 		return best;
@@ -1643,7 +1702,13 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// A text's heart is left at that: the weights were judged on figures, and the rest measured on them.
 	if (request.mode !== 'figure') return measured.heart;
 	const together = pass(true);
-	return widened(onward(fewer(better(together, measured) ? together : measured))).heart;
+	// The ways that keep a cut's bends come last, from the heart finished without them, and the paper is widened
+	// once more after any kept: tried before the widening they sent it another way, and hearts ended with a neck
+	// narrower than without (a cow on five strips at 80%, a dove on seven at 94%). With the bends `widened` moves,
+	// 69 of 1,666 hearts change for 1% of the time: pieces under 2 mm 221 → 199 over them (8 of 33 hearts left
+	// with none), no narrowest neck narrower and 35 wider, hooked ends 46 → 35.
+	const straight = widened(onward(fewer(better(together, measured) ? together : measured))), bent = onward(straight, true);
+	return (bent === straight ? straight : widened(bent)).heart;
 }
 
 /** A sunburst's border round its circle's figure (see `borderedSunburst`), and round the figure's mirror
