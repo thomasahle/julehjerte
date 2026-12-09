@@ -37,7 +37,7 @@
 	import { normalizeWeaveParity } from '$lib/utils/heartDesign';
 	import { dampenColors } from '$lib/utils/heartColors';
 	import { getCenteredRectParams, inferOverlapRect } from '$lib/utils/overlapRect';
-	import { BASE_CANVAS_SIZE, CENTER, MIN_GRID_SIZE, PRECISION_GRID_SIZE, STRIP_WIDTH } from '$lib/constants';
+	import { BASE_CANVAS_SIZE, MIN_GRID_SIZE, PRECISION_GRID_SIZE } from '$lib/constants';
 	import { computeWeaveData } from '$lib/rendering/svgWeave';
 	import HeartWeaveFill from './HeartWeaveFill.svelte';
 	import SharedCutOverlay from './editor/SharedCutOverlay.svelte';
@@ -62,6 +62,7 @@
 	import * as sym from '$lib/editor/curveSymmetry';
 	import { endsOnEdges, nearEdgeBoundariesRemoved, outerBoundariesEnsured, renumbered, type OuterBoundaries } from '$lib/editor/boundaries';
 	import { addMissingHandles, getAnchorNodeType, isHandleCollapsed } from '$lib/editor/nodes';
+	import { createDefaultFingers } from '$lib/editor/defaultCuts';
 	import { inferGridSizeFromFingers, normalizeGridSize } from '$lib/editor/gridSize';
 	import { isEditableTarget, keysForCanvas } from '$lib/editor/input';
 	import { getAnchorPositions, oppositeLobe } from '$lib/editor/curveSymmetry';
@@ -163,50 +164,6 @@
 	const tr = (key: TranslationKey) => translate(key, lang);
 	/** A handle let go this near its node, in screen pixels, is folded into it: the two circles touch. */
 	const HANDLE_SNAP_EPS = 8;
-
-		function createDefaultFingers(sizeInput: GridSize): Finger[] {
-			const size = normalizeGridSize(sizeInput);
-			const width = size.x * STRIP_WIDTH;
-			const height = size.y * STRIP_WIDTH;
-		const left = CENTER.x - width / 2;
-		const top = CENTER.y - height / 2;
-		const right = left + width;
-		const bottom = top + height;
-
-		const result: Finger[] = [];
-		const boundariesLeft = Math.max(0, size.y + 1);
-		const boundariesRight = Math.max(0, size.x + 1);
-
-		for (let i = 0; i < boundariesLeft; i++) {
-			const t = size.y ? i / size.y : 0;
-			const y = top + t * height;
-			const p0: Vec = { x: right, y };
-			const p3: Vec = { x: left, y };
-
-				const isEdge = i === 0 || i === size.y;
-				const bow = (t - 0.5) * height * 0.12;
-				const p1: Vec = isEdge ? { ...p0 } : { x: p0.x - width * 0.3, y: p0.y + bow };
-				const p2: Vec = isEdge ? { ...p3 } : { x: p3.x + width * 0.3, y: p3.y - bow };
-
-				result.push({ id: `L-${i}`, lobe: 'left', segments: [{ p0, p1, p2, p3 }] });
-			}
-
-		for (let i = 0; i < boundariesRight; i++) {
-			const t = size.x ? i / size.x : 0;
-			const x = left + t * width;
-			const p0: Vec = { x, y: bottom };
-			const p3: Vec = { x, y: top };
-
-				const isEdge = i === 0 || i === size.x;
-				const bow = (t - 0.5) * width * 0.12;
-				const p1: Vec = isEdge ? { ...p0 } : { x: p0.x + bow, y: p0.y - height * 0.3 };
-				const p2: Vec = isEdge ? { ...p3 } : { x: p3.x - bow, y: p3.y + height * 0.3 };
-
-				result.push({ id: `R-${i}`, lobe: 'right', segments: [{ p0, p1, p2, p3 }] });
-			}
-
-		return result;
-	}
 
 	// State
 	// Paper colours follow the header's shared controls; changing them does not edit cuts.
