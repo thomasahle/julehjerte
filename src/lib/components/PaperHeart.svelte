@@ -63,7 +63,7 @@
 	import { endsOnEdges, nearEdgeBoundariesRemoved, outerBoundariesEnsured, renumbered, type OuterBoundaries } from '$lib/editor/boundaries';
 	import { addMissingHandles, getAnchorNodeType, isHandleCollapsed } from '$lib/editor/nodes';
 	import { inferGridSizeFromFingers, normalizeGridSize } from '$lib/editor/gridSize';
-	import { getTouchCenter, getTouchDistance, isEditableTarget, keysForCanvas } from '$lib/editor/input';
+	import { isEditableTarget, keysForCanvas } from '$lib/editor/input';
 	import { getAnchorPositions, oppositeLobe } from '$lib/editor/curveSymmetry';
 	import { emptyHistory, recorded, redone, undone, type History } from '$lib/editor/history';
 	import { boundaryCurveCount, boundaryIndexFromId, idForBoundary, lobePrefix } from '$lib/editor/cutIds';
@@ -89,7 +89,7 @@
 	import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
 	import { snapAnchorTarget, snapOppositeRadiusPx } from '$lib/editor/snapOpposite';
 	import { toggleNumberInList } from '$lib/editor/selection';
-	import { wheelZoomFactor } from '$lib/editor/wheelZoom';
+	import { EditorView, type ViewBoxRect } from '$lib/editor/view.svelte';
 	import { DEFAULT_COLORS, type HeartColors } from '$lib/stores/colors';
 	import { subscribeWorkColors, workColors } from '$lib/stores/workColors';
 	import { stripsLabel as formatStrips, t as translate, type Language, type TranslationKey } from '$lib/i18n';
@@ -1692,18 +1692,6 @@
 	let svgEl = $state<SVGSVGElement | null>(null);
 	let rotatedGroup = $state<SVGGElement | null>(null);
 
-	// Zoom/pan (editor mode only)
-	let userZoom = $state(1.0);
-	let userPanOffset = $state({ x: 0, y: 0 }); // screen px, relative to SVG center (camera-style)
-	const MIN_ZOOM = 0.5;
-	const MAX_ZOOM = 20.0;
-
-	// Touch pinch tracking
-	let pinchStartDistance = 0;
-	let pinchStartZoom = 1.0;
-	let pinchCenter = { x: 0, y: 0 };
-	let pinchLastCenter = { x: 0, y: 0 };
-
 	// Touch gestures (GitHub issue #12): a second finger turns the gesture into pan/zoom and must
 	// neither continue an edit drag started by the first finger nor start a new one; a single
 	// finger on empty canvas pans the heart (a tap still clears the selection).
@@ -1713,7 +1701,6 @@
 		null;
 	const PAN_TAP_SLOP = 6;
 
-	type ViewBoxRect = { x: number; y: number; width: number; height: number };
 	function parseViewBoxRect(vb: string): ViewBoxRect {
 		const parts = vb.trim().split(/[\s,]+/).map(Number);
 		if (parts.length !== 4) return { x: 0, y: 0, width: BASE_CANVAS_SIZE, height: BASE_CANVAS_SIZE };
@@ -1728,73 +1715,16 @@
 		let measuredSize = $state<number | null>(null);
 		let effectiveSize = $derived(measuredSize ?? size);
 
-		// The drawing surface is the whole canvas area, so a zoomed heart carries on
-		// under the floating rail and panel instead of being cut off at their edges.
-		// The band those two leave free is measured separately (.canvas-fit-band) and
-		// is what the *fit* targets: at zoom 1 the heart fills that band and is
-		// centred in it, not in the canvas. Everything below is that band expressed
-		// against the SVG's own box — a scale and a screen-pixel offset that are 1
-		// and 0 whenever there is no band (the fixed-size instance, the mobile
-		// editor, before the first measurement).
+		// The band the floating rail and panel leave free (.canvas-fit-band): the heart is fitted into it.
 		let fitBandEl = $state<HTMLDivElement | null>(null);
-		let canvasBox = $state<{ width: number; height: number } | null>(null);
-		let fitBandRect = $state<{ left: number; top: number; width: number; height: number } | null>(
-			null
-		);
-		let fitScale = $derived.by(() => {
-			if (!fitBandRect) return 1;
-			const band = Math.max(1, Math.min(fitBandRect.width, fitBandRect.height));
-			return band / Math.max(1, effectiveSize);
-		});
-		/** Screen px from the canvas' centre to the fit band's centre. */
-		let fitOffset = $derived.by(() => {
-			if (!fitBandRect || !canvasBox) return { x: 0, y: 0 };
-			return {
-				x: fitBandRect.left + fitBandRect.width / 2 - canvasBox.width / 2,
-				y: fitBandRect.top + fitBandRect.height / 2 - canvasBox.height / 2
-			};
-		});
 
-		let viewTransform = $derived.by(() => {
-			const { x, y, width, height } = viewBoxRect;
-			const cx = x + width / 2;
-			const cy = y + height / 2;
-			const scaleX = width / effectiveSize;
-			const scaleY = height / effectiveSize;
-			// Pan is measured from the band's centre, which is where the heart rests.
-			const panX = (userPanOffset.x - fitOffset.x) * scaleX;
-			const panY = (userPanOffset.y - fitOffset.y) * scaleY;
-			return `translate(${-panX} ${-panY}) translate(${cx} ${cy}) scale(${userZoom * fitScale}) translate(${-cx} ${-cy})`;
-		});
+		// Zoom, pan and the fit into that band (editor mode only).
+		const view = new EditorView({ svg: () => svgEl, size: () => effectiveSize, viewBox: () => viewBoxRect });
 
 	// Keep selection and invalid-cut warnings above the two-colour overlap cue.
 	let overlapExcluded = $derived(new Set([...issueFingerIds, ...(selectedFingerId ? [selectedFingerId] : [])]));
 
-	let curveUiScale = $derived.by(() => {
-		const baseScale = viewBoxRect.width / Math.max(1, effectiveSize);
-		return baseScale / (userZoom * fitScale);
-	});
-
-		function clampPanOffset(offset: { x: number; y: number }): { x: number; y: number } {
-			const rect = svgEl?.getBoundingClientRect?.();
-			if (!rect) return offset;
-
-			// The heart is rendered into a square that fits the band at zoom 1. Panning
-			// should be possible in any "letterboxed" area of the band, and at other zoom
-			// levels clamped so the content can't be moved completely out of it — the
-			// band, not the canvas, because the canvas now runs on under the rail and the
-			// panel and stopping only at *its* edges would let the heart hide there.
-			const viewWidth = fitBandRect?.width ?? rect.width;
-			const viewHeight = fitBandRect?.height ?? rect.height;
-			const contentSide = effectiveSize * fitScale * userZoom;
-			const maxX = Math.max(0, Math.abs(contentSide - viewWidth) / 2);
-			const maxY = Math.max(0, Math.abs(contentSide - viewHeight) / 2);
-
-			return {
-				x: clamp(offset.x, -maxX, maxX),
-				y: clamp(offset.y, -maxY, maxY)
-			};
-		}
+	let curveUiScale = $derived(view.unitsPerPixel);
 
 		// The floating toolbars used to be draggable, with their offsets kept in
 		// localStorage under `paperheart.toolbarPositions.<componentId>`. The redesign
@@ -1834,59 +1764,14 @@
 
 		/** Reset zoom and pan so the whole heart is back in view. */
 		function fitView() {
-			userZoom = 1;
-			userPanOffset = { x: 0, y: 0 };
+			view.fit();
 		}
-
-	function handleWheel(event: WheelEvent) {
-		if (!svgEl) return;
-		// Trackpad pinch gestures fire wheel events with ctrlKey=true.
-		// Mouse wheels often report deltaMode=1 (lines) and should zoom by default.
-		const isLineWheel = event.deltaMode === 1;
-		if (event.ctrlKey || isLineWheel) {
-			event.preventDefault();
-			const factor = wheelZoomFactor(event.deltaY, event.deltaMode);
-			const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, userZoom * factor));
-			if (newZoom !== userZoom) {
-				const rect = svgEl.getBoundingClientRect();
-				// Measured from the heart's resting centre (the fit band's), which is
-				// what the pan offset is relative to.
-				const cursorX = event.clientX - rect.left - rect.width / 2 - fitOffset.x;
-				const cursorY = event.clientY - rect.top - rect.height / 2 - fitOffset.y;
-				const zoomDiff = 1 / userZoom - 1 / newZoom;
-				userZoom = newZoom;
-				userPanOffset = clampPanOffset({
-					x: userPanOffset.x + cursorX * zoomDiff,
-					y: userPanOffset.y + cursorY * zoomDiff
-				});
-			}
-		} else {
-			// Two-finger scroll for panning (trackpad / precision wheel). Only prevent scrolling
-			// the page if we actually apply a pan.
-			const next = clampPanOffset({
-				x: userPanOffset.x + event.deltaX,
-				y: userPanOffset.y + event.deltaY
-			});
-			if (next.x !== userPanOffset.x || next.y !== userPanOffset.y) {
-				event.preventDefault();
-				userPanOffset = next;
-			}
-		}
-	}
 
 	function handleTouchStart(event: TouchEvent) {
 		if (!svgEl) return;
 		if (event.touches.length >= 2) {
 			beginMultiTouch();
-			pinchStartDistance = getTouchDistance(event.touches);
-			pinchStartZoom = userZoom;
-			const rect = svgEl.getBoundingClientRect();
-			const center = getTouchCenter(event.touches);
-			pinchCenter = {
-				x: center.x - rect.left - rect.width / 2 - fitOffset.x,
-				y: center.y - rect.top - rect.height / 2 - fitOffset.y
-			};
-			pinchLastCenter = center;
+			view.pinchStart(event.touches);
 		}
 	}
 
@@ -1911,28 +1796,11 @@
 	function handleTouchMove(event: TouchEvent) {
 		// (No preventDefault: Svelte registers touch handlers as passive, and the svg's
 		// touch-action: none already keeps the browser from scrolling or zooming the page.)
-		if (event.touches.length === 2 && pinchStartDistance > 0) {
-			const currentDistance = getTouchDistance(event.touches);
-			const scale = currentDistance / pinchStartDistance;
-			const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchStartZoom * scale));
-			// Two fingers also pan: follow the drift of their midpoint.
-			const center = getTouchCenter(event.touches);
-			let next = {
-				x: userPanOffset.x - (center.x - pinchLastCenter.x),
-				y: userPanOffset.y - (center.y - pinchLastCenter.y)
-			};
-			pinchLastCenter = center;
-			if (newZoom !== userZoom) {
-				const zoomDiff = 1 / userZoom - 1 / newZoom;
-				userZoom = newZoom;
-				next = { x: next.x + pinchCenter.x * zoomDiff, y: next.y + pinchCenter.y * zoomDiff };
-			}
-			userPanOffset = clampPanOffset(next);
-		}
+		view.pinchMove(event.touches);
 	}
 
 	function handleTouchEnd(event: TouchEvent) {
-		if (event.touches.length < 2) pinchStartDistance = 0;
+		if (event.touches.length < 2) view.pinchEnd();
 		// touchend always reaches the element the touch started on, so this is the reliable
 		// place to notice that the whole gesture is over.
 		if (event.touches.length === 0) {
@@ -2030,7 +1898,7 @@
 			id: e.pointerId,
 			startX: e.clientX,
 			startY: e.clientY,
-			startPan: { x: userPanOffset.x, y: userPanOffset.y },
+			startPan: { x: view.pan.x, y: view.pan.y },
 			moved: false
 		};
 		try {
@@ -2354,7 +2222,7 @@
 			if (!panPointer.moved && dx * dx + dy * dy < PAN_TAP_SLOP * PAN_TAP_SLOP) return;
 			panPointer.moved = true;
 			// Camera-style offset: the content follows the finger.
-			userPanOffset = clampPanOffset({ x: panPointer.startPan.x - dx, y: panPointer.startPan.y - dy });
+			view.pan = view.clampPan({ x: panPointer.startPan.x - dx, y: panPointer.startPan.y - dy });
 			return;
 		}
 		if (multiTouch) return;
@@ -2951,12 +2819,12 @@
 			if (!rect) return;
 			const px = Math.max(100, Math.min(rect.width, rect.height));
 			measuredSize = px;
-			canvasBox = { width: rect.width, height: rect.height };
+			view.canvasBox = { width: rect.width, height: rect.height };
 			// Both are read here rather than from the observer's entries: the band's
 			// offset only means anything against the surface it sits in, and the two
 			// can be resized by the same layout change (collapsing the panel).
 			const band = fitBandEl?.getBoundingClientRect?.();
-			fitBandRect =
+			view.fitBand =
 				band && band.width > 0 && band.height > 0
 					? {
 							left: band.left - rect.left,
@@ -3295,7 +3163,7 @@
 						role="application"
 						aria-label={tr('editorCanvasLabel')}
 						style:cursor={hoverFingerId ? 'crosshair' : 'default'}
-					onwheel={handleWheel}
+					onwheel={(e) => view.wheel(e)}
 					ontouchstart={handleTouchStart}
 					ontouchmove={handleTouchMove}
 					ontouchend={handleTouchEnd}
@@ -3309,7 +3177,7 @@
 					xmlns="http://www.w3.org/2000/svg"
 				>
 					{#if weaveData}
-						<g transform={viewTransform} id="heart-view-{componentId}" class="heart-view">
+						<g transform={view.transform} id="heart-view-{componentId}" class="heart-view">
 							<g bind:this={rotatedGroup} transform={rotationTransform}>
 								<defs>
 									<filter id="heart-shadow-{componentId}" x="-50%" y="-50%" width="200%" height="200%">
