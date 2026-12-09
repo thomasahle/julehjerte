@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { onMount, tick, untrack, type Component, type Snippet } from 'svelte';
-	import type { IconProps } from '$lib/components/icons/types';
-	import { Separator } from '$lib/components/ui/separator';
-	import { Tooltip, TooltipContent, TooltipPortal, TooltipProvider, TooltipTrigger } from '$lib/components/ui/tooltip';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
+	import ToolRail, { type RailGroup } from '$lib/components/editor/ToolRail.svelte';
+	import { TooltipProvider } from '$lib/components/ui/tooltip';
 	import {
 		ChevronRightIcon,
 		CloseIcon,
@@ -3105,6 +3104,119 @@
 		return () => window.removeEventListener('resize', updateMobileLayout);
 	});
 
+	// The tool rail's buttons, group by group. A disabled tool says in its tooltip what to select first.
+	const railGroups = $derived.by((): RailGroup[] => {
+		const typeHint = tr(tileCornersChosen ? 'patternTileCornerTypeHint' : 'editorSelectPointHint');
+		const noType = !validAnchors.length || tileCornersChosen;
+		return [
+			{
+				name: 'history',
+				label: tr('editorHistory'),
+				tools: [
+					{ label: tr('editorUndo'), tip: tr('editorUndoHint'), icon: UndoIcon, onclick: undo, disabled: !canUndo },
+					{ label: tr('editorRedo'), tip: tr('editorRedoHint'), icon: RedoIcon, onclick: redo, disabled: !canRedo }
+				]
+			},
+			{
+				name: 'edit',
+				label: tr('editorEdit'),
+				tools: [
+					{
+						label: tr('editorInsertNode'),
+						tip: tr('editorInsertNodeHint'),
+						disabledHint: tr('editorSelectAdjacentPointsHint'),
+						icon: NodeAddIcon,
+						onclick: insertNodeBetweenSelectedAnchors,
+						disabled: !canInsertNode
+					},
+					{
+						label: tr('editorDeleteNode'),
+						tip: tr('editorDeleteNodeHint'),
+						disabledHint: tr('editorSelectInteriorPointHint'),
+						icon: TrashIcon,
+						onclick: deleteSelectedAnchors,
+						disabled: !canDeleteNode
+					}
+				]
+			},
+			{
+				name: 'node-type',
+				label: tr('editorNodeType'),
+				tools: [
+					{
+						label: tr('editorCornerNode'),
+						tip: tr('editorCornerNodeHint'),
+						disabledHint: typeHint,
+						icon: NodeCornerIcon,
+						iconSize: 24,
+						onclick: () => setSelectedAnchorsNodeType('corner'),
+						disabled: noType,
+						pressed: nodeTypeSelected === 'corner'
+					},
+					{
+						label: tr('editorSmoothNode'),
+						tip: tr('editorSmoothNodeHint'),
+						disabledHint: typeHint,
+						icon: NodeSmoothIcon,
+						iconSize: 24,
+						onclick: () => setSelectedAnchorsNodeType('smooth'),
+						disabled: noType,
+						pressed: nodeTypeSelected === 'smooth'
+					},
+					{
+						label: tr('editorSymmetricNode'),
+						tip: tr('editorSymmetricNodeHint'),
+						disabledHint: typeHint,
+						icon: NodeSymmetricIcon,
+						iconSize: 24,
+						onclick: () => {
+							makeSelectedAnchorsCurved();
+							setSelectedAnchorsNodeType('symmetric');
+						},
+						disabled: noType,
+						pressed: nodeTypeSelected === 'symmetric'
+					},
+					{
+						label: tr('editorCurveNode'),
+						tip: tr('editorCurveNodeHint'),
+						disabledHint: typeHint,
+						icon: NodeCurveIcon,
+						iconSize: 24,
+						onclick: makeSelectedAnchorsCurved,
+						disabled: noType
+					}
+				]
+			},
+			{
+				name: 'convert',
+				label: tr('editorConvert'),
+				tools: [
+					{
+						label: tr('editorStraightSegment'),
+						tip: tr('editorStraightSegmentHint'),
+						disabledHint: tr('editorSelectSegmentHint'),
+						icon: SegmentLineIcon,
+						onclick: makeSelectedSegmentsStraight,
+						disabled: !canMakeSegmentsStraight
+					},
+					{
+						label: tr('editorCurvedSegment'),
+						tip: tr('editorCurvedSegmentHint'),
+						disabledHint: tr('editorSelectSegmentHint'),
+						icon: SegmentCurveIcon,
+						onclick: makeSelectedSegmentsCurved,
+						disabled: !canMakeSegmentsCurved
+					}
+				]
+			},
+			{
+				name: 'view',
+				label: tr('editorFitView'),
+				tools: [{ label: tr('editorFitView'), tip: tr('editorFitViewHint'), icon: FitIcon, onclick: fitView }]
+			}
+		];
+	});
+
 </script>
 
 	<!-- The line above the heart (`canvasHint`). With nothing chosen in the Normal tab it also offers a
@@ -3142,70 +3254,6 @@
 
 {#snippet hintLine()}
 		{tr(canvasHint)}{#if canvasHint === 'hintNothing'}&nbsp;· {tr('hintFigure')} <a class="hint-link" href={generatorHref(lang, 'figure')}>{tr('hintFigureLink')}</a>{/if}
-	{/snippet}
-
-	<!--
-		One tool-rail button: a 44px icon button with a tooltip (DESIGN.md §7).
-		`pressed` turns it into a toggle (the three node types). Disabled buttons use
-		a focusable wrapper; enabled buttons are the trigger so keyboard focus opens it.
-	-->
-	{#snippet toolButton(o: {
-		label: string;
-		tip: string;
-		disabledHint?: string;
-		icon: Component<IconProps>;
-		iconSize?: number;
-		onclick: () => void;
-		disabled?: boolean;
-		pressed?: boolean;
-	})}
-		{@const Icon = o.icon}
-		<Tooltip>
-			<TooltipTrigger onclick={o.disabled ? undefined : o.onclick}>
-				{#snippet child({ props })}
-					{#if o.disabled}
-						<span class="tooltip-wrapper" {...props}>
-							<button
-								type="button"
-								class="tool-btn"
-								aria-label={o.label}
-								aria-describedby={typeof props['aria-describedby'] === 'string' ? props['aria-describedby'] : undefined}
-								aria-pressed={o.pressed === undefined ? undefined : o.pressed}
-								disabled
-							>
-								<Icon size={o.iconSize ?? 20} />
-							</button>
-						</span>
-					{:else}
-						<button
-							{...props}
-							type="button"
-							class="tool-btn"
-							class:active={o.pressed}
-							aria-label={o.label}
-							aria-pressed={o.pressed === undefined ? undefined : o.pressed}
-						>
-							<Icon size={o.iconSize ?? 20} />
-						</button>
-					{/if}
-				{/snippet}
-			</TooltipTrigger>
-			<!-- Keep the explanation above canvas notices and out of the toolbar's clipping. -->
-			<TooltipPortal>
-				<TooltipContent
-					side={isMobileLayout ? 'bottom' : 'right'}
-					sideOffset={8}
-					collisionPadding={8}
-					class="max-w-[min(18rem,calc(100vw-1rem))] px-3 py-2 text-left leading-snug"
-				>
-					<strong class="block font-semibold">{o.label}</strong>
-					<span class="mt-1 block">{o.tip}</span>
-					{#if o.disabled && o.disabledHint}
-						<span class="mt-2 block font-medium">{o.disabledHint}</span>
-					{/if}
-				</TooltipContent>
-			</TooltipPortal>
-		</Tooltip>
 	{/snippet}
 
 	<TooltipProvider delayDuration={250}>
@@ -3628,109 +3676,7 @@
 				</div>
 				</div>
 
-				<!-- Tool rail. Every tool stays an icon button with a tooltip; nothing is
-				     removed and no labels are printed under the icons (DESIGN.md §7). -->
-				<div class="segment-controls" class:floating={fullPage} aria-label={tr('editorCurveTools')}>
-					<div class="history-controls" aria-label={tr('editorHistory')}>
-						{@render toolButton({ label: tr('editorUndo'), tip: tr('editorUndoHint'), icon: UndoIcon, onclick: undo, disabled: !canUndo })}
-						{@render toolButton({ label: tr('editorRedo'), tip: tr('editorRedoHint'), icon: RedoIcon, onclick: redo, disabled: !canRedo })}
-					</div>
-					<div class="toolbar-separator" aria-hidden="true">
-						<Separator orientation={isMobileLayout ? 'vertical' : 'horizontal'} class={isMobileLayout ? 'h-6' : undefined} decorative />
-					</div>
-					<div class="edit-controls" aria-label={tr('editorEdit')}>
-						{@render toolButton({
-							label: tr('editorInsertNode'),
-							tip: tr('editorInsertNodeHint'),
-							disabledHint: tr('editorSelectAdjacentPointsHint'),
-							icon: NodeAddIcon,
-							onclick: insertNodeBetweenSelectedAnchors,
-							disabled: !canInsertNode
-						})}
-						{@render toolButton({
-							label: tr('editorDeleteNode'),
-							tip: tr('editorDeleteNodeHint'),
-							disabledHint: tr('editorSelectInteriorPointHint'),
-							icon: TrashIcon,
-							onclick: deleteSelectedAnchors,
-							disabled: !canDeleteNode
-						})}
-					</div>
-					<div class="toolbar-separator" aria-hidden="true">
-						<Separator orientation={isMobileLayout ? 'vertical' : 'horizontal'} class={isMobileLayout ? 'h-6' : undefined} decorative />
-					</div>
-					<div class="node-type-controls" aria-label={tr('editorNodeType')}>
-						{@render toolButton({
-							label: tr('editorCornerNode'),
-							tip: tr('editorCornerNodeHint'),
-							disabledHint: tr(tileCornersChosen ? 'patternTileCornerTypeHint' : 'editorSelectPointHint'),
-							icon: NodeCornerIcon,
-							iconSize: 24,
-							onclick: () => setSelectedAnchorsNodeType('corner'),
-							disabled: !validAnchors.length || tileCornersChosen,
-							pressed: nodeTypeSelected === 'corner'
-						})}
-						{@render toolButton({
-							label: tr('editorSmoothNode'),
-							tip: tr('editorSmoothNodeHint'),
-							disabledHint: tr(tileCornersChosen ? 'patternTileCornerTypeHint' : 'editorSelectPointHint'),
-							icon: NodeSmoothIcon,
-							iconSize: 24,
-							onclick: () => setSelectedAnchorsNodeType('smooth'),
-							disabled: !validAnchors.length || tileCornersChosen,
-							pressed: nodeTypeSelected === 'smooth'
-						})}
-						{@render toolButton({
-							label: tr('editorSymmetricNode'),
-							tip: tr('editorSymmetricNodeHint'),
-							disabledHint: tr(tileCornersChosen ? 'patternTileCornerTypeHint' : 'editorSelectPointHint'),
-							icon: NodeSymmetricIcon,
-							iconSize: 24,
-							onclick: () => {
-								makeSelectedAnchorsCurved();
-								setSelectedAnchorsNodeType('symmetric');
-							},
-							disabled: !validAnchors.length || tileCornersChosen,
-							pressed: nodeTypeSelected === 'symmetric'
-						})}
-						{@render toolButton({
-							label: tr('editorCurveNode'),
-							tip: tr('editorCurveNodeHint'),
-							disabledHint: tr(tileCornersChosen ? 'patternTileCornerTypeHint' : 'editorSelectPointHint'),
-							icon: NodeCurveIcon,
-							iconSize: 24,
-							onclick: makeSelectedAnchorsCurved,
-							disabled: !validAnchors.length || tileCornersChosen
-						})}
-					</div>
-					<div class="toolbar-separator" aria-hidden="true">
-						<Separator orientation={isMobileLayout ? 'vertical' : 'horizontal'} class={isMobileLayout ? 'h-6' : undefined} decorative />
-					</div>
-					<div class="convert-controls" aria-label={tr('editorConvert')}>
-						{@render toolButton({
-							label: tr('editorStraightSegment'),
-							tip: tr('editorStraightSegmentHint'),
-							disabledHint: tr('editorSelectSegmentHint'),
-							icon: SegmentLineIcon,
-							onclick: makeSelectedSegmentsStraight,
-							disabled: !canMakeSegmentsStraight
-						})}
-						{@render toolButton({
-							label: tr('editorCurvedSegment'),
-							tip: tr('editorCurvedSegmentHint'),
-							disabledHint: tr('editorSelectSegmentHint'),
-							icon: SegmentCurveIcon,
-							onclick: makeSelectedSegmentsCurved,
-							disabled: !canMakeSegmentsCurved
-						})}
-					</div>
-					<div class="toolbar-separator view-separator" aria-hidden="true">
-						<Separator orientation={isMobileLayout ? 'vertical' : 'horizontal'} class={isMobileLayout ? 'h-6' : undefined} decorative />
-					</div>
-					<div class="view-controls" aria-label={tr('editorFitView')}>
-						{@render toolButton({ label: tr('editorFitView'), tip: tr('editorFitViewHint'), icon: FitIcon, onclick: fitView })}
-					</div>
-				</div>
+				<ToolRail groups={railGroups} label={tr('editorCurveTools')} floating={fullPage} mobile={isMobileLayout} />
 
 				<!-- The 340px panel. Symmetri (with Tegning and Striber in it) belongs to the editor itself;
 				     the route adds Handlinger through `panelExtra`. -->
@@ -4109,90 +4055,6 @@
 		  phones, so neither component can own them. What is left here and in the
 		  media queries below is how *this* column positions them.
 		*/
-		.segment-controls {
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-			align-items: center;
-			background: var(--white);
-			padding: 6px;
-			border: 1px solid var(--line);
-			border-radius: 12px;
-			box-shadow: var(--shadow-panel);
-			position: absolute;
-			left: 32px;
-			top: 50%;
-			transform: translateY(-50%);
-			z-index: 20;
-		}
-
-		.paper-heart.fullPage .segment-controls.floating {
-			position: absolute;
-		}
-
-		.history-controls,
-		.edit-controls,
-		.node-type-controls,
-		.convert-controls,
-		.view-controls {
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			gap: 2px;
-		}
-
-		/* Every tool is a 44px icon button with a tooltip — no labels under the icons. */
-		.tool-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 44px;
-			height: 44px;
-			padding: 0;
-			border: none;
-			border-radius: 10px;
-			background: transparent;
-			color: var(--green);
-			cursor: pointer;
-			transition: background-color 0.15s, color 0.15s;
-		}
-
-		.tool-btn:hover:not(:disabled):not(.active) {
-			background: var(--cream2);
-		}
-
-		.tool-btn.active {
-			background: var(--green);
-			color: var(--white);
-		}
-
-		.node-type-controls {
-			--node-icon-accent: var(--red);
-		}
-
-		.node-type-controls .tool-btn.active {
-			--node-icon-accent: var(--gold);
-		}
-
-		.tool-btn:disabled {
-			opacity: 0.35;
-			cursor: not-allowed;
-		}
-
-		.toolbar-separator {
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			width: 100%;
-			margin: 4px 0;
-			padding: 0 6px;
-			box-sizing: border-box;
-		}
-
-		.toolbar-separator :global([data-separator]) {
-			background-color: var(--line);
-		}
-
 		/* Small pill button used by "Skjul panel" and "Byt". */
 		.panel-button {
 			display: inline-flex;
@@ -4249,10 +4111,6 @@
 
 		.panel-tab :global(svg) {
 			transform: rotate(180deg);
-		}
-
-		.tooltip-wrapper {
-			display: inline-flex;
 		}
 
 		/* ------------------------------------------------------------------
@@ -4332,13 +4190,6 @@
 				bottom: 16px;
 				left: var(--editor-rail-inset);
 				right: var(--editor-panel-inset);
-			}
-
-			/* z-index 26: the rail and the panel float over the canvas chrome (22),
-			   which shares the same full-size canvas; only the notices (27) sit higher. */
-			.paper-heart.fullPage .segment-controls.floating {
-				left: 24px;
-				z-index: 26;
 			}
 
 			/* The column scrolls, so it also clips: the 16px padding is what keeps the
@@ -4438,38 +4289,6 @@
 				max-width: calc(100% - 32px);
 			}
 
-			.segment-controls {
-				position: static;
-				transform: none;
-				flex-direction: row;
-				flex-wrap: nowrap;
-				overflow-x: auto;
-				justify-content: flex-start;
-				order: -1;
-				padding: 0.5rem 0.75rem;
-				border-radius: 999px;
-				width: 100%;
-				box-sizing: border-box;
-				scrollbar-width: none;
-			}
-
-			.paper-heart.fullPage .segment-controls.floating {
-				position: static;
-				align-self: stretch;
-				width: auto;
-				margin: 0 16px;
-				transform: none;
-				order: -1;
-			}
-
-			.segment-controls::-webkit-scrollbar {
-				display: none;
-			}
-
-			.segment-controls > * {
-				flex-shrink: 0;
-			}
-
 			.right-panel {
 				position: absolute;
 				left: 16px;
@@ -4510,28 +4329,6 @@
 				display: none;
 			}
 
-			.history-controls,
-			.edit-controls,
-			.node-type-controls,
-			.convert-controls,
-			.view-controls {
-				flex-direction: row;
-			}
-
-			.toolbar-separator {
-				width: auto;
-				height: auto;
-			}
-
-			/* !important beats the Tailwind utilities the shadcn Separator sets on
-			   itself; it has no class hook of its own to target. */
-			.toolbar-separator :global([data-separator]) {
-				width: 1px !important;
-				min-width: 1px !important;
-				max-width: 1px !important;
-				height: 24px !important;
-			}
-
 			/* The three !importants below beat the inline width/height
 			   updateCanvasSize() writes on .canvas-wrapper for the desktop layout. */
 			.paper-heart .canvas-wrapper {
@@ -4554,28 +4351,6 @@
 
 		/* Narrow phones: wrap the toolbar, stack the bottom panels, and keep everything inside the viewport. */
 		@media (max-width: 599px) {
-			.segment-controls {
-				flex-wrap: wrap;
-				justify-content: center;
-				overflow: visible;
-				gap: 0.25rem 0.75rem;
-				border-radius: 16px;
-			}
-
-			.toolbar-separator {
-				display: none;
-			}
-
-			/* Keep the view tool with the rest instead of alone on the second row. */
-			.view-controls {
-				order: 1;
-			}
-
-			/* Balance the two rows: history, edit and convert on the first, node types on the second. */
-			.node-type-controls {
-				order: 1;
-			}
-
 			/* One column: Symmetri, then Tegning as wide (the colours that once sat beside it are in the
 			   header now), with room under them before the canvas ends. */
 			.right-panel {
