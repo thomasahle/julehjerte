@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import ToolRail, { type RailGroup } from '$lib/components/editor/ToolRail.svelte';
+	import SelectedCutLayer from '$lib/components/editor/SelectedCutLayer.svelte';
+	import type { SpecialNode } from '$lib/pattern/editorBridge';
 	import { TooltipProvider } from '$lib/components/ui/tooltip';
 	import {
 		ChevronRightIcon,
@@ -913,6 +915,14 @@
 	}
 	/** What the line above the heart says a black point chosen does, for the chosen rule. */
 	let escherFrameChip = $derived<TranslationKey | null>(patternTile && escher ? escher.frameChip(patternTile) : null);
+
+	// What a point the tile places says when hovered: what dragging it does.
+	function specialNodeTitle(node: SpecialNode): string {
+		if (node === 'corner') return tr('patternPointCorner');
+		if (node === 'joint') return tr('patternPointJoint');
+		if (node === 'slide') return tr('patternEdgeSlide');
+		return tr(escherFrameChip ?? 'patternPointStretch');
+	}
 
 	function deriveSymmetryOverrides(primary: Finger): Map<string, Finger> {
 		if (patternRule !== 'off') return derivePatternOverrides(primary);
@@ -3426,193 +3436,19 @@
 									{/if}
 
 									{#if selectedFinger}
-										{@const segs = selectedFinger.segments}
-										{@const n = segs.length}
-										{@const selectedHasIssues = issueFingerIds.has(selectedFinger.id)}
-
-										{#if selectedSegs.length}
-											{#each selectedSegs as segIdx (selectedFinger.id + ':seg:' + segIdx)}
-												{@const seg = segs[segIdx]}
-												{#if seg}
-													<path
-														d={segmentsToPathData([seg])}
-														fill="none"
-														stroke={selectedHasIssues ? '#ff0000' : '#111'}
-														stroke-width="4"
-														stroke-linecap="round"
-														stroke-linejoin="round"
-														vector-effect="non-scaling-stroke"
-														pointer-events="none"
-													/>
-												{/if}
-											{/each}
-										{/if}
-
-										{#each visibleAnchorsSorted as idx (selectedFinger.id + ':vis:' + idx)}
-											{#if idx === 0}
-												{@const seg = segs[0]}
-												{#if seg && !isHandleCollapsed(seg.p1, seg.p0)}
-													<line
-														x1={seg.p0.x}
-														y1={seg.p0.y}
-														x2={seg.p1.x}
-														y2={seg.p1.y}
-														stroke="#666"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														pointer-events="none"
-													/>
-													<!-- svelte-ignore a11y_no_static_element_interactions -->
-													<circle
-														cx={seg.p1.x}
-														cy={seg.p1.y}
-														r={5 * curveUiScale}
-														fill="#eee"
-														stroke="#111"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														style="cursor: pointer"
-														data-grab-segment={0}
-														data-grab-handle="p1"
-														onpointerdown={(e) => handleHandlePointerDown(e, selectedFinger.id, 0, 'p1')}
-													/>
-												{/if}
-											{:else if idx === n}
-												{@const seg = segs[n - 1]}
-												{#if seg && !isHandleCollapsed(seg.p2, seg.p3)}
-													<line
-														x1={seg.p3.x}
-														y1={seg.p3.y}
-														x2={seg.p2.x}
-														y2={seg.p2.y}
-														stroke="#666"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														pointer-events="none"
-													/>
-													<!-- svelte-ignore a11y_no_static_element_interactions -->
-													<circle
-														cx={seg.p2.x}
-														cy={seg.p2.y}
-														r={5 * curveUiScale}
-														fill="#eee"
-														stroke="#111"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														style="cursor: pointer"
-														data-grab-segment={n - 1}
-														data-grab-handle="p2"
-														onpointerdown={(e) => handleHandlePointerDown(e, selectedFinger.id, n - 1, 'p2')}
-													/>
-												{/if}
-											{:else}
-												{@const prev = segs[idx - 1]}
-												{@const next = segs[idx]}
-												{#if prev && !isHandleCollapsed(prev.p2, prev.p3)}
-													<line
-														x1={prev.p3.x}
-														y1={prev.p3.y}
-														x2={prev.p2.x}
-														y2={prev.p2.y}
-														stroke="#666"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														pointer-events="none"
-													/>
-													<!-- svelte-ignore a11y_no_static_element_interactions -->
-													<circle
-														cx={prev.p2.x}
-														cy={prev.p2.y}
-														r={5 * curveUiScale}
-														fill="#eee"
-														stroke="#111"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														style="cursor: pointer"
-														data-grab-segment={idx - 1}
-														data-grab-handle="p2"
-														onpointerdown={(e) => handleHandlePointerDown(e, selectedFinger.id, idx - 1, 'p2')}
-													/>
-												{/if}
-												{#if next && !isHandleCollapsed(next.p1, next.p0)}
-													<line
-														x1={next.p0.x}
-														y1={next.p0.y}
-														x2={next.p1.x}
-														y2={next.p1.y}
-														stroke="#666"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														pointer-events="none"
-													/>
-													<!-- svelte-ignore a11y_no_static_element_interactions -->
-													<circle
-														cx={next.p1.x}
-														cy={next.p1.y}
-														r={5 * curveUiScale}
-														fill="#eee"
-														stroke="#111"
-														stroke-width="1"
-														vector-effect="non-scaling-stroke"
-														style="cursor: pointer"
-														data-grab-segment={idx}
-														data-grab-handle="p1"
-														onpointerdown={(e) => handleHandlePointerDown(e, selectedFinger.id, idx, 'p1')}
-													/>
-												{/if}
-											{/if}
-										{/each}
-
-										{#each getAnchorPositions(segs) as a, aIdx (selectedFinger.id + ':a:' + aIdx)}
-											{@const s = 10 * curveUiScale}
-											{@const special = patternNodes?.get(aIdx)}
-											{@const black = !!special && special !== 'slide'}
-											{@const selected = selectedAnchors.includes(aIdx)}
-											{@const turned =
-												aIdx !== 0 &&
-												aIdx !== n &&
-												(getAnchorNodeType(selectedFinger, aIdx) === 'smooth' || getAnchorNodeType(selectedFinger, aIdx) === 'symmetric')
-													? `rotate(45 ${a.x} ${a.y})`
-													: ''}
-											{#if black && selected}
-												<!-- A black point chosen stays black, ringed in the selection's yellow: yellow all
-												     through, it looked like a node of the curve. -->
-												{@const ring = s + 6 * curveUiScale}
-												<rect
-													x={a.x - ring / 2}
-													y={a.y - ring / 2}
-													width={ring}
-													height={ring}
-													rx={special === 'corner' ? ring / 2 : 0}
-													fill="#ffcc00"
-													stroke="#111"
-													stroke-width="1"
-													vector-effect="non-scaling-stroke"
-													transform={turned}
-													pointer-events="none"
-												/>
-											{/if}
-											<!-- svelte-ignore a11y_no_static_element_interactions -->
-											<!-- A corner the type lets move is round, so that it does not pass for a black point that sizes the tiles. -->
-											<rect
-												x={a.x - s / 2}
-												y={a.y - s / 2}
-												width={s}
-												height={s}
-												rx={special === 'corner' ? s / 2 : 0}
-												fill={black ? '#1e2a25' : selected ? '#ffcc00' : '#fff'}
-												stroke="#111"
-												stroke-width="1"
-												vector-effect="non-scaling-stroke"
-												transform={turned}
-												style="cursor: {black ? 'move' : 'pointer'}"
-												data-grab-anchor={aIdx}
-												onpointerdown={(e) => handleAnchorPointerDown(e, selectedFinger.id, aIdx)}
-											>
-												<!-- A black point is no node of the curve: hovered, it says what dragging it does. -->
-												{#if special === 'corner'}<title>{tr('patternPointCorner')}</title>{:else if special === 'joint'}<title>{tr('patternPointJoint')}</title>{:else if black}<title>{tr(escherFrameChip ?? 'patternPointStretch')}</title>{:else if special === 'slide'}<title>{tr('patternEdgeSlide')}</title>{/if}
-											</rect>
-										{/each}
+										{@const cutId = selectedFinger.id}
+										<SelectedCutLayer
+											finger={selectedFinger}
+											hasIssues={issueFingerIds.has(cutId)}
+											selectedSegments={selectedSegs}
+											{selectedAnchors}
+											handleAnchors={visibleAnchorsSorted}
+											specialNodes={patternNodes}
+											scale={curveUiScale}
+											titleFor={specialNodeTitle}
+											onAnchorDown={(e, anchor) => handleAnchorPointerDown(e, cutId, anchor)}
+											onHandleDown={(e, segment, handle) => handleHandlePointerDown(e, cutId, segment, handle)}
+										/>
 									{/if}
 							</g>
 						</g>
