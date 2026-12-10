@@ -1486,7 +1486,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	if (unseen) return asOwnImage(given).heart;
 	// The heart the cuts are drawn anew from, and its cuts worth drawing anew, found once; each way there drops
 	// from its own list what it could not keep.
-	let start = given, first = cutsOf(start.edges);
+	const start = given, first = cutsOf(start.edges);
 	// The cuts drawn anew one way: `weighed`, a heart is kept where it weighs less (`lighter`), else where no measure
 	// of it is worse (`noWorse`).
 	const pass = (weighed: boolean): Drawn => {
@@ -1775,28 +1775,19 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		const straight = widened(from), bent = onward(straight, true);
 		return bent === straight ? straight : widened(bent);
 	};
-	const finished = (from: Drawn): Drawn => {
-		start = from;
-		first = from === given ? first : cutsOf(from.edges);
-		const measured = pass(false), together = pass(true);
-		return wider(onward(fewer(better(together, measured) ? together : measured)));
-	};
-	const plain = finished(given);
+	const measured = pass(false), together = pass(true);
+	const plain = wider(onward(fewer(better(together, measured) ? together : measured)));
 	if (shares(plain)) return plain.heart;
 	// One template last, where that heart needs two and its picture is its own mirror image: the finished heart's
-	// cuts made their own image, the paper widened once more; or, where that cannot be kept, the heart's cuts as
-	// they were given made their own image and drawn anew from there, every cut with its image. Either is held to
-	// the finished heart (`asGood`): made its own image from the start, a polar star on seven strips at 80% ended
-	// with four pieces hanging by under 2 mm where the heart of two templates had none.
+	// cuts made their own image, held to that heart (`asGood`), and the paper widened once more. (Made its own
+	// image from the start, a polar star on seven strips at 80% ended with four pieces hanging by under 2 mm where
+	// the heart of two templates had none. And the cuts as given made their own image where the finished heart's
+	// could not be, then finished anew, gave one heart of 77 its one template, a flower in Tern i spidserne at
+	// 50%, for a second finishing wherever it was tried: a house on nine strips took 20 s for 12, refused.)
 	const late = asOwnImage(plain);
-	if (late !== plain) {
-		const wide = wider(late);
-		return (shares(wide) && asGood(wide, plain) ? wide : late).heart;
-	}
-	const early = asOwnImage(given);
-	if (early === given) return plain.heart;
-	const drawn = finished(early);
-	return (shares(drawn) && asGood(drawn, plain) ? drawn : plain).heart;
+	if (late === plain) return plain.heart;
+	const wide = wider(late);
+	return (shares(wide) && asGood(wide, plain) ? wide : late).heart;
 }
 
 /** A sunburst's border round its circle's figure (see `borderedSunburst`), and round the figure's mirror
