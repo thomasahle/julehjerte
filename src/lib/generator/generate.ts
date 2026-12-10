@@ -2185,8 +2185,18 @@ export function generate(request: GeneratorRequest): GeneratorResult {
  * heart is made (its design keeps only `sharedFits`, see `madeFrom`). */
 let fits: ReturnType<typeof createExactCurveFitter> | undefined;
 const FITS_KEPT = 1024;
-const sharedFits: ReturnType<typeof createExactCurveFitter> = (segments, tolerance) =>
-	(fits ?? simplifyCubicChain)(segments, tolerance);
+const sharedFits: ReturnType<typeof createExactCurveFitter> = (segments, tolerance) => {
+	if (!fits || segments.length <= 1) return (fits ?? simplifyCubicChain)(segments, tolerance);
+	// A run and its mirror image across the heart's middle (x and y traded: the other lobe's, where the lobes
+	// share a template) are fitted once, as whichever of the two starts nearer the y axis: the fit of the image is
+	// the image of the fit to the last bit (the fitter treats the axes alike), and half a symmetric heart's runs
+	// are images of the other half's.
+	const flip = (p: Vec): Vec => ({ x: p.y, y: p.x });
+	const flipped = (chain: typeof segments) => chain.map(s => ({ p0: flip(s.p0), p1: flip(s.p1), p2: flip(s.p2), p3: flip(s.p3) }));
+	let across = false;
+	order: for (const s of segments) for (const p of [s.p0, s.p1, s.p2, s.p3]) if (p.x !== p.y) { across = p.x > p.y; break order; }
+	return across ? flipped(fits(flipped(segments), tolerance)) : fits(segments, tolerance);
+};
 /** Small motifs of a motif drawn a hair off its own mirror image are made as
  * that image's mean too (see `mirrorMean`), and the heart the page ranks
  * better kept (`betterCuts`, each on its own picture): woven so, the motif

@@ -345,9 +345,12 @@ describe('complete motif frames', () => {
   const result = generate({ mode: 'figure', name: 'Star', contours: star.contours as Ring[], colors, style: 'corners', scale: 1 });
   expect(result.hardToCut).toBeUndefined();
  });
+ const LATE = new Set(['star layers', 'tree layers', 'snowflake fitted']);
  for (const style of ['fitted', 'corners', 'layers'] as const) {
   for (const [name, motif] of Object.entries(examples)) {
-   (name === 'star' && style === 'layers' ? slow : it)(`constructs ${name} with ${style} using validated open cuts`, () => {
+   // (Three of them made in the slow suite: a figure that is its own mirror image is drawn anew from either
+   // half for one template, and the build's machine took these to within a second and a half of its limit.)
+   (LATE.has(`${name} ${style}`) ? slow : it)(`constructs ${name} with ${style} using validated open cuts`, () => {
     const { design } = generate({ mode: 'figure', name, contours: motif.contours as Ring[], colors, style });
     const strips = style === 'fitted' ? 5 : style === 'corners' ? 6 : 7;
     expect(design.gridSize).toEqual({ x: strips, y: strips });
@@ -387,7 +390,8 @@ describe('complete motif frames', () => {
   expect(design.gridSize).toEqual({ x: 7, y: 7 });
   expect(design).not.toHaveProperty('rightCutouts');
  });
- it('builds the layered female-symbol reference with nested invisible cuts', () => {
+ // (In the slow suite: its own mirror image too, see LATE above.)
+ slow('builds the layered female-symbol reference with nested invisible cuts', () => {
   const { design } = generate({ mode: 'figure', name: 'Female', contours: female.contours as Ring[], colors, style: 'layers' });
   expect(design.gridSize).toEqual({ x: 7, y: 7 });
  });
