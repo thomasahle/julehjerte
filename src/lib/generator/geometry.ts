@@ -1217,7 +1217,7 @@ function contourMotif(
 		const turn = (i: number) => (Math.atan2(gates[i][1] - middle[1], gates[i][0] - middle[0]) - Math.atan2(c[1] - middle[1], c[0] - middle[0]) + 4 * Math.PI) % (2 * Math.PI);
 		const j = options.islandRank
 			? [...bridgePorts].sort((a, b) => distance(c, gates[a]) - distance(c, gates[b]))[options.islandRank % bridgePorts.length]
-			: options.around ? near.filter(i => distance(c, gates[i]) < distance(c, gates[nearest]) * 1.01).reduce((best, i) => turn(i) < turn(best) ? i : best)
+			: options.around ? near.filter(i => distance(c, gates[i]) <= distance(c, gates[nearest]) * 1.01).reduce((best, i) => turn(i) < turn(best) ? i : best)
 			: nearest;
 		extras[j].push(node);
 	}
