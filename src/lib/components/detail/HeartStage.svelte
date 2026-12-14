@@ -22,6 +22,9 @@
   The thumbnails are real <button>s with aria-pressed, so the view can be swapped
   from the keyboard.
 
+  The address names the view shown (`#film`, `#template`, `#photo`; none for the
+  first view), so a link opens the heart on it: $lib/utils/stageLink.
+
   Every PaperHeartSVG on the page needs its own id prefix (its clip path is named
   after it), hence `idPrefix`: the stage heart uses "stage-<id>" and the
   thumbnail "thumb-<id>".
@@ -48,6 +51,8 @@
 	import { smallSrcset } from '$lib/smallImages';
 	import { preloadWeaveFilm, type WeaveFilmEntry } from '$lib/weave/film';
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { hashWithStageView, stageViewFromHash } from '$lib/utils/stageLink';
 	import { CameraIcon, CloseIcon } from '$lib/components/icons';
 	import { PHOTO_MAIL, PHOTO_MAIL_READY, loadMyPhotos, photoMailHref, removeMyPhoto, saveMyPhoto, shouldSuggestMail } from '$lib/myPhotos';
 
@@ -115,7 +120,51 @@
 	// they have added it: it takes the stage when it arrives (it is read after the page has
 	// drawn) and when it is replaced.
 	$effect(() => {
-		if (myPhoto?.src) view = 'mine';
+		if (myPhoto?.src && !linked) view = 'mine';
+	});
+
+	// The address names the view ($lib/utils/stageLink), so a link opens the heart on its film
+	// or its template. Read as the page opens and when the hash is changed by hand; written a
+	// moment after the visitor has chosen a view, so a swipe past two views writes once.
+	/** The view was asked for by the address: the visitor's own photo does not take the stage from it. */
+	let linked = false;
+	let addressTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function followAddress() {
+		const asked = stageViewFromHash(window.location.hash);
+		if (!asked) return;
+		linked = true;
+		aiming = null;
+		view = asked;
+		if (asked === 'film' && design) filmOpened = film?.id ?? design.id;
+	}
+
+	function writeAddress() {
+		// The first view is what the page shows by itself: it needs no name.
+		const hash = hashWithStageView(window.location.hash, shownView === views[0]?.id ? null : shownView);
+		if (hash === window.location.hash) return;
+		const { pathname, search } = window.location;
+		// Through the router, as HeroHearts does: the page store sees the hash, so the language
+		// toggle carries the view over. The stage's row is not the page's scroll: nothing moves.
+		void goto(`${pathname}${search}${hash}`, { replaceState: true, noScroll: true, keepFocus: true });
+	}
+
+	function viewChosen() {
+		linked = false;
+		clearTimeout(addressTimer);
+		addressTimer = setTimeout(writeAddress, 250);
+	}
+
+	// The page can go on to another heart with this stage still standing at its view: the new
+	// address is given the view's name too.
+	let addressedHeart: string | null = null;
+	$effect(() => {
+		const heart = idPrefix;
+		if (addressedHeart !== null && addressedHeart !== heart) {
+			clearTimeout(addressTimer);
+			addressTimer = setTimeout(writeAddress, 250);
+		}
+		addressedHeart = heart;
 	});
 
 	// A user heart's design only arrives after hydration, and a photo can be
@@ -157,6 +206,7 @@
 		view = id;
 		if (id === 'film' && design) filmOpened = film?.id ?? design.id;
 		aiming = id;
+		viewChosen();
 		const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 		scrollToView(id, !calm);
 	}
@@ -174,6 +224,7 @@
 		const id = views[at]?.id;
 		if (!id || id === view) return;
 		view = id;
+		viewChosen();
 		if (id === 'film' && design) filmOpened = film?.id ?? design.id;
 	}
 
@@ -269,6 +320,12 @@
 	onMount(() => {
 		hydrated = true;
 		void loadMyPhotos();
+		followAddress();
+		window.addEventListener('hashchange', followAddress);
+		return () => {
+			window.removeEventListener('hashchange', followAddress);
+			clearTimeout(addressTimer);
+		};
 	});
 
 	async function handlePhotoFile(event: Event) {
@@ -278,6 +335,7 @@
 		field.value = '';
 		const id = ownPhotoId;
 		if (!file || !id) return;
+		linked = false;
 		photoBusy = true;
 		photoFailed = false;
 		removingFor = null;
