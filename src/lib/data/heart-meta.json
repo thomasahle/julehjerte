@@ -1446,7 +1446,7 @@
   "firkanthjerte": {
     "name": "Firkanthjerte",
     "names": {
-      "en": "Squircle heart"
+      "en": "Square heart"
     },
     "author": "Thomas Ahle & Claude",
     "authorUrl": null,
@@ -1456,10 +1456,10 @@
     "date": "2026-10-21",
     "description": null,
     "gridSize": {
-      "x": 10,
-      "y": 10
+      "x": 8,
+      "y": 8
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1468,10 +1468,7 @@
       "sharedTemplate": true
     },
     "photo": null,
-    "film": {
-      "v": "9981e1990a",
-      "bytes": 998116
-    }
+    "film": null
   },
   "fire-stjerner": {
     "name": "Fire stjerner",

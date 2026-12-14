@@ -322,9 +322,9 @@
   "firkanthjerte": {
     "name": "Firkanthjerte",
     "names": {
-      "en": "Squircle heart"
+      "en": "Square heart"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "fire-stjerner": {
     "name": "Fire stjerner",
