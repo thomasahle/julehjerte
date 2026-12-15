@@ -1096,16 +1096,13 @@
     "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
-      "curveSymmetry": false,
-      "lobeSymmetry": false,
+      "curveSymmetry": true,
+      "lobeSymmetry": true,
       "mirrorSymmetry": true,
       "sharedTemplate": true
     },
     "photo": null,
-    "film": {
-      "v": "30a7a59685",
-      "bytes": 415635
-    }
+    "film": null
   },
   "blomster-hjerte": {
     "name": "Blomster-hjerte",
