@@ -31,7 +31,7 @@ const MARKED = [
 	'juletrae', 'kagome', 'khatam', 'koelbuer', 'lilje1', 'lilje2', 'mor-far', 'mor-og-barn',
 	'nemt-hjerte', 'ni-hjerter-i-tern', 'origami', 'penrose-ring', 'penrose-stjerner', 'permo-cirkler', 'permo-draaber', 'permo-kroge',
 	'plus', 'plus3', 'potteplante',
-	'puslespil', 'roed-blomst', 'roserude', 'santa', 'sildeben', 'simple-5star', 'skraa-kryds',
+	'puslespil', 'roed-blomst', 'santa', 'sildeben', 'simple-5star', 'skraa-kryds',
 	'snowflake', 'squares', 'stjernefliser', 'stjernegitter', 'sun', 'tak', 'triple-heart', 'tulipan', 'venus'
 ];
 
