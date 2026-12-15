@@ -121,6 +121,38 @@ describe('rings that cross or touch', () => {
 		expect(filled(joined, .2, -.05)).toBe(1);
 		expect(closedAtContacts(excludeSquare.contours as Ring[], 1.25 / 49).length).toBe(2);
 	});
+	it('shuts a counter whose tip reaches a corner of the outline, leaving the outline as it was', () => {
+		const square: Ring = [[0, 0], [2, 0], [2, 2], [0, 2]], counter: Ring = [[0, 0], [.4, 1], [1, .4]];
+		expect(ringContacts([square, counter]).length).toBeGreaterThan(0);
+		const joined = closedAtContacts([square, counter], .1);
+		expect(ringContacts(joined)).toEqual([]);
+		for (const [x, y, colour] of [[.02, .02, 1], [.5, .5, 0], [1.5, 1.5, 1], [-.02, -.02, 0], [-.02, 1, 0], [1, -.02, 0]] as const)
+			expect(filled(joined, x, y), `${x},${y}`).toBe(colour);
+		// Beyond the square's corner, at most the hair of .1 / 200.
+		expect(Math.min(...joined.flat().flat())).toBeGreaterThan(-.001);
+	});
+	it('adds no paper outside an outline that bends in beside the contact', () => {
+		const counter: Ring = [[0, 0], [.4, 1], [1, .4]];
+		const dipped: Ring = [[0, 0], [1, .1], [2, 0], [2, 2], [0, 2]], dippedJoined = closedAtContacts([dipped, counter], .1);
+		expect(ringContacts(dippedJoined)).toEqual([]);
+		for (const [x, y, colour] of [[.3, .01, 0], [.2, .01, 0], [.5, .5, 0], [1.5, 1.5, 1]] as const)
+			expect(filled(dippedJoined, x, y), `${x},${y}`).toBe(colour);
+		const star: Ring = [[0, 0], [1, .4], [2, 0], [1.6, 1], [2, 2], [0, 2], [.4, 1]];
+		const starJoined = closedAtContacts([star, [[0, 0], [.9, .6], [.6, .9]]], .1);
+		expect(ringContacts(starJoined)).toEqual([]);
+		for (const [x, y, colour] of [[.25, .05, 0], [.05, .25, 0], [.6, .6, 0], [1, 1.5, 1]] as const)
+			expect(filled(starJoined, x, y), `${x},${y}`).toBe(colour);
+	});
+	it('leaves a slit near the contact open, and rounds the gap at the contact out to where it meets its sides', () => {
+		// The two triangles' 45 degree gap is rounded off by a circle of radius
+		// 0.1 touching both its sides 0.24 from the contact; the slit lies 0.3
+		// from it.
+		const lower: Ring = [[0, 0], [1, 0], [1, -1]], upper: Ring = [[0, 0], [1, 1], [0, 1]];
+		const slit: Ring = [[.05, .3], [.25, .3], [.25, .33], [.05, .33]], joined = closedAtContacts([lower, upper, slit], .1);
+		expect(ringContacts(joined)).toEqual([]);
+		for (const [x, y, colour] of [[.14, .06, 1], [.22, .001, 1], [.3, .001, 0], [.2, .4, 1], [.5, .2, 0], [.1, .315, 0], [.2, .315, 0]] as const)
+			expect(filled(joined, x, y), `${x},${y}`).toBe(colour);
+	});
 	it('joins a ring where its own sides touch, and not where a point is given twice running', () => {
 		// Two squares meeting at a corner, drawn round as one ring (a tree's
 		// trunk touching its crown so).

@@ -150,12 +150,13 @@ export function ringContacts(rings: Ring[]): Point[] {
 	return points;
 }
 
-/** The even-odd picture of `rings` closed by `by` round the points where its
- * rings cross or touch (`ringContacts`), and nowhere else: pieces meeting at
- * a point are joined there by a neck about as wide as `by`, the gap they
- * shut in becoming a counter (the crown and the cross on it, the two
- * squares one excludes from the other). As many rings as before where they
- * neither cross nor touch. */
+/** The even-odd picture of `rings` closed by `by` in the gaps at the points
+ * where its rings cross or touch (`ringContacts`), and nowhere else but for
+ * a hair of `by / 200` round each contact: each such gap is rounded off by a
+ * circle of radius `by` touching its sides, so pieces meeting at a point are
+ * joined there by a neck, the gap they shut in becoming a counter (the crown
+ * and the cross on it, the two squares one excludes from the other). As many
+ * rings as before where they neither cross nor touch. */
 export function closedAtContacts(rings: Ring[], by: number): Ring[] {
 	const contacts = ringContacts(rings);
 	if (!contacts.length) return rings;
@@ -169,16 +170,32 @@ export function closedAtContacts(rings: Ring[], by: number): Ring[] {
 		return out;
 	};
 	const offset = (input: ClipperLib.Paths, delta: number) => {
-		const grown = new ClipperLib.ClipperOffset(2, by * SCALE / 50), out: ClipperLib.Paths = [];
+		const grown = new ClipperLib.ClipperOffset(2, by * SCALE / 1000), out: ClipperLib.Paths = [];
 		grown.AddPaths(input, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
 		grown.Execute(out, delta * SCALE);
 		return out;
 	};
 	const picture = run(ClipperLib.ClipType.ctUnion, paths(rings), [], ClipperLib.PolyFillType.pftEvenOdd);
-	const closed = offset(offset(picture, by), -by);
-	const discs = paths(contacts.map(([x, y]) => Array.from({ length: 24 }, (_, i): Point =>
-		[x + 2 * by * Math.cos(i * Math.PI / 12), y + 2 * by * Math.sin(i * Math.PI / 12)])));
-	const patches = run(ClipperLib.ClipType.ctIntersection, closed, run(ClipperLib.ClipType.ctUnion, discs, [], ClipperLib.PolyFillType.pftNonZero), ClipperLib.PolyFillType.pftNonZero);
+	const discs = (radius: number, sides: number) => paths(contacts.map(([x, y]) => Array.from({ length: sides }, (_, i): Point =>
+		[x + radius * Math.cos(2 * i * Math.PI / sides), y + radius * Math.sin(2 * i * Math.PI / sides)])));
+	const points = rings.flat(), xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+	const [left, top, right, bottom] = [Math.min(...xs) - 4 * by, Math.min(...ys) - 4 * by, Math.max(...xs) + 4 * by, Math.max(...ys) + 4 * by];
+	// Opened white rather than closed paper: closing nicks the paper's corner
+	// at a contact, and the gap would still touch there.
+	const white = run(ClipperLib.ClipType.ctDifference, paths([[[left, top], [right, top], [right, bottom], [left, bottom]]]), picture, ClipperLib.PolyFillType.pftNonZero);
+	const opened = offset(offset(white, -by), by);
+	const hair = by / 200, atContacts = discs(hair, 12);
+	const clipper = new ClipperLib.Clipper(), tree = new ClipperLib.PolyTree();
+	clipper.AddPaths(white, ClipperLib.PolyType.ptSubject, true);
+	clipper.AddPaths(opened, ClipperLib.PolyType.ptClip, true);
+	clipper.Execute(ClipperLib.ClipType.ctDifference, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+	const fills = ClipperLib.JS.PolyTreeToExPolygons(tree).map(({ outer, holes }) => [outer, ...holes])
+		.filter(fill => run(ClipperLib.ClipType.ctIntersection, fill, atContacts, ClipperLib.PolyFillType.pftNonZero).length).flat();
+	// 4 * by lets the round in a gap wider than about 28 degrees reach its
+	// sides without running far up a slot. Growing by a hair overlaps the
+	// paper where a round meets it only along a hairline, and covers the
+	// opened white's chords reaching past the contact.
+	const patches = offset(run(ClipperLib.ClipType.ctIntersection, fills, discs(4 * by, 48), ClipperLib.PolyFillType.pftNonZero), hair);
 	const joined = run(ClipperLib.ClipType.ctUnion, [...picture, ...patches], [], ClipperLib.PolyFillType.pftNonZero);
 	return joined.map(path => path.map(({ X, Y }): Point => [X / SCALE, Y / SCALE]))
 		.filter(r => r.length > 2 && area(r) !== 0)
