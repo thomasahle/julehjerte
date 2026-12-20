@@ -153,6 +153,27 @@ describe('moves of a construction\'s cuts', () => {
 		expect(withoutPair(between, a!, b!)).toBeUndefined();
 	});
 
+	it('slides a switch on a frame\'s own line along that line where asked, and leaves the line a frame\'s', () => {
+		// A frame's line that one paper cuts to (4, 0) and the other from there on, and a shared cut from there to (8, 5).
+		const frame = (from: Point, to: Point, family: 'A' | 'B'): Edge => ({ from, to, family, kind: 'frame' });
+		const line: Edge[] = [frame([0, 0], [4, 0], 'A'), frame([4, 0], [10, 0], 'B'), { from: [4, 0], to: [8, 5], family: 'AB', kind: 'shared' }];
+		expect(switchesOf(line)).toEqual([]);
+		expect(switchesOf(line, true)).toEqual([[4, 0]]);
+		expect(slideSwitch(line, [4, 0], -2)).toBeUndefined();
+		// Towards its B edge: two units of B's line become A's, and the cut leaves from (6, 0).
+		const slid = slideSwitch(line, [4, 0], -2, true)!;
+		expect(at(slid, 'A')).toBeCloseTo(6);
+		expect(at(slid, 'B')).toBeCloseTo(4);
+		expect(switchesOf(slid, true).map(p => p.join(','))).toEqual(['6,0']);
+		expect(slid.filter(e => e.family !== 'AB').every(e => e.kind === 'frame')).toBe(true);
+		// Not off the frame's line onto the motif's outline, and not an end where the two meet.
+		const on: Edge[] = [frame([0, 0], [4, 0], 'A'), frame([4, 0], [6, 0], 'B'), outline([6, 0], [10, 0], 'B'), { from: [4, 0], to: [8, 5], family: 'AB', kind: 'shared' }];
+		expect(slideSwitch(on, [4, 0], -1, true)).toBeDefined();
+		expect(slideSwitch(on, [4, 0], -3, true)).toBeUndefined();
+		const mixed: Edge[] = [outline([0, 0], [4, 0], 'A'), frame([4, 0], [10, 0], 'B'), { from: [4, 0], to: [8, 5], family: 'AB', kind: 'shared' }];
+		expect(slideSwitch(mixed, [4, 0], -2, true)).toBeUndefined();
+	});
+
 	it('slides a cut\'s end along a frame\'s own line to the point nearest its other end where asked, and leaves the line a frame\'s', () => {
 		// A frame's line that one paper cuts to (4, 0) and the other from there on, and a shared cut from there to (8, 5).
 		const frame = (from: Point, to: Point, family: 'A' | 'B'): Edge => ({ from, to, family, kind: 'frame' });

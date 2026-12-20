@@ -1297,8 +1297,10 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	type Slide = 'A' | 'B' | 'near' | number | undefined;
 	const image = (slide: Slide): Slide => slide === 'A' ? 'B' : slide === 'B' ? 'A' : typeof slide === 'number' ? -slide : slide;
 	// A cut's end slid `by` along its outline (see `slideSwitch`): the edges, and where it went.
+	// (`lined`: an end on a frame's own line slides along that line likewise, and stays on it; `widened`'s only.)
+	let lined = false;
 	const slidBy = (edges: Edge[], p: Point, by: number) => {
-		const moved = slideSwitch(edges, p, by), had = new Set(switchesOf(edges).map(at)), to = moved && switchesOf(moved).find(q => !had.has(at(q)));
+		const moved = slideSwitch(edges, p, by, lined), had = new Set(switchesOf(edges, lined).map(at)), to = moved && switchesOf(moved, lined).find(q => !had.has(at(q)));
 		return moved && to ? { edges: moved, to } : undefined;
 	};
 	type Option = { ends: [Point, Point]; slides: [Slide, Slide]; gain: number; shorter: number; legs?: boolean };
@@ -1690,8 +1692,16 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// by under 2 mm it is given up sooner (WIDER_FAILS) and slid the shorter step only (WIDER_STEPS): of 163 such
 	// hearts drawn over 139 hearts' making, none slid 3 units was kept, and 28 of the 31 kept were the first drawn
 	// after the last one kept. (The same thrift where pieces hang by under 2 mm left 17 of 78 of them hanging.)
+	// An end on a frame's own line (a board's circle, a line of its grid) slides along that line as one on the
+	// motif's outline does (`lined`): the cuts stored for a board end there, and none of them could be moved (a
+	// circle on seven strips at 80% hung eight pieces by 1.98 mm between such ends, and has none with them slid,
+	// its narrowest neck 2.3 mm). Of 1,666 hearts 28 end otherwise for it: pieces under 2 mm 102 → 36 over them (10 of 19
+	// hearts left with none, no heart with more), the narrowest neck wider on 16, hooked ends 22 → 15. Two trade:
+	// an owl on seven strips at 80% loses its six pieces on two templates, where it had them on one, and a dove on
+	// five at 100% has one lobe's neck 2.7 → 2.3 mm for a hooked end fewer.
 	const widened = (from: Drawn): Drawn => {
 		let best = from, draws = 0, fails = 0;
+		lined = true;
 		const tried = new Set<string>();
 		// Whether the lobes' narrowest necks are wider, the narrower lobe's first: by more than the check tells apart, and up to WIDE_ENOUGH.
 		const wider = (a: Drawn, b: Drawn) => {
@@ -1824,6 +1834,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			}
 			break;
 		}
+		lined = false;
 		return best;
 	};
 	// A text's heart is left at the first way there: the weights were judged on figures, and the rest measured on them.

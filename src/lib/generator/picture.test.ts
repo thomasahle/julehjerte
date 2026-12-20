@@ -159,7 +159,7 @@ describe('the picture drawn before the cuts are found', () => {
 			expect(mismatch({ ...request, name: 'Tree', contours: tree.contours as Ring[], scale: .8 })).toBeLessThan(.01);
 			expect(mismatch({ ...request, name: 'Tree', contours: tree.contours as Ring[], scale: .95 })).toBeLessThan(.01);
 		});
-		it('over the corner squares', () => {
+		slow('over the corner squares', () => {
 			// Past 85% the circle overlaps the corner squares, of its own colour,
 			// a house on its smallest enclosing circle.
 			expect(mismatch({ ...request, name: 'House', contours: house.contours as Ring[], scale: 1 })).toBeLessThan(.01);

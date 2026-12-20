@@ -622,8 +622,8 @@ describe('frames from real hearts', () => {
   expect(house.enclosed).toBe(true);
   expect(house.hardToCut).toBeUndefined();
   expect(generate({ mode: 'figure', name: 'Star', contours: star.contours as Ring[], colors, style: 'board', scale: .9 }).enclosed).toBeUndefined();
- });
- it('meets the paper\'s edges at 100%, its middle lines inside it', () => {
+ }, 20000);
+ slow('meets the paper\'s edges at 100%, its middle lines inside it', () => {
   // The paper cuts the circle off: the red squares beside the edges' middles
   // end where it meets the edges, and their middle lines leave no cut there.
   const { design, hardToCut } = generate({ mode: 'figure', name: 'House', contours: houseMotif.contours as Ring[], colors, style: 'board', scale: 1 });

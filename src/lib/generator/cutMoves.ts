@@ -33,17 +33,19 @@ function incidence(edges: Edge[]): Map<string, number[]> {
 	return at;
 }
 
-/** Whether the edges at a point make a switch: an outline edge of each paper and a shared cut. */
-function isSwitch(edges: Edge[], ids: number[]) {
+/** Whether the edges at a point make a switch: an outline edge of each paper and a shared cut. With `frames`,
+ * one of a frame's own lines of each paper and a shared cut make one too (never an outline and a frame's line). */
+function isSwitch(edges: Edge[], ids: number[], frames = false) {
 	if (ids.length !== 3) return false;
 	const kinds = ids.map(i => edges[i]!.family).sort().join(' ');
-	return kinds === 'A AB B' && ids.filter(i => edges[i]!.kind === 'outline').length === 2;
+	if (kinds !== 'A AB B') return false;
+	return ids.filter(i => edges[i]!.kind === 'outline').length === 2 || (frames && ids.filter(i => edges[i]!.kind === 'frame').length === 2);
 }
 
-/** The switches of a construction's edges. */
-export function switchesOf(edges: Edge[]): Point[] {
+/** The switches of a construction's edges (with `frames`, those on a frame's own lines too). */
+export function switchesOf(edges: Edge[], frames = false): Point[] {
 	const at = incidence(edges), found: Point[] = [];
-	for (const [, ids] of at) if (isSwitch(edges, ids)) {
+	for (const [, ids] of at) if (isSwitch(edges, ids, frames)) {
 		const e = edges[ids.find(i => edges[i]!.family === 'AB')!]!;
 		found.push(at.get(key(e.from)) === ids ? e.from : e.to);
 	}
@@ -63,11 +65,12 @@ const ON_VERTEX = 1e-6;
  * `by` is positive (the A outline it passes becomes B), towards its B edge
  * where negative. Along that paper's outline only through points where it
  * runs on alone (two edges of it, nothing else), so never past another switch
- * or a corner where cuts meet.
+ * or a corner where cuts meet. With `frames`, a switch on one of a frame's own
+ * lines slides along that line likewise, and stays on it.
  */
-export function slideSwitch(edges: Edge[], at: Point, by: number): Edge[] | undefined {
+export function slideSwitch(edges: Edge[], at: Point, by: number, frames = false): Edge[] | undefined {
 	const near = incidence(edges), ids = near.get(key(at));
-	if (!ids || !isSwitch(edges, ids) || !by) return;
+	if (!ids || !isSwitch(edges, ids, frames) || !by) return;
 	const towards = by > 0 ? 'A' : 'B', other = by > 0 ? 'B' : 'A';
 	const out = edges.map(e => ({ ...e }));
 	const shared = ids.find(i => edges[i]!.family === 'AB')!;
@@ -84,15 +87,15 @@ export function slideSwitch(edges: Edge[], at: Point, by: number): Edge[] | unde
 		if (l > left + ON_VERTEX) {
 			// The new switch on this edge: the stretch behind it changes paper.
 			const t = left / l, p: Point = [point[0] + (far[0] - point[0]) * t, point[1] + (far[1] - point[1]) * t];
-			out[edge] = { from: p, to: far, family: towards, kind: 'outline' };
-			out.push({ from: point, to: p, family: other, kind: 'outline' });
+			out[edge] = { from: p, to: far, family: towards, kind: e.kind };
+			out.push({ from: point, to: p, family: other, kind: e.kind });
 			const s = out[shared]!;
 			out[shared] = same(s.from, at) ? { ...s, from: p } : { ...s, to: p };
 			return out;
 		}
 		// Past this edge: it changes paper, if its paper runs on alone beyond it.
 		const next = near.get(key(far))!.filter(i => i !== edge);
-		if (next.length !== 1 || edges[next[0]!]!.family !== towards || edges[next[0]!]!.kind !== 'outline') return;
+		if (next.length !== 1 || edges[next[0]!]!.family !== towards || edges[next[0]!]!.kind !== e.kind) return;
 		out[edge] = { ...e, family: other };
 		left -= l;
 		point = far;
