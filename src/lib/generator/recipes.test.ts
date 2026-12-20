@@ -276,7 +276,7 @@ describe('stored recipes', () => {
 		const asked = { mode: 'figure' as const, name: 'House', contours: house.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .99, gap: 3 };
 		const own = generate(asked), made = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
 		expect(cutMeasures(made.design, picture(spurless(asked), knownOf(own, .99))!.rings)[0]).toBe(0);
-	});
+	}, 20000);
 
 	slow('tidies the bird on three strips at 63% by its narrowest necks', () => {
 		const asked = { mode: 'figure' as const, name: 'Bird', contours: bird.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, frame: 'circle' as const, frameSize: 70, scale: .63, gap: 3, board: 3 };

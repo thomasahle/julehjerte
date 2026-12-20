@@ -345,11 +345,12 @@ describe('complete motif frames', () => {
   const result = generate({ mode: 'figure', name: 'Star', contours: star.contours as Ring[], colors, style: 'corners', scale: 1 });
   expect(result.hardToCut).toBeUndefined();
  });
- const LATE = new Set(['star layers', 'tree layers', 'snowflake fitted']);
+ const LATE = new Set(['star layers', 'tree layers', 'snowflake fitted', 'bird layers']);
  for (const style of ['fitted', 'corners', 'layers'] as const) {
   for (const [name, motif] of Object.entries(examples)) {
-   // (Three of them made in the slow suite: a figure that is its own mirror image is drawn anew from either
-   // half for one template, and the build's machine took these to within a second and a half of its limit.)
+   // (Four of them made in the slow suite: a figure that is its own mirror image is drawn anew from either
+   // half for one template, and the build's machine took these to within a second and a half of its limit;
+   // the bird since the ends of its hidden cuts are slid by halves too, 3.4 s there before.)
    (LATE.has(`${name} ${style}`) ? slow : it)(`constructs ${name} with ${style} using validated open cuts`, () => {
     const { design } = generate({ mode: 'figure', name, contours: motif.contours as Ring[], colors, style });
     const strips = style === 'fitted' ? 5 : style === 'corners' ? 6 : 7;
@@ -385,7 +386,7 @@ describe('complete motif frames', () => {
   }
   expect(background).toBeGreaterThan(500);
  });
- it('routes nested gift contours through the layered border without holes in either paper', () => {
+ slow('routes nested gift contours through the layered border without holes in either paper', () => {
   const { design } = generate({ mode: 'figure', name: 'Gift', contours: gift.contours as Ring[], colors, style: 'layers' });
   expect(design.gridSize).toEqual({ x: 7, y: 7 });
   expect(design).not.toHaveProperty('rightCutouts');
@@ -412,7 +413,7 @@ describe('complete motif frames', () => {
    const restored = normalizeHeartDesign(serializeHeartDesign(design));
    expect(restored?.fingers).toHaveLength(design.fingers.length);
    expect(rasterizeDesign(restored!, 240).data).toEqual(rasterizeDesign(design, 240).data);
-  });
+  }, 20000);
  }
  slow('distributes separate stars and a snowflake over the three central lanes', () => {
   const contours: Ring[] = (snowflake.contours as Ring[]).map(r => r.map(([x,y]) => [x*.6,y*.6]));
@@ -900,7 +901,7 @@ describe('frames from real hearts', () => {
   expect(hardToCut).toBeUndefined();
   expect(scale).toBeUndefined();
  }, 30000);
- it('keeps a panel\'s gate off a seam through the motif\'s point', () => {
+ slow('keeps a panel\'s gate off a seam through the motif\'s point', () => {
   // On nine strips at 100% the seams cross beside the star's centre, one
   // through its top point, where the top panels' gates would meet it.
   const { hardToCut, scale } = generate({ mode: 'figure', name: 'Star', contours: star.contours as Ring[], colors, style: 'board', board: 9, scale: 1 });

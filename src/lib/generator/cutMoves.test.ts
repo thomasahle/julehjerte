@@ -33,6 +33,18 @@ describe('moves of a construction\'s cuts', () => {
 		expect(slideSwitch(edges, [0, 0], 1)).toBeUndefined();
 	});
 
+	it('puts a switch slid exactly onto a point of its outline on that point', () => {
+		// Onto the ring's corner, and back onto the point an earlier slide left: a switch there each time (an edge of
+		// no length made at the point left it none, and the next slide of that end had nothing to move).
+		const corner = slideSwitch(edges, [5, 0], 5)!;
+		expect(switchesOf(corner).map(p => p.join(',')).sort()).toEqual(['0,0', '5,10']);
+		expect(corner.every(e => e.from[0] !== e.to[0] || e.from[1] !== e.to[1])).toBe(true);
+		const back = slideSwitch(slideSwitch(edges, [5, 0], 2)!, [3, 0], -2)!;
+		expect(switchesOf(back).map(p => p.join(',')).sort()).toEqual(['5,0', '5,10']);
+		expect(at(back, 'A')).toBeCloseTo(at(edges, 'A'));
+		expect(slideSwitch(back, [5, 0], 2)).toBeDefined();
+	});
+
 	it('bends a shared cut across its course at its middle, then moves the bend', () => {
 		const bent = bendShared(edges, [5, 0], [5, 10], 1)!;
 		expect(sharedPieces(bent).flat().map(p => p.join(','))).toContain('4,5');

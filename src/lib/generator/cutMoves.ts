@@ -55,6 +55,9 @@ export function sharedPieces(edges: Edge[]): [Point, Point][] {
 	return edges.filter(e => e.family === 'AB').map(e => [e.from, e.to]);
 }
 
+/** How near a point of the outline a slide ends on it (see `slideSwitch`): the names of points tell them apart to this. */
+const ON_VERTEX = 1e-6;
+
 /**
  * The switch at `at` slid `by` along its outline: towards its A edge where
  * `by` is positive (the A outline it passes becomes B), towards its B edge
@@ -71,7 +74,14 @@ export function slideSwitch(edges: Edge[], at: Point, by: number): Edge[] | unde
 	let left = Math.abs(by), point = at, edge = ids.find(i => edges[i]!.family === towards)!;
 	for (;;) {
 		const e = edges[edge]!, far = same(e.from, point) ? e.to : e.from, l = length(e);
-		if (l > left + 1e-9) {
+		if (left < ON_VERTEX && point !== at) {
+			// The slide ends on a point of the outline (one an earlier slide left): the switch is put on it. (An edge
+			// of no length made there instead left the point no switch, and the cut's end was lost.)
+			const s = out[shared]!;
+			out[shared] = same(s.from, at) ? { ...s, from: point } : { ...s, to: point };
+			return out;
+		}
+		if (l > left + ON_VERTEX) {
 			// The new switch on this edge: the stretch behind it changes paper.
 			const t = left / l, p: Point = [point[0] + (far[0] - point[0]) * t, point[1] + (far[1] - point[1]) * t];
 			out[edge] = { from: p, to: far, family: towards, kind: 'outline' };

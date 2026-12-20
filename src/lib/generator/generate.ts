@@ -1151,8 +1151,8 @@ const SHORTEN_CLEAR = 1.2, SHORTEN_CLEAR_ENDS = 2.5;
 const OFF_CORNER_COST = 2;
 /** How near the heart's middle a point lies on it, and how far along its outline an end of a hidden cut beside the middle is slid onto it, where a heart's cuts are made their own mirror image (see `shortened`). */
 const OWN_ON = .05, OWN_REACH = 8;
-/** How near a narrow neck, in the sheet's units, an end of a hidden cut is slid away from it for the paper's sake, by how much either way and how many hearts are drawn anew at most in a row without one kept (where a piece hangs by under 2 mm; where none does), up to which width of the neck in millimetres, and how many hearts are drawn in all (see `shortened`). */
-const WIDEN_NEAR = 2.5, WIDEN_STEPS = [1.5, -1.5, 3, -3], WIDEN_FAILS = 4, WIDER_STEPS = [1.5, -1.5], WIDER_FAILS = 2, WIDE_ENOUGH = 2 * PAPER_NECK_MM, WIDEN_DRAWS = 24;
+/** How near a narrow neck, in the sheet's units, an end of a hidden cut is slid away from it for the paper's sake, by how much either way and how many hearts are drawn anew at most in a row without one kept (where a piece hangs by under 2 mm; where none does), up to which width of the neck in millimetres, and how many hearts are drawn in all (see `shortened`). WIDEN_SAME: how far apart two narrow places are told apart; WIDEN_REACH: how near a new narrow place the end of another cut is slid as well. */
+const WIDEN_NEAR = 2.5, WIDEN_STEPS = [1.5, -1.5, 3, -3], WIDEN_FAILS = 4, WIDER_STEPS = [1.5, -1.5], WIDER_FAILS = 2, WIDE_ENOUGH = 2 * PAPER_NECK_MM, WIDEN_DRAWS = 24, WIDEN_SAME = .5, WIDEN_REACH = 4;
 /** What two necks' widths, in millimetres, differ by without the paper check telling them apart: a cell of its grid. */
 const NECK_TOLD = .2;
 /** How many hearts are drawn anew at most to go on from the heart chosen, one cut at a time, and how many in a row not kept (see `shortened`). */
@@ -1704,6 +1704,15 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 		};
 		const firmer = (a: Drawn, b: Drawn) => tearsLess(a, b) && cutHooks(a.heart.design) <= cutHooks(b.heart.design) && (shares(a) || !shares(b))
 			&& (paper(a.heart.design).weak < paper(b.heart.design).weak || (wider(a, b) && weight(a) <= weight(b)));
+		// On to a heart firmer than the one at hand, and never back to one gone on from: pieces count before necks,
+		// so each of two hearts may be the firmer of the other, and the search must end.
+		const left = new Set<Drawn>(), onTo = (next: Drawn | undefined) => {
+			if (!next || left.has(next) || !firmer(next, best)) return false;
+			left.add(best);
+			best = next;
+			fails = 0;
+			return true;
+		};
 		// Where the paper is narrow: the necks of the pieces under 2 mm, else each lobe's narrowest under WIDE_ENOUGH.
 		const placesOf = (design: HeartDesign) => {
 			const weak = weakPoints(design, true);
@@ -1715,50 +1724,103 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 			}
 			return inPicture(design, found);
 		};
+		type End = { points: Point[]; k: 0 | 1; p: Point };
+		const endsOf = (edges: Edge[]): End[] => sharedCuts(edges).flatMap(points => ([0, 1] as const).map(k => ({ points, k, p: k ? points[points.length - 1] : points[0] })));
+		// A heart's edges with an end of a hidden cut slid `by`: with its image's where the lobes share a template,
+		// and both ends of a cut that is its own image, alike.
+		const slideEnd = (d: Drawn, end: End, by: number) => {
+			const shared = !d.m[1], own = shared && apart(end.points[0], flip(end.points[end.points.length - 1])) < MIRROR_NEAR;
+			const slides: Option['slides'] = own ? (end.k ? [image(by), by] : [by, image(by)]) : end.k ? [undefined, by] : [by, undefined];
+			return applied(d.edges, end.points, { ends: [end.points[0], end.points[end.points.length - 1]], slides, gain: 0, shorter: 0 }, shared);
+		};
+		// Where a heart's paper is narrow that `places` did not tell of: a slide that was not kept moved the narrow place there.
+		const freshOf = (next: Drawn, places: Point[]) => placesOf(next.heart.design).filter(place => places.every(old => apart(place, old) > WIDEN_SAME));
+		// Such a heart with the end of another hidden cut nearest its new narrow places (within WIDEN_REACH) slid away
+		// from them as well: a candy cane in a sunburst at 50% keeps a neck of 2.3 mm whichever end moves alone, and
+		// has 3.5 mm with two moved.
+		const withNeighbour = (next: Drawn, moved: Point, fresh: Point[]): Drawn | undefined => {
+			const off = (p: Point) => Math.min(...fresh.map(place => apart(p, place)));
+			const end = endsOf(next.edges).filter(end => !onAxis(end.p) && apart(end.p, moved) > MIRROR_NEAR && apart(end.p, flip(moved)) > MIRROR_NEAR)
+				.map(end => ({ ...end, d: off(end.p) })).filter(end => end.d < WIDEN_REACH).sort((x, y) => x.d - y.d)[0];
+			if (!end) return;
+			for (const by of WIDER_STEPS) {
+				const slid = slidBy(next.edges, end.p, by);
+				if (!slid || off(slid.to) <= end.d) continue;
+				const made = slideEnd(next, end, by);
+				if (!made || !quick(made.edges)) continue;
+				const before = drawnAs.size, both = draw(made.edges);
+				if (drawnAs.size > before) draws++;
+				if (both) return both;
+			}
+		};
 		search: while (draws < WIDEN_DRAWS) {
 			const places = placesOf(best.heart.design), weak = paper(best.heart.design).weak > 0, most = weak ? WIDEN_FAILS : WIDER_FAILS;
 			if (!places.length || fails >= most) break;
 			const away = (p: Point) => Math.min(...places.map(place => apart(p, place)));
-			const ends = sharedCuts(best.edges).flatMap(points => ([0, 1] as const).map(k => ({ points, k, p: k ? points[points.length - 1] : points[0] })))
-				.map(end => ({ ...end, d: away(end.p) })).filter(end => end.d < WIDEN_NEAR && !onAxis(end.p)).sort((x, y) => x.d - y.d);
-			for (const end of ends) for (const by of weak ? WIDEN_STEPS : WIDER_STEPS) {
-				const name = `${cutName(end.points)} ${end.k} ${by}`;
-				if (tried.has(name)) continue;
-				tried.add(name);
-				const slid = slidBy(best.edges, end.p, by);
-				if (!slid || away(slid.to) <= end.d) continue;
-				const slides: Option['slides'] = end.k ? [undefined, by] : [by, undefined];
-				const made = applied(best.edges, end.points, { ends: [end.points[0], end.points[end.points.length - 1]], slides, gain: 0, shorter: 0 }, !best.m[1]);
-				if (!made || !quick(made.edges)) continue;
-				const before = drawnAs.size, next = draw(made.edges), anew = drawnAs.size > before;
-				if (anew) draws++;
-				if (next && firmer(next, best)) { best = next; fails = 0; continue search; }
-				if (anew) fails++;
-				if (draws >= WIDEN_DRAWS || fails >= most) break search;
-			}
-			// Then a bend of a hidden cut, one of whose two pieces passes within WIDEN_NEAR of such a place: the bend
-			// moved across that piece, away from the place (with its image where the lobes share a template).
-			const beside = (a: Point, b: Point) => Math.min(...places.map(place => pointDistance(place, a, b)));
-			const bends = sharedCuts(best.edges).flatMap(points => points.slice(1, -1).flatMap((bend, i) => [points[i], points[i + 2]].map(other => ({ bend, other, d: beside(bend, other) }))))
-				.filter(piece => piece.d < WIDEN_NEAR && !onAxis(piece.bend)).sort((x, y) => x.d - y.d);
-			for (const { bend, other, d } of bends) for (const by of weak ? WIDEN_STEPS : WIDER_STEPS) {
-				const name = `bend ${at(bend)} ${at(other)} ${by}`;
-				if (tried.has(name)) continue;
-				tried.add(name);
-				const l = apart(bend, other), to: Point = [bend[0] - (other[1] - bend[1]) / l * by, bend[1] + (other[0] - bend[0]) / l * by];
-				if (beside(to, other) <= d) continue;
-				let edges = bendShared(best.edges, bend, other, by);
-				if (edges && shares(best)) {
-					const points = edges.flatMap(e => [e.from, e.to]), image = (p: Point) => points.find(q => apart(q, [p[1], p[0]]) < MIRROR_NEAR);
-					const [from, far] = [image(bend), image(other)];
-					edges = from && far ? bendShared(edges, from, far, -by) : undefined;
+			const ends = endsOf(best.edges).map(end => ({ ...end, d: away(end.p) })).filter(end => end.d < WIDEN_NEAR && !onAxis(end.p)).sort((x, y) => x.d - y.d);
+			// The slides not kept that only moved the narrow place: each end, its slide, the heart drawn and its new narrow places.
+			const moved: { end: End; by: number; next: Drawn; to: Point; fresh: Point[] }[] = [];
+			whole: {
+				for (const end of ends) for (const by of weak ? WIDEN_STEPS : WIDER_STEPS) {
+					const name = `${cutName(end.points)} ${end.k} ${by}`;
+					if (tried.has(name)) continue;
+					tried.add(name);
+					const slid = slidBy(best.edges, end.p, by);
+					if (!slid || away(slid.to) <= end.d) continue;
+					const made = slideEnd(best, end, by);
+					if (!made || !quick(made.edges)) continue;
+					const before = drawnAs.size, next = draw(made.edges), anew = drawnAs.size > before;
+					if (anew) draws++;
+					if (onTo(next)) continue search;
+					const fresh = next ? freshOf(next, places) : [];
+					if (next && fresh.length) moved.push({ end, by, next, to: slid.to, fresh });
+					if (anew) fails++;
+					if (draws >= WIDEN_DRAWS || fails >= most) break whole;
 				}
-				if (!edges || !quick(edges)) continue;
-				const before = drawnAs.size, next = draw(edges), anew = drawnAs.size > before;
-				if (anew) draws++;
-				if (next && firmer(next, best)) { best = next; fails = 0; continue search; }
-				if (anew) fails++;
-				if (draws >= WIDEN_DRAWS || fails >= most) break search;
+				// Then a bend of a hidden cut, one of whose two pieces passes within WIDEN_NEAR of such a place: the bend
+				// moved across that piece, away from the place (with its image where the lobes share a template).
+				const beside = (a: Point, b: Point) => Math.min(...places.map(place => pointDistance(place, a, b)));
+				const bends = sharedCuts(best.edges).flatMap(points => points.slice(1, -1).flatMap((bend, i) => [points[i], points[i + 2]].map(other => ({ bend, other, d: beside(bend, other) }))))
+					.filter(piece => piece.d < WIDEN_NEAR && !onAxis(piece.bend)).sort((x, y) => x.d - y.d);
+				for (const { bend, other, d } of bends) for (const by of weak ? WIDEN_STEPS : WIDER_STEPS) {
+					const name = `bend ${at(bend)} ${at(other)} ${by}`;
+					if (tried.has(name)) continue;
+					tried.add(name);
+					const l = apart(bend, other), to: Point = [bend[0] - (other[1] - bend[1]) / l * by, bend[1] + (other[0] - bend[0]) / l * by];
+					if (beside(to, other) <= d) continue;
+					let edges = bendShared(best.edges, bend, other, by);
+					if (edges && shares(best)) {
+						const points = edges.flatMap(e => [e.from, e.to]), image = (p: Point) => points.find(q => apart(q, [p[1], p[0]]) < MIRROR_NEAR);
+						const [from, far] = [image(bend), image(other)];
+						edges = from && far ? bendShared(edges, from, far, -by) : undefined;
+					}
+					if (!edges || !quick(edges)) continue;
+					const before = drawnAs.size, next = draw(edges), anew = drawnAs.size > before;
+					if (anew) draws++;
+					if (onTo(next)) continue search;
+					if (anew) fails++;
+					if (draws >= WIDEN_DRAWS || fails >= most) break whole;
+				}
+			}
+			// Last, where no slide and no bend was kept, the slides that only moved the narrow place: half the slide,
+			// then the whole with the next cut's end. (A polar star on seven strips at 80%: the end beside a tab of 1.7 mm
+			// slid 1.5 units up its arc leaves 1.6 mm against the next cut; slid half of that, both have 2.0 mm.) Only
+			// then: tried as soon as a slide was not kept, they took the turn of the next end's whole slide, and a fish
+			// in Stråler at 70%, a sleigh and a bear on a board at 80% ended with necks 0.3 to 0.7 mm narrower than without.
+			// From a heart kept so, every end has its turn again: one whose whole slide was not kept before is otherwise
+			// never asked for its half (a church in Kiler at 70% stopped at 2.8 mm where its second end's half gives 3.4).
+			// Of 1,666 hearts 74 end otherwise for it, their pieces under 2 mm 45 → 30 and the narrowest neck wider on 52;
+			// of the 266 hearts drawn so in their making 93 were kept, 76 of them of the first slide that was not.
+			for (const { end, by, next, to, fresh } of moved) {
+				const halved = `${cutName(end.points)} ${end.k} ${by / 2}`;
+				if (draws < WIDEN_DRAWS && !tried.has(halved)) {
+					tried.add(halved);
+					const less = slideEnd(best, end, by / 2), had = drawnAs.size, half = less && quick(less.edges) ? draw(less.edges) : undefined;
+					if (drawnAs.size > had) draws++;
+					if (onTo(half)) { tried.clear(); continue search; }
+				}
+				const both = draws < WIDEN_DRAWS ? withNeighbour(next, to, fresh) : undefined;
+				if (onTo(both)) { tried.clear(); continue search; }
 			}
 			break;
 		}
