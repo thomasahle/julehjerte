@@ -27,7 +27,8 @@ const ellipse = (cx: number, cy: number, rx: number, ry: number) =>
  * One blade goes `under` the paper: draw that before the paper, and the rest `over` it afterwards.
  */
 function scissors(s: Sketch, open: number, part: 'under' | 'over') {
-	for (const side of [1, -1]) {
+	// Right-handed: seen from above, the blade to the right of the cut is the one on top.
+	for (const side of [-1, 1]) {
 		const at = (points: string) => points.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${+(Number(x) * side).toFixed(2)} ${y}`);
 		s.with(turned((side * open) / 2), () => {
 			// One blade: a straight edge, a curved back and the ground face between them.
@@ -43,11 +44,11 @@ function scissors(s: Sketch, open: number, part: 'under' | 'over') {
 					'handle'
 				);
 			if (part === 'under') {
-				if (side === 1) blade();
+				if (side === -1) blade();
 				return;
 			}
 			handle();
-			if (side === -1) blade();
+			if (side === 1) blade();
 		});
 	}
 	if (part === 'over') {
@@ -121,12 +122,13 @@ function placing(s: Sketch, drawn = false) {
 	s.arrow(range(10).map((t) => [0, 1].map((k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * over[k] + t ** 2 * to[k]) as Pt));
 	// Then it lies folded, the template on top.
 	const see = camera(-10, 58, 1.3, 158, 92);
-	s.with(folded(s, see, 46, rect(-40, -50, 40, 46)), () => {
+	s.with(folded(s, see, 46, rect(-40, -60, 40, 46)), () => {
 		s.with(turned(-1, 0, 46), () => {
 			s.path(rect(-29, -59, 29, 45), drawn ? 'sheer' : 'white');
 			s.with(moved(0, 43), () => template(s, 46, drawn));
 		});
-		s.with(moved(17, -56), () => paperclip(s));
+		// Over the edge that all the layers reach, or they would hold nothing.
+		for (const x of [-20, 20]) s.with(moved(x, -57), () => paperclip(s));
 	});
 	const under = see([4, -46, 0]);
 	s.label(under[0], under[1] + 19, 'guideLabelFoldLine', 'note', 50);
@@ -140,9 +142,10 @@ function cutLines(s: Sketch, drawn = false) {
 	// Turned as you hold it to cut: the fold towards the scissors.
 	const see = camera(35, 58, 1.25, 91, 71);
 	const w = 66;
-	const reach = 52 - w * 0.42;
+	// The second cut has only begun, and ends where the blades cross.
+	const reach = 52 - w * 0.16;
 	const cutting = (part: 'under' | 'over') =>
-		s.with(see.flat(5), () => s.with(moved(w / 6 + 0.6, reach + 47), () => s.with(turned(3), () => scissors(s, 18, part))));
+		s.with(see.flat(5), () => s.with(moved(w / 6 + 0.6, reach + 5), () => s.with(turned(3), () => scissors(s, 18, part))));
 	// Each strip is a loop with its fold nearest, at `foot`.
 	const strips = (gap: number, foot = 52) => {
 		let d = `M${-w / 2} ${foot}`;
@@ -157,7 +160,7 @@ function cutLines(s: Sketch, drawn = false) {
 			// The second line is still to be cut to its end.
 			s.path(`M${w / 6} ${reach}V${52 - w}`, 'none', drawn ? 'thin' : 'print');
 		});
-		s.with(moved(-9, 52 - w - w / 2 - 1), () => s.with(turned(8), () => paperclip(s)));
+		for (const angle of [-62, 28]) s.with(moved(0, 52 - w), () => s.with(turned(angle), () => s.with(moved(0, 3 - w / 2), () => paperclip(s))));
 	});
 	s.with(see.flat(3), () => {
 		s.arrow([
@@ -166,7 +169,7 @@ function cutLines(s: Sketch, drawn = false) {
 		]);
 	});
 	cutting('over');
-	s.label(196, 106, 'guideLabelFromFold', 'note', 34);
+	s.label(200, 95, 'guideLabelFromFold', 'note', 34);
 }
 
 /** The finished heart's front, lying flat with its point towards +y: `cell` is one check. */
@@ -290,7 +293,7 @@ export function prepare(step: number): Drawing {
 		const [cx, cy] = along(round - 0.42);
 		const cutting = (part: 'under' | 'over') =>
 			s.with(see.flat(5), () => s.with(moved(x, y), () => s.with(turned(-86, 0, 0, 0.86), () => s.with(moved(0, 10), () => scissors(s, 22, part)))));
-		s.with(folded(s, see, 52, rect(-40, -49, 40, 52), () => cutting('under')), () => {
+		s.with(folded(s, see, 52, rect(-40, -59, 40, 52), () => cutting('under')), () => {
 			s.with(turned(-1.2, 0, 52), () => {
 				s.path(rect(-30, -58, 30, 51.5), 'white');
 				s.with(moved(0, 51), () => {
@@ -298,7 +301,7 @@ export function prepare(step: number): Drawing {
 					s.path(`M${w / 2} 0V${-w}A${w / 2} ${w / 2} 0 0 0 ${cx} ${cy}`, 'none', 'cut');
 				});
 			});
-			s.with(moved(-20, -57), () => paperclip(s));
+			for (const x of [-20, 20]) s.with(moved(x, -56), () => paperclip(s));
 		});
 		cutting('over');
 	} else {
@@ -381,10 +384,12 @@ function weave(s: Sketch, row: number) {
 	};
 	const whiteHalf = (dy = 0) => `M${-edge} ${-edge + dy * 3 * cell}A${edge} ${edge} 0 0 0 ${-edge} ${edge + dy * 3 * cell}L${edge} ${edge}V${-edge}Z`;
 	s.with(see.flat(0), () => {
-		shadow(s, whiteHalf());
+		shadow(s, row < 3 ? `${whiteHalf().split('L')[0]}Z` : whiteHalf());
 		shadow(s, redHalf());
-		s.path(whiteHalf(0.05), 'white-shade', 'none');
-		s.path(whiteHalf(0.05).split('L')[0], 'none');
+		if (row === 3) {
+			s.path(whiteHalf(0.05), 'white-shade', 'none');
+			s.path(whiteHalf(0.05).split('L')[0], 'none');
+		}
 		s.path(redHalf(0.045, 0.02), 'red-shade');
 	});
 	s.with(see.flat(1.5), () => {
@@ -418,18 +423,27 @@ function weave(s: Sketch, row: number) {
 		const sideLine = (k: number) => centre.map(([x, y], i): Pt => [x + k * normal(i)[0] * (cell / 2), y + k * normal(i)[1] * (cell / 2)]);
 		return [sideLine(-1), sideLine(1)];
 	};
-	s.with(see.flat(3), () => {
-		for (let r = 2; r >= row; r--) {
-			const [upper, lower] = loose(r, r - row);
-			// Its loop stands a little open along the near side, and is closed where it leaves the half and at its fold.
-			const under = lower.map(([x, y], i): Pt => {
-				const t = i / (lower.length - 1);
-				const gap = Math.max(3.6 * Math.sin(Math.PI * t) ** 0.8, r === 2 ? 4.4 * (1 - t) : 0);
-				return [x - 0.3 * gap, y + gap];
-			});
+	// The half's round end runs on in the near side of its third strip: one line, not two that meet.
+	const round = range(24).slice(0, -1).map((t): Pt => [-edge - edge * Math.sin(Math.PI * t), -edge * Math.cos(Math.PI * t)]);
+	const strips = [2, 1].filter((r) => r >= row).map((r) => {
+		const [upper, lower] = loose(r, r - row);
+		// Its loop stands a little open along the near side, and is closed at its fold.
+		const under = lower.map(([x, y], i): Pt => {
+			const t = i / (lower.length - 1);
+			const gap = r === 2 ? 5 * (1 - t ** 3) : 3.6 * Math.sin(Math.PI * t) ** 0.8;
+			return [x - 0.3 * gap * Math.min(1, 4 * t), y + gap];
+		});
+		const before = r === 2 ? round : [];
+		return { upper, lower: [...before, ...lower], under: [...before.map(([x, y]): Pt => [x, y + 5]), ...under] };
+	});
+	s.with(see.flat(1.5), () => {
+		// All the lower layers first: every one of them lies under every upper one.
+		for (const { lower, under } of strips) {
 			s.points([...lower, ...under.slice().reverse()], 'white-shade', 'none');
 			s.points(under, 'none', 'ink', false);
-			const outline = [...upper, ...lower.slice().reverse()];
+		}
+		for (const { upper, lower } of strips) {
+			const outline = [...lower, ...upper.slice().reverse()];
 			s.points(outline, 'white', 'none');
 			// No line where the strip leaves its round end.
 			s.points(outline, 'none', 'ink', false);
@@ -450,38 +464,64 @@ function weave(s: Sketch, row: number) {
 	});
 }
 
-/** The finished heart, opened a little as the basket it is, with its handle. */
+/**
+ * The finished heart as the basket it is, seen a little from the side and from above. Front and back are the
+ * same folded sheets, so they are one along the two lower edges and stand apart above them, most at the notch.
+ */
 export function finished(): Drawing {
 	// Framed as the rows are: it is the last drawing of their row.
 	const s = new Sketch(280, 180, 9);
-	const cell = 26;
-	const edge = 1.5 * cell;
-	const cap = (colour: Fill, flip: boolean) =>
-		s.path(flip ? `M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}Z` : `M${-edge} ${-edge}A${edge} ${edge} 0 0 1 ${edge} ${-edge}Z`, colour);
-	const heart = turned(45, 0, 0);
-	// The back of the basket shows above the front along the round tops.
-	const back: Pt = [5, -8];
-	s.with(moved(120 + back[0], 112 + back[1]), () => {
-		s.with(heart, () => {
-			cap('red-shade', false);
-			cap('white-shade', true);
-		});
-	});
-	// The handle: a strip from inside the front, over the opening, to inside the back.
-	const [wide, tall, over] = [4.5, 33, 13];
-	const notch = 112 - edge * Math.SQRT2;
-	const strip = (from: number, to: number): Pt[] => {
-		// Along the strip: up the front, over in a half circle, down the back.
-		const line = range(60).map((t): Pt => {
-			const along = from + (to - from) * t;
-			const turn = Math.min(Math.max(along - 1, 0), 1) * Math.PI;
-			const [depth, height] = along < 1 ? [0, -14 + (tall + 14) * along] : along > 2 ? [2 * over, tall - (tall + 8) * (along - 2)] : [over * (1 - Math.cos(turn)), tall + over * Math.sin(turn)];
-			return [120 + (depth * back[0] * 1.35) / over, notch - height + (depth * back[1]) / (2 * over)];
-		});
-		return [...line.map(([x, y]): Pt => [x - wide, y]), ...line.reverse().map(([x, y]): Pt => [x + wide, y])];
+	const size = 78;
+	const cell = size / 3;
+	const open = 14;
+	// What stands further back is drawn a little to the right and higher; the heart itself stays upright.
+	const [aside, above] = [0.55, 0.42];
+	/** `u` across, `v` up from the lower tip, `out` towards the viewer. */
+	const see = (u: number, v: number, out: number): Pt => [120 + u - aside * out, 168 - v + above * out];
+	// A place on the front (1) or the back (-1), by its distances from the lower left and the lower right edge.
+	const rise = (d: number) => Math.sin((Math.PI / 2) * Math.min(1, Math.max(0, d / size)));
+	const on = (side: number) => (p: number, q: number) => see((p - q) * Math.SQRT1_2, (p + q) * Math.SQRT1_2, side * open * rise(p) * rise(q));
+	const edgeLine = (at: (p: number, q: number) => Pt, p0: number, q0: number, p1: number, q1: number) =>
+		range(8).slice(0, -1).map((t) => at(p0 + (p1 - p0) * t, q0 + (q1 - q0) * t));
+	const square = (at: (p: number, q: number) => Pt, i: number, j: number) => {
+		const [p0, q0, p1, q1] = [i * cell, j * cell, (i + 1) * cell, (j + 1) * cell];
+		return [...edgeLine(at, p0, q0, p1, q0), ...edgeLine(at, p1, q0, p1, q1), ...edgeLine(at, p1, q1, p0, q1), ...edgeLine(at, p0, q1, p0, q0)];
 	};
-	s.points(strip(1.65, 3), 'red-shade');
-	s.points(strip(0, 1.65), 'red');
-	s.with(moved(120, 112), () => woven(s, cell));
+	// The round ends: the white one at the upper left, the red one at the upper right.
+	const lobe = (at: (p: number, q: number) => Pt, white: boolean) => {
+		const arc = range(30).map((t): Pt => [(size / 2) * (1 - Math.cos(Math.PI * t)), size + (size / 2) * Math.sin(Math.PI * t)]);
+		const points = arc.map(([a, b]) => (white ? at(a, b) : at(b, a)));
+		return [...points, ...(white ? edgeLine(at, size, size, 0, size) : edgeLine(at, size, size, size, 0))];
+	};
+	const [front, back] = [on(1), on(-1)];
+	// The inside of the back; behind a red square of the outside lies the white strip that went through it.
+	s.points(square(back, 2, 2), 'white-shade');
+	s.points(lobe(back, true), 'white-shade');
+	s.points(lobe(back, false), 'red-shade');
+	// The handle: a strip glued inside the front, over in a half circle, and glued inside the back.
+	const [wide, tall, reach] = [5.4, 25, open - 1];
+	const notch = size * Math.SQRT2;
+	const foot = 19;
+	const strip = (from: number, to: number): Pt[] => {
+		const line = range(48).map((t): Pt => {
+			// 0 to 1 up the front, 1 to 2 over, 2 to 3 down the back.
+			const along = from + (to - from) * t;
+			if (along <= 1) return [reach, notch - foot + (tall + foot) * along];
+			if (along >= 2) return [-reach, notch + tall - (tall + foot) * (along - 2)];
+			const turn = (along - 1) * Math.PI;
+			return [reach * Math.cos(turn), notch + tall + reach * Math.sin(turn)];
+		});
+		return [...line.map(([out, v]) => see(-wide, v, out)), ...line.reverse().map(([out, v]) => see(wide, v, out))];
+	};
+	// Past here the strip turns its inner side to us.
+	const over = 1 + 0.5 + Math.atan(above) / Math.PI;
+	s.points(strip(over, 3), 'red-shade');
+	s.points(strip(0, over), 'red');
+	s.points(lobe(front, true), 'white');
+	s.points(lobe(front, false), 'red');
+	for (const i of [0, 1, 2]) for (const j of [0, 1, 2]) s.points(square(front, i, j), (i + j) % 2 === 0 ? 'red' : 'white');
+	// Dotted, the end of the handle that is glued to the inside of the front.
+	const hidden = ([[-wide, 4], [-wide, -foot], [wide, -foot], [wide, 4]] as Pt[]).map(([u, v]) => see(u, notch + v, reach));
+	s.points(hidden, 'none', 'dash', false);
 	return s.done(8);
 }

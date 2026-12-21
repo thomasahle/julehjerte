@@ -428,7 +428,7 @@ export class Sketch {
 			width: this.width,
 			height: this.height,
 			shapes: this.drawn.map(({ lines, fill, line }) => ({
-				d: lines.map((l) => smooth(l.points.map(fit), l.closed, this.width / 1500)).join(''),
+				d: lines.map((l) => smooth(l.points.map(fit), l.closed, this.width / 1200)).join(''),
 				fill,
 				line
 			})),
