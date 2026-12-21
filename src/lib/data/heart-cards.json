@@ -143,6 +143,13 @@
     },
     "difficulty": "expert"
   },
+  "hjertekrans": {
+    "name": "Hjertekrans",
+    "names": {
+      "en": "Heart wreath"
+    },
+    "difficulty": "hard"
+  },
   "triple-heart": {
     "name": "Triple Hjerte",
     "names": {

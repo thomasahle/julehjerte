@@ -636,6 +636,33 @@
       "bytes": 657827
     }
   },
+  "hjertekrans": {
+    "name": "Hjertekrans",
+    "names": {
+      "en": "Heart wreath"
+    },
+    "author": "Thomas Ahle & Claude",
+    "authorUrl": null,
+    "publisher": null,
+    "publisherUrl": null,
+    "source": "juleflet.dk",
+    "date": "2026-12-21",
+    "description": null,
+    "gridSize": {
+      "x": 5,
+      "y": 5
+    },
+    "difficulty": "hard",
+    "symmetry": {
+      "isClassic": false,
+      "curveSymmetry": true,
+      "lobeSymmetry": true,
+      "mirrorSymmetry": true,
+      "sharedTemplate": true
+    },
+    "photo": null,
+    "film": null
+  },
   "triple-heart": {
     "name": "Triple Hjerte",
     "names": {
