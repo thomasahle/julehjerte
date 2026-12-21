@@ -107,22 +107,23 @@ function folded(s: Sketch, see: ReturnType<typeof camera>, fold: number, outline
 
 /** The paper folded with the fold nearest, and the template laid on it: its dashed line on the fold. */
 function placing(s: Sketch, drawn = false) {
-	// First the sheet is folded: the near half is lifted over onto the far one,
-	// so the fold ends up nearest, as it lies in the larger picture.
-	const fold = camera(-14, 56, 0.92, 44, 74);
-	const [wide, deep, lift] = [32, 42, (152 * Math.PI) / 180];
+	// The same sheet twice on one table: first it is folded, the near half lifted over onto the far one,
+	// then it lies folded, the fold nearest, with the template on top.
+	const see = camera(-9, 58, 0.98, 164, 78);
+	const [wide, deep, lift] = [40, 106, (148 * Math.PI) / 180];
+	const fold = ([x, y, z]: Pt3) => see([x - 110, y - 46, z]);
 	const flap = (x: number, r: number, angle: number): Pt3 => [x, r * Math.cos(angle), r * Math.sin(angle)];
 	const side = (angle: number) => [flap(-wide, 0, angle), flap(wide, 0, angle), flap(wide, deep, angle), flap(-wide, deep, angle)].map(fold);
-	s.points(side(Math.PI), 'shade', 'none');
+	// The shadow lies straight under the lifted half, a little to the left as the others do.
+	const under: Pt3[] = [[-wide, 0, 0], [wide, 0, 0], [wide - 4, deep * Math.cos(lift), 0], [-wide - 4, deep * Math.cos(lift), 0]];
+	s.points(under.map(fold), 'shade', 'none');
 	s.points(side(0), 'red-shade');
 	s.points(side(lift), 'red');
 	// The arrow is drawn on the page, not in the room: round beside the paper, from the lifted edge to the far one.
 	const [from, to] = [fold(flap(-wide - 4, deep, lift)), fold(flap(-wide - 5, deep, 0))];
 	const over: Pt = [Math.min(from[0], to[0]) - 26, (from[1] + to[1]) / 2 - 4];
 	s.arrow(range(10).map((t) => [0, 1].map((k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * over[k] + t ** 2 * to[k]) as Pt));
-	// Then it lies folded, the template on top.
-	const see = camera(-10, 58, 1.3, 158, 92);
-	s.with(folded(s, see, 46, rect(-40, -60, 40, 46)), () => {
+	s.with(folded(s, see, 46, rect(-wide, 46 - deep, wide, 46)), () => {
 		s.with(turned(-1, 0, 46), () => {
 			s.path(rect(-29, -59, 29, 45), drawn ? 'sheer' : 'white');
 			s.with(moved(0, 43), () => template(s, 46, drawn));
@@ -130,8 +131,8 @@ function placing(s: Sketch, drawn = false) {
 		// Over the edge that all the layers reach, or they would hold nothing.
 		for (const x of [-20, 20]) s.with(moved(x, -57), () => paperclip(s));
 	});
-	const under = see([4, -46, 0]);
-	s.label(under[0], under[1] + 19, 'guideLabelFoldLine', 'note', 50);
+	const below = see([4, -46, 0]);
+	s.label(below[0], below[1] + 19, 'guideLabelFoldLine', 'note', 50);
 }
 
 /**
