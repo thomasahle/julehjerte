@@ -72,7 +72,7 @@
 		font-size: calc(var(--pen) * 8.3);
 		fill: var(--deep);
 	}
-	.strong, .button { font-weight: 700; }
+	.strong, .button, .light { font-weight: 700; }
 	.light { fill: var(--white); }
 	.note { fill: var(--muted); }
 </style>

@@ -19,19 +19,6 @@ function template(s: Sketch, w: number, drawn = false) {
 	s.path(`M${-w / 2 - 4} 0H${w / 2 + 4}`, 'none', drawn ? 'dash' : 'print-dash');
 }
 
-/** Small strokes along a fold, as a draughtsman marks one. */
-function foldMarks(s: Sketch, x0: number, x1: number, y: number, towards = -1) {
-	const n = Math.round(Math.abs(x1 - x0) / 5.5);
-	s.path(
-		range(n)
-			.slice(1, -1)
-			.map((t) => `M${x0 + (x1 - x0) * t} ${y}l1.6 ${3.4 * towards}`)
-			.join(''),
-		'none',
-		'thin'
-	);
-}
-
 const ellipse = (cx: number, cy: number, rx: number, ry: number) =>
 	`M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`;
 
@@ -41,20 +28,32 @@ const ellipse = (cx: number, cy: number, rx: number, ry: number) =>
  */
 function scissors(s: Sketch, open: number, part: 'under' | 'over') {
 	for (const side of [1, -1]) {
+		const at = (points: string) => points.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${+(Number(x) * side).toFixed(2)} ${y}`);
 		s.with(turned((side * open) / 2), () => {
-			// One blade, and across the pivot its shank and finger ring.
-			const blade = `M${0.3 * side} -46L${3.6 * side} -3L${2.4 * side} 4L${-3.2 * side} 2L${-2.8 * side} -4Z`;
-			const shank = `M${2.4 * side} 4L${-4 * side} 17L${-8.5 * side} 15L${-3.2 * side} 2Z`;
-			const whole = `M${0.3 * side} -46L${3.6 * side} -3L${2.4 * side} 4L${-4 * side} 17L${-8.5 * side} 15L${-3.2 * side} 2L${-2.8 * side} -4Z`;
+			// One blade: a straight edge, a curved back and the ground face between them.
+			const blade = () => {
+				s.path(at('M0,-54C3.4,-42 5.6,-22 5,-5L4.2,5L-3.6,7L-1.6,-4Z'), 'steel');
+				s.path(at('M0.2,-49L1.5,-7'), 'none', 'thin');
+			};
+			// Across the pivot its handle, one piece from the neck round the finger hole.
+			const handle = () =>
+				s.path(
+					at('M3.8,3C2.2,10 -1.2,15 -2,24C-1.6,35 -4.4,45.5 -12,46.5C-20.5,47.5 -24.6,39 -23.4,29.5C-22.2,20.5 -14,16 -9.6,11.5C-7.4,9 -6,6.4 -5,2.4Z') +
+						at('M-6.6,24C-6.4,32 -8.4,40.4 -12.6,40.8C-17.2,41.2 -19.2,35.6 -18.4,30C-17.6,24.4 -13.4,20 -10.4,18.8C-8,18 -6.7,20.4 -6.6,24Z'),
+					'handle'
+				);
 			if (part === 'under') {
-				if (side === 1) s.path(blade, 'steel');
+				if (side === 1) blade();
 				return;
 			}
-			s.path(side === 1 ? shank : whole, 'steel');
-			s.with(turned(-14 * side, -7.5 * side, 25), () => s.path(ellipse(-7.5 * side, 25, 6.8, 10.5) + ellipse(-7.5 * side, 25.5, 3.7, 7), 'handle'));
+			handle();
+			if (side === -1) blade();
 		});
 	}
-	if (part === 'over') s.path(ellipse(0, 0, 1.3, 1.3), 'dark', 'none');
+	if (part === 'over') {
+		s.path(ellipse(0, 0, 2.3, 2.3), 'white', 'thin');
+		s.path('M-1.2 0.9L1.2 -0.9', 'none', 'thin');
+	}
 }
 
 /** A paper clip over an edge at the origin, its long side towards +y. */
@@ -75,42 +74,62 @@ function pencil(s: Sketch) {
 function tablet(s: Sketch, see: ReturnType<typeof camera>) {
 	const body = (x: number, y: number, r: number) =>
 		`M${-x + r} ${-y}H${x - r}A${r} ${r} 0 0 1 ${x} ${-y + r}V${y - r}A${r} ${r} 0 0 1 ${x - r} ${y}H${-x + r}A${r} ${r} 0 0 1 ${-x} ${y - r}V${-y + r}A${r} ${r} 0 0 1 ${-x + r} ${-y}Z`;
-	s.with(see.flat(0), () => s.path(body(46, 62, 6), 'steel'));
+	s.with(see.flat(0), () => {
+		shadow(s, body(46, 62, 6));
+		s.path(body(46, 62, 6), 'steel');
+	});
 	s.with(see.flat(2.5), () => {
 		s.path(body(46, 62, 6), 'dark');
-		s.path(rect(-41, -57, 41, 57), 'white', 'none');
+		s.path(rect(-42, -56, 42, 56), 'white', 'none');
 	});
+}
+
+/** What a flat thing's shadow leaves on the table beside it. */
+const shadow = (s: Sketch, d: string) => s.with(moved(-3.2, 3.6), () => s.path(d, 'shade', 'none'));
+
+/** How much the upper layer of folded paper springs up from the lower, for each unit from the fold. */
+const SPRING = 0.075;
+
+/**
+ * Folded paper, the fold nearest at y = `fold`: the upper layer of `outline` springs open about it, so the
+ * lower one shows beside it, less and less towards the fold. What lies on top is drawn with the matrix returned.
+ */
+function folded(s: Sketch, see: ReturnType<typeof camera>, fold: number, outline: string, between?: () => void) {
+	s.with(see.flat(0), () => {
+		shadow(s, outline);
+		s.path(outline, 'red-shade');
+	});
+	between?.();
+	s.with(see.tipped(fold, SPRING), () => s.path(outline, 'red'));
+	return see.tipped(fold, SPRING, 1.5);
 }
 
 /** The paper folded with the fold nearest, and the template laid on it: its dashed line on the fold. */
 function placing(s: Sketch, drawn = false) {
-	const see = camera(-10, 58, 1, 122, 92);
-	// On the left the sheet is being folded: the near half is lifted over onto the far one,
-	// so the fold ends up nearest, as it lies on the right.
-	const fold = camera(-30, 60, 1, 34, 96);
-	const [wide, deep, lift] = [30, 46, (142 * Math.PI) / 180];
+	// First the sheet is folded: the near half is lifted over onto the far one,
+	// so the fold ends up nearest, as it lies in the larger picture.
+	const fold = camera(-14, 56, 0.92, 44, 74);
+	const [wide, deep, lift] = [32, 42, (152 * Math.PI) / 180];
 	const flap = (x: number, r: number, angle: number): Pt3 => [x, r * Math.cos(angle), r * Math.sin(angle)];
-	s.points([flap(-wide, 0, 0), flap(wide, 0, 0), flap(wide, deep, 0), flap(-wide, deep, 0)].map(fold), 'red-shade');
-	s.points([flap(-wide, 0, Math.PI), flap(wide, 0, Math.PI), flap(wide + 3, deep - 2, Math.PI), flap(-wide + 3, deep - 2, Math.PI)].map(fold), 'shade', 'none');
-	s.points([flap(-wide, 0, lift), flap(wide, 0, lift), flap(wide, deep, lift), flap(-wide, deep, lift)].map(fold), 'red');
-	// The arrow is drawn on the page, not in the room: from the lifted edge over to the far one.
-	const [from, to] = [fold(flap(-6, deep - 3, lift)), fold(flap(-6, deep - 5, 0))];
-	const over: Pt = [(from[0] + to[0]) / 2 - 0.5 * (to[1] - from[1]) * -1 - 34, (from[1] + to[1]) / 2 - 8];
+	const side = (angle: number) => [flap(-wide, 0, angle), flap(wide, 0, angle), flap(wide, deep, angle), flap(-wide, deep, angle)].map(fold);
+	s.points(side(Math.PI), 'shade', 'none');
+	s.points(side(0), 'red-shade');
+	s.points(side(lift), 'red');
+	// The arrow is drawn on the page, not in the room: round beside the paper, from the lifted edge to the far one.
+	const [from, to] = [fold(flap(-wide - 4, deep, lift)), fold(flap(-wide - 5, deep, 0))];
+	const over: Pt = [Math.min(from[0], to[0]) - 26, (from[1] + to[1]) / 2 - 4];
 	s.arrow(range(10).map((t) => [0, 1].map((k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * over[k] + t ** 2 * to[k]) as Pt));
-	// On the right it lies folded, the template on top.
-	s.with(see.flat(0), () => s.path(rect(8, -52, 88, 46), 'red-shade'));
-	s.with(see.flat(1.5), () => {
-		s.path(rect(9.5, -49, 89, 46), 'red');
-		foldMarks(s, 10, 88, 46);
-	});
-	s.with(see.flat(3), () => {
-		s.with(turned(-1.2, 48, 46), () => {
-			s.path(rect(18, -58, 78, 45.5), drawn ? 'sheer' : 'white');
-			s.with(moved(48, 45), () => template(s, 46, drawn));
+	// Then it lies folded, the template on top.
+	const see = camera(-10, 58, 1.3, 158, 92);
+	s.with(folded(s, see, 46, rect(-40, -50, 40, 46)), () => {
+		s.with(turned(-1, 0, 46), () => {
+			s.path(rect(-29, -59, 29, 45), drawn ? 'sheer' : 'white');
+			s.with(moved(0, 43), () => template(s, 46, drawn));
 		});
-		s.with(moved(66, -52), () => paperclip(s));
-		s.label(48, 66, 'guideLabelFoldLine', 'note', 62);
+		s.with(moved(17, -56), () => paperclip(s));
 	});
+	const under = see([4, -46, 0]);
+	s.label(under[0], under[1] + 19, 'guideLabelFoldLine', 'note', 50);
 }
 
 /**
@@ -123,7 +142,7 @@ function cutLines(s: Sketch, drawn = false) {
 	const w = 66;
 	const reach = 52 - w * 0.42;
 	const cutting = (part: 'under' | 'over') =>
-		s.with(see.flat(5), () => s.with(moved(w / 6 + 0.6, reach + 43), () => s.with(turned(3), () => scissors(s, 18, part))));
+		s.with(see.flat(5), () => s.with(moved(w / 6 + 0.6, reach + 47), () => s.with(turned(3), () => scissors(s, 18, part))));
 	// Each strip is a loop with its fold nearest, at `foot`.
 	const strips = (gap: number, foot = 52) => {
 		let d = `M${-w / 2} ${foot}`;
@@ -131,22 +150,19 @@ function cutLines(s: Sketch, drawn = false) {
 		return `${d}H${w / 2}V${52 - w}A${w / 2} ${w / 2} 0 0 0 ${-w / 2} ${52 - w}Z`;
 	};
 	cutting('under');
-	s.with(see.flat(0), () => s.with(moved(-1.8, -1.2), () => s.path(strips(0.4), 'red-shade')));
-	s.with(see.flat(1.5), () => {
-		s.path(strips(1.3), 'red');
-		for (const x of [-w / 2, -w / 6, w / 6]) foldMarks(s, x + 3, x + w / 3 - 3, 52);
-	});
-	s.with(see.flat(3), () => {
+	s.with(folded(s, see, 52, strips(1)), () => {
 		// The template was cut out with the paper, and lies on it as it did: its lines show where to cut.
-		s.with(turned(-1.2, 0, 52), () => {
-			s.path(strips(1.3, 49), drawn ? 'sheer' : 'white');
+		s.with(turned(-1, 0, 52), () => {
+			s.path(strips(1, 49.5), drawn ? 'sheer' : 'white');
 			// The second line is still to be cut to its end.
 			s.path(`M${w / 6} ${reach}V${52 - w}`, 'none', drawn ? 'thin' : 'print');
 		});
 		s.with(moved(-9, 52 - w - w / 2 - 1), () => s.with(turned(8), () => paperclip(s)));
+	});
+	s.with(see.flat(3), () => {
 		s.arrow([
-			[w / 2 + 12, 50],
-			[w / 2 + 12, 4]
+			[w / 2 + 14, 50],
+			[w / 2 + 14, 4]
 		]);
 	});
 	cutting('over');
@@ -180,14 +196,12 @@ export function trace(step: number): Drawing {
 			s.with(moved(0, -22), () => woven(s, 9.5, 'thin'));
 			const button = (x0: number, x1: number) => `M${x0 + 4} 14H${x1 - 4}A4 4 0 0 1 ${x1} 18V28A4 4 0 0 1 ${x1 - 4} 32H${x0 + 4}A4 4 0 0 1 ${x0} 28V18A4 4 0 0 1 ${x0 + 4} 14Z`;
 			s.path(button(-37, -9), 'red', 'thin');
+			// The words on the other button, too small to read.
+			s.path(rect(-31, 21.6, -15, 24.4), 'white', 'none');
 			s.path(button(-5, 33), 'white');
 			s.label(14, 26.5, 'traceFromScreen', 'button', 18);
 			s.path('M-37 42H22M-37 48H31', 'none', 'print');
-			s.arrow([
-				[78, 4],
-				[68, 19],
-				[36, 23]
-			]);
+			s.arrow(range(8).map((t): Pt => [(1 - t) ** 2 * 74 + 2 * t * (1 - t) * 68 + t ** 2 * 37, (1 - t) ** 2 * -6 + 2 * t * (1 - t) * 24 + t ** 2 * 23]));
 		});
 	} else if (step === 2) {
 		// The template on the screen, thin paper taped over it, and the lines drawn so far.
@@ -215,6 +229,46 @@ export function trace(step: number): Drawing {
 	return s.done(10);
 }
 
+/** A printer at the back of the table, blank paper in its tray and the printed template coming out in front. */
+function printer(s: Sketch) {
+	const see = camera(-14, 48, 1, 112, 84);
+	const [wide, near, far, top] = [56, 14, 58, 30];
+	const round = (x0: number, y0: number, x1: number, y1: number, r: number) =>
+		`M${x0 + r} ${y0}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${y1 - r}V${y0 + r}A${r} ${r} 0 0 1 ${x0 + r} ${y0}Z`;
+	s.with(see.flat(0), () => shadow(s, rect(-wide, -far, wide, -near + 1)));
+	// The support at the back, and the paper leaning on it.
+	const lean = (x: number, up: number, y = far - 8): Pt => see([x, y + up * 0.42, top + up]);
+	s.points([lean(-37, 0), lean(37, 0), lean(34, 40), lean(-34, 40)], 'steel');
+	s.points([lean(-29, 0, far - 11), lean(29, 0, far - 11), lean(29, 48, far - 11), lean(-29, 48, far - 11)], 'white');
+	// The body: its side, its top and its front.
+	s.points(([[wide, near, 0], [wide, far, 0], [wide, far, top], [wide, near, top]] as Pt3[]).map(see), 'steel');
+	s.with(see.flat(top), () => {
+		s.path(rect(-wide, -far, wide, -near), 'white');
+		// The slot the paper stands in, and the seam of the lid.
+		s.path(rect(-39, -far + 5, 39, -far + 11), 'dark');
+		s.path(`M${-wide} ${-near - 13}H${wide}`, 'none', 'thin');
+		// The panel: a little screen and two buttons.
+		s.path(round(-46, -near - 9.6, -24, -near - 3.4, 1.6), 'dark', 'thin');
+		s.path(ellipse(34, -near - 6.5, 3, 3), 'white', 'thin');
+		s.path(ellipse(44, -near - 6.5, 3, 3), 'red', 'thin');
+	});
+	s.with(see.upright(near), () => {
+		s.path(rect(-wide, -top, wide, 0), 'white-shade');
+		s.path(round(-43, -19, 43, -3, 3), 'dark');
+	});
+	// The tray, and on it the sheet, out over the table.
+	s.with(see.flat(3), () => {
+		s.path(`M-40 ${-near}V4Q-40 8 -36 8H36Q40 8 40 4V${-near}Z`, 'steel');
+	});
+	s.with(see.flat(0), () => shadow(s, rect(-32, 14, 32, 84)));
+	s.with(see.flat(4), () => {
+		s.path(rect(-32, -near, 32, 84), 'white', 'none');
+		s.path(`M-32 ${-near}V84H32V${-near}`, 'none');
+		s.with(moved(0, 68), () => template(s, 44));
+	});
+	s.label(178, 146, '100 %', 'strong', 16);
+}
+
 /**
  * The four preparation steps: print the template, fold the paper and lay the
  * template on the fold, cut the outline, cut the strips up from the fold.
@@ -222,102 +276,29 @@ export function trace(step: number): Drawing {
 export function prepare(step: number): Drawing {
 	const s = new Sketch(240, 180, step * 1.3);
 	if (step === 1) {
-		const see = camera(-16, 56, 1, 112, 84);
-		// The printer: a box at the back of the table, blank paper standing in its tray.
-		const [x0, x1, y0, y1, top] = [-56, 56, 12, 60, 30];
-		const tray: Pt3[] = [
-			[-34, 52, top],
-			[34, 52, top],
-			[34, 70, top + 40],
-			[-34, 70, top + 40]
-		];
-		s.points(tray.map(see), 'white');
-		const sx = see.side > 0 ? x1 : x0;
-		s.points(
-			(
-				[
-					[sx, y0, 0],
-					[sx, y1, 0],
-					[sx, y1, top],
-					[sx, y0, top]
-				] as Pt3[]
-			).map(see),
-			'steel'
-		);
-		s.points(
-			(
-				[
-					[x0, y0, 0],
-					[x1, y0, 0],
-					[x1, y0, top],
-					[x0, y0, top]
-				] as Pt3[]
-			).map(see),
-			'white-shade'
-		);
-		s.points(
-			(
-				[
-					[x0, y0, top],
-					[x1, y0, top],
-					[x1, y1, top],
-					[x0, y1, top]
-				] as Pt3[]
-			).map(see),
-			'white'
-		);
-		s.points(
-			(
-				[
-					[-36, 46, top],
-					[36, 46, top],
-					[36, 54, top],
-					[-36, 54, top]
-				] as Pt3[]
-			).map(see),
-			'dark'
-		);
-		s.points(
-			(
-				[
-					[-40, y0, 4],
-					[40, y0, 4],
-					[40, y0, 11],
-					[-40, y0, 11]
-				] as Pt3[]
-			).map(see),
-			'dark'
-		);
-		s.points([see([40, y0, 22]), see([48, y0, 22])], 'none', 'ink');
-		// The printed sheet, coming out onto the table.
-		s.with(see.flat(1), () => {
-			s.path(rect(-33, -12, 33, 80), 'white');
-			s.with(moved(0, 62), () => template(s, 40));
-		});
-		s.label(196, 150, '100 %', 'strong', 16);
+		printer(s);
 	} else if (step === 2) {
 		placing(s);
 	} else if (step === 3) {
 		const see = camera(-10, 58, 1.22, 112, 92);
 		const w = 52;
+		// The cut has come up the right side and `round` degrees over the top; the scissors stand there, along the line.
+		const round = (74 * Math.PI) / 180;
+		const along = (angle: number): Pt => [(w / 2) * Math.cos(angle), -w - (w / 2) * Math.sin(angle)];
+		const [x, y] = [along(round)[0], along(round)[1] + 51];
+		// The line is cut as far as the blades have closed, a little behind their crossing.
+		const [cx, cy] = along(round - 0.42);
 		const cutting = (part: 'under' | 'over') =>
-			s.with(see.flat(5), () => s.with(turned(-118, -18.2, -19.6), () => s.with(moved(-18.2, -19.6 + 40), () => scissors(s, 20, part))));
-		cutting('under');
-		s.with(see.flat(0), () => s.path(rect(-40, -52, 40, 52), 'red-shade'));
-		s.with(see.flat(1.5), () => {
-			s.path(rect(-38.5, -49, 41, 52), 'red');
-			foldMarks(s, -38, 40, 52);
-		});
-		s.with(see.flat(3), () => {
+			s.with(see.flat(5), () => s.with(moved(x, y), () => s.with(turned(-86, 0, 0, 0.86), () => s.with(moved(0, 10), () => scissors(s, 22, part)))));
+		s.with(folded(s, see, 52, rect(-40, -49, 40, 52), () => cutting('under')), () => {
 			s.with(turned(-1.2, 0, 52), () => {
 				s.path(rect(-30, -58, 30, 51.5), 'white');
 				s.with(moved(0, 51), () => {
 					template(s, w);
-					// Cut so far: up the right side and over the top.
-					s.path(`M${w / 2} 0V${-w}A${w / 2} ${w / 2} 0 0 0 ${-w * 0.35} ${-w - w * 0.357}`, 'none', 'cut');
+					s.path(`M${w / 2} 0V${-w}A${w / 2} ${w / 2} 0 0 0 ${cx} ${cy}`, 'none', 'cut');
 				});
 			});
-			s.with(moved(-23, -59), () => paperclip(s));
+			s.with(moved(-20, -57), () => paperclip(s));
 		});
 		cutting('over');
 	} else {
@@ -393,36 +374,30 @@ function weave(s: Sketch, row: number) {
 	const cell = 30;
 	const edge = 1.5 * cell;
 	const at = (i: number) => -edge + cell * i;
-	const eye = (x0: number, y0: number, x1: number, y1: number, bulge: number) => {
-		// The opening of a loop, seen at its fold.
-		const [nx, ny] = [(y1 - y0) / Math.hypot(x1 - x0, y1 - y0), -(x1 - x0) / Math.hypot(x1 - x0, y1 - y0)];
-		return `M${x0} ${y0}Q${(x0 + x1) / 2 + nx * bulge} ${(y0 + y1) / 2 + ny * bulge} ${x1} ${y1}`;
+	// A half is a folded sheet: the lower layer shows beside the upper one, less and less towards the fold.
+	const redHalf = (dx = 0, dy = 0) => {
+		const long = 3 * cell + 3;
+		return `M${-edge + dx * long} ${-edge + dy * long}A${edge} ${edge} 0 0 1 ${edge + dx * long} ${-edge + dy * long}L${edge} ${edge + 3}H${-edge}Z`;
 	};
+	const whiteHalf = (dy = 0) => `M${-edge} ${-edge + dy * 3 * cell}A${edge} ${edge} 0 0 0 ${-edge} ${edge + dy * 3 * cell}L${edge} ${edge}V${-edge}Z`;
 	s.with(see.flat(0), () => {
-		// Both halves are two layers: the lower one shows along the round edges.
-		s.with(moved(2.2, -2.4), () => {
-			s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 1 ${edge} ${-edge}Z`, 'red-shade');
-			s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}Z`, 'white-shade');
-		});
+		shadow(s, whiteHalf());
+		shadow(s, redHalf());
+		s.path(whiteHalf(0.05), 'white-shade', 'none');
+		s.path(whiteHalf(0.05).split('L')[0], 'none');
+		s.path(redHalf(0.045, 0.02), 'red-shade');
 	});
 	s.with(see.flat(1.5), () => {
 		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}Z`, 'white');
-		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 1 ${edge} ${-edge}Z`, 'red');
-		for (const col of [0, 1, 2]) {
-			s.path(rect(at(col), -edge, at(col + 1), edge + 3), 'red');
-			// A strip is one piece with its round end: no line where they meet.
-			s.path(rect(at(col) + 1.1, -edge - 1.5, at(col + 1) - 1.1, -edge + 1.5), 'red', 'none');
-			s.path(eye(at(col) + 1, edge + 3, at(col + 1) - 1, edge + 3, 4), 'none', 'thin');
-		}
+		s.path(redHalf(), 'red');
+		// The cuts between the red strips, a little open at the fold.
+		for (const x of [at(1), at(2)]) s.path(`M${x - 0.7} ${edge + 3.4}L${x} ${-edge}L${x + 0.7} ${edge + 3.4}`, 'dark', 'thin');
 		for (let r = 0; r < row; r++) {
 			for (const col of [0, 1, 2]) {
-				if ((r + col) % 2 === 1) s.path(rect(at(col), at(r), at(col + 1), at(r + 1)), 'white');
+				// A white strip ending on top reaches just past the red ones.
+				if ((r + col) % 2 === 1) s.path(rect(at(col), at(r), at(col + 1) + (col === 2 ? 2.5 : 0), at(r + 1)), 'white');
 			}
-			if (r % 2 === 1) {
-				s.path(rect(-edge - 1.5, at(r) + 1.1, -edge + 1.5, at(r + 1) - 1.1), 'white', 'none');
-				// A white strip ending on top shows its fold at the right.
-				s.path(eye(edge, at(r) + 1, edge, at(r + 1) - 1, -4), 'none', 'thin');
-			}
+			if (r % 2 === 1) s.path(rect(-edge - 1.5, at(r) + 1.1, -edge + 1.5, at(r + 1) - 1.1), 'white', 'none');
 		}
 	});
 	// A loose white strip bends away from the weave, more the later its turn.
@@ -446,20 +421,31 @@ function weave(s: Sketch, row: number) {
 	s.with(see.flat(3), () => {
 		for (let r = 2; r >= row; r--) {
 			const [upper, lower] = loose(r, r - row);
+			// Its loop stands a little open along the near side, and is closed where it leaves the half and at its fold.
+			const under = lower.map(([x, y], i): Pt => {
+				const t = i / (lower.length - 1);
+				const gap = Math.max(3.6 * Math.sin(Math.PI * t) ** 0.8, r === 2 ? 4.4 * (1 - t) : 0);
+				return [x - 0.3 * gap, y + gap];
+			});
+			s.points([...lower, ...under.slice().reverse()], 'white-shade', 'none');
+			s.points(under, 'none', 'ink', false);
 			const outline = [...upper, ...lower.slice().reverse()];
 			s.points(outline, 'white', 'none');
-			// Open where the strip leaves its round end.
+			// No line where the strip leaves its round end.
 			s.points(outline, 'none', 'ink', false);
-			const [a, b] = [upper[upper.length - 1], lower[lower.length - 1]];
-			s.path(eye(a[0], a[1], b[0], b[1], -5), 'none', 'thin');
 		}
 	});
 	s.with(see.flat(3), () => {
-		// The strip this step weaves, ringed as with a pencil.
-		const y = at(row - 1);
-		s.path(`M${-edge + 2} ${y - 4}H${edge + 6}Q${edge + 11} ${y + cell / 2} ${edge + 6} ${y + cell + 4}H${-edge + 2}Q${-edge - 4} ${y + cell / 2} ${-edge + 2} ${y - 4}Z`, 'none', 'dash');
+		// The strip this step weaves: its number on a badge, and an arrow the way it went.
+		const y = at(row - 1) + cell / 2;
+		s.arrow([
+			[edge + 8, y],
+			[edge + 34, y]
+		]);
 		for (const i of [0, 1, 2]) {
-			s.label(-edge - (i === 1 ? 24 : 16), at(i) + cell / 2 + 5, String(i + 1), i === row - 1 ? 'strong' : 'ink', 6);
+			const x = -edge - (i === 1 ? 24 : 16);
+			if (i === row - 1) s.path(ellipse(x, at(i) + cell / 2, 8.4, 9.4), 'dark', 'none');
+			s.label(x, at(i) + cell / 2 + 5, String(i + 1), i === row - 1 ? 'light' : 'ink', 6);
 		}
 	});
 }
@@ -482,15 +468,15 @@ export function finished(): Drawing {
 		});
 	});
 	// The handle: a strip from inside the front, over the opening, to inside the back.
-	const [wide, tall, over] = [4.5, 40, 8];
+	const [wide, tall, over] = [4.5, 33, 13];
 	const notch = 112 - edge * Math.SQRT2;
 	const strip = (from: number, to: number): Pt[] => {
 		// Along the strip: up the front, over in a half circle, down the back.
-		const line = range(24).map((t): Pt => {
+		const line = range(60).map((t): Pt => {
 			const along = from + (to - from) * t;
 			const turn = Math.min(Math.max(along - 1, 0), 1) * Math.PI;
 			const [depth, height] = along < 1 ? [0, -14 + (tall + 14) * along] : along > 2 ? [2 * over, tall - (tall + 8) * (along - 2)] : [over * (1 - Math.cos(turn)), tall + over * Math.sin(turn)];
-			return [120 + (depth * back[0] * 1.3) / over, notch - height + (depth * back[1]) / (2 * over)];
+			return [120 + (depth * back[0] * 1.35) / over, notch - height + (depth * back[1]) / (2 * over)];
 		});
 		return [...line.map(([x, y]): Pt => [x - wide, y]), ...line.reverse().map(([x, y]): Pt => [x + wide, y])];
 	};

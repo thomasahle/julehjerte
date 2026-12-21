@@ -80,8 +80,8 @@ export function flatten(d: string, step: number): { points: Pt[]; closed: boolea
 		if (points.length > 1) out.push({ points, closed });
 		points = [];
 	};
-	const curve = (length: number, at: (t: number) => Pt) => {
-		const n = Math.max(1, Math.ceil(length / step));
+	const curve = (length: number, at: (t: number) => Pt, least = 1) => {
+		const n = Math.max(least, Math.ceil(length / step));
 		for (let i = 1; i <= n; i++) points.push(at(i / n));
 		[x, y] = points[points.length - 1];
 	};
@@ -130,7 +130,7 @@ export function flatten(d: string, step: number): { points: Pt[]; closed: boolea
 						const c = 3 * u * t * t;
 						const e = t * t * t;
 						return [a * p[0][0] + b * p[1][0] + c * p[2][0] + e * p[3][0], a * p[0][1] + b * p[1][1] + c * p[2][1] + e * p[3][1]];
-					});
+					}, 12);
 				}
 				break;
 			case 'Q':
@@ -146,7 +146,7 @@ export function flatten(d: string, step: number): { points: Pt[]; closed: boolea
 					curve(length, (t) => {
 						const u = 1 - t;
 						return [u * u * p[0][0] + 2 * u * t * p[1][0] + t * t * p[2][0], u * u * p[0][1] + 2 * u * t * p[1][1] + t * t * p[2][1]];
-					});
+					}, 5);
 				}
 				break;
 			case 'A':
@@ -174,7 +174,7 @@ export function flatten(d: string, step: number): { points: Pt[]; closed: boolea
 }
 
 /** An SVG elliptical arc, by its centre (SVG 1.1, appendix F.6.5). */
-function arc(x0: number, y0: number, rx: number, ry: number, turn: number, large: boolean, sweep: boolean, x1: number, y1: number, curve: (length: number, at: (t: number) => Pt) => void) {
+function arc(x0: number, y0: number, rx: number, ry: number, turn: number, large: boolean, sweep: boolean, x1: number, y1: number, curve: (length: number, at: (t: number) => Pt, least: number) => void) {
 	const phi = (turn * Math.PI) / 180;
 	const cos = Math.cos(phi);
 	const sin = Math.sin(phi);
@@ -204,7 +204,67 @@ function arc(x0: number, y0: number, rx: number, ry: number, turn: number, large
 		const ex = rx * Math.cos(a);
 		const ey = ry * Math.sin(a);
 		return [cx + cos * ex - sin * ey, cy + sin * ex + cos * ey];
+		// However small, round: a point for every 15 degrees at least.
+	}, Math.ceil(Math.abs(sweepBy) / (Math.PI / 12)));
+}
+
+/** The sharpest bend, in degrees, that the pen rounds off as it draws; a sharper one is a corner. */
+const ROUNDED = 30;
+
+/** Which points of a line are corners: its two ends, and where it turns more than the pen rounds off. */
+function cornersOf(points: Pt[], closed: boolean, rounded = ROUNDED): boolean[] {
+	const n = points.length;
+	return points.map((b, i) => {
+		if (!closed && (i === 0 || i === n - 1)) return true;
+		const [a, c] = [points[(i + n - 1) % n], points[(i + 1) % n]];
+		const turn = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+		return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > (rounded * Math.PI) / 180;
 	});
+}
+
+/** The places in `points`, from `a` to `b`, that a line must pass to stay within `near` of them all. */
+function needed(points: Pt[], a: number, b: number, near: number): number[] {
+	const [p, q] = [points[a], points[b]];
+	const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+	let [far, most] = [-1, near];
+	for (let i = a + 1; i < b; i++) {
+		const [dx, dy] = [points[i][0] - p[0], points[i][1] - p[1]];
+		const off = length ? Math.abs(dx * (q[1] - p[1]) - dy * (q[0] - p[0])) / length : Math.hypot(dx, dy);
+		if (off > most) [far, most] = [i, off];
+	}
+	return far < 0 ? [a] : [...needed(points, a, far, near), ...needed(points, far, b, near)];
+}
+
+/**
+ * One line of a drawing as an SVG path: curves through the bends, straight between the corners. Points that
+ * lie within `near` of the line without them are left out, or the drawings weigh more than the page's text.
+ */
+export function smooth(all: Pt[], closed: boolean, near = 0): string {
+	const bends = cornersOf(all, closed);
+	// From corner to corner; a closed line without one from its first point round to it again.
+	const start = closed ? Math.max(0, bends.indexOf(true)) : 0;
+	const round = closed ? [...all.slice(start), ...all.slice(0, start), all[start]] : all;
+	const marks = closed ? [...bends.slice(start), ...bends.slice(0, start), true] : bends;
+	const stops = marks.flatMap((corner, i) => (corner || i === 0 || i === round.length - 1 ? [i] : []));
+	const kept = stops.slice(1).flatMap((stop, i) => needed(round, stops[i], stop, near));
+	if (!closed) kept.push(round.length - 1);
+	const points = kept.map((i) => round[i]);
+	const n = points.length;
+	// A slight bend between two long straight stretches is a corner too: a box's far edge, not a curve.
+	const long = points.map((p, i) => Math.hypot(points[(i + 1) % n][0] - p[0], points[(i + 1) % n][1] - p[1]) > 80 * near);
+	const slight = cornersOf(points, closed, 12);
+	const corner = kept.map((i, k) => marks[i] || (slight[k] && long[k] && long[(k + n - 1) % n]));
+	const at = (p: Pt) => p.map((v) => +v.toFixed(1)).join(' ');
+	const middle = (i: number): Pt => [(points[i][0] + points[(i + 1) % n][0]) / 2, (points[i][1] + points[(i + 1) % n][1]) / 2];
+	// A closed line starts at a corner if it has one, else halfway between two points.
+	const from = closed ? Math.max(0, corner.indexOf(true)) : 0;
+	let d = `M${at(corner[from] ? points[from] : middle((from + n - 1) % n))}`;
+	for (let k = corner[from] ? 1 : 0; k < n; k++) {
+		const i = (from + k) % n;
+		if (corner[i]) d += `L${at(points[i])}`;
+		else d += `Q${at(points[i])} ${at(corner[(i + 1) % n] ? points[(i + 1) % n] : middle(i))}`;
+	}
+	return closed ? `${d}Z` : d;
 }
 
 /** More points on a line of points, so no two are further apart than `step`. */
@@ -232,7 +292,17 @@ export function camera(azimuth: number, elevation: number, scale: number, cx: nu
 	const [sa, ca, se, ce] = [Math.sin(a), Math.cos(a), Math.sin(e), Math.cos(e)];
 	const see = ([x, y, z]: Pt3): Pt => [cx + scale * (ca * x - sa * y), cy - scale * (sa * se * x + ca * se * y + ce * z)];
 	const flat = (z = 0): Matrix => [scale * ca, -scale * sa * se, scale * sa, scale * ca * se, cx, cy - scale * ce * z];
-	return Object.assign(see, { flat, side: (azimuth < 0 ? 1 : -1) as 1 | -1 });
+	/** As `flat`, but tipped up about its line y = `hinge`, `rise` for each unit further away: the upper layer of a folded sheet. */
+	const tipped = (hinge: number, rise: number, z = 0): Matrix => plane(see, (x, y) => [x, -y, z + rise * (hinge - y)]);
+	/** An upright drawing facing the viewer, `y` into the room, its y axis pointing down. */
+	const upright = (y: number): Matrix => plane(see, (x, v) => [x, y, -v]);
+	return Object.assign(see, { flat, tipped, upright, side: (azimuth < 0 ? 1 : -1) as 1 | -1 });
+}
+
+/** The matrix that draws a flat drawing on the plane `at` puts it on. */
+function plane(see: (p: Pt3) => Pt, at: (x: number, y: number) => Pt3): Matrix {
+	const [o, x, y] = [see(at(0, 0)), see(at(1, 0)), see(at(0, 1))];
+	return [x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1]];
 }
 
 /**
@@ -255,7 +325,7 @@ export class Sketch {
 		this.width = width;
 		this.height = height;
 		this.seed = seed;
-		this.waver = width / 400;
+		this.waver = width / 700;
 		this.wave = width / 3.1;
 		this.step = width / 44;
 	}
@@ -358,7 +428,7 @@ export class Sketch {
 			width: this.width,
 			height: this.height,
 			shapes: this.drawn.map(({ lines, fill, line }) => ({
-				d: lines.map((l) => l.points.map((p, i) => `${i ? 'L' : 'M'}${at(p).join(' ')}`).join('') + (l.closed ? 'Z' : '')).join(''),
+				d: lines.map((l) => smooth(l.points.map(fit), l.closed, this.width / 1500)).join(''),
 				fill,
 				line
 			})),

@@ -25,7 +25,7 @@ describe('guide drawings', () => {
 		it(`${name} is drawn with whole numbers of ink`, () => {
 			expect(drawing.shapes.length).toBeGreaterThan(4);
 			for (const shape of drawing.shapes) {
-				expect(shape.d).toMatch(/^M[-\d. MLZ]+$/);
+				expect(shape.d).toMatch(/^M[-\d. MLQZ]+$/);
 				expect(shape.d).not.toMatch(/NaN|Infinity/);
 			}
 			for (const label of drawing.labels) {
