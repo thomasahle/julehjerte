@@ -189,6 +189,8 @@
 	let displayed = $state<GeneratorResult | null>(null);
 	// How hard the heart shown is to make, measured as the gallery's hearts are.
 	let difficulty = $derived(displayed ? calculateDifficulty(displayed.design).level : null);
+	/** The heart that can be taken: none until one is finished for these settings, though a better may still come
+	 * while `busy`. */
 	let result = $state<GeneratorResult | null>(null),
 		busy = $state(false),
 		refining = $state(false),
@@ -307,10 +309,12 @@
 				refining = false;
 			},
 			/** A heart found on the way to the one asked for: its templates shown at
-			 * once, while its cuts are still refined. */
-			progress(heart) {
+			 * once, while its cuts are still refined. A finished one can be taken
+			 * meanwhile: another is only made to see whether it is better. */
+			progress(heart, _job, finished) {
 				displayed = heart;
 				refining = true;
+				if (finished) result = heart;
 			},
 			finished(data, job, current) {
 				refining = false;
@@ -318,9 +322,11 @@
 				if (data.result) {
 					cache.set(job.key, data.result);
 					learn(job, data.result);
-				} else failures.set(job.key, data as Failure);
+				} else if (!current || !result) failures.set(job.key, data as Failure);
 				if (current) {
 					busy = false;
+					// A finished heart had on the way stays where the other one failed.
+					if (!data.result && result) return;
 					if (data.result) {
 						result = data.result;
 						displayed = data.result;
@@ -332,8 +338,10 @@
 				} else if (data.result && busy) displayed = data.result;
 			},
 			failed(_job, current) {
+				refining = false;
 				if (current) {
 					busy = false;
+					if (result) return;
 					error = t('generatorLoadError', lang);
 					displayed = null;
 				}
@@ -1256,12 +1264,12 @@
 			<div class="actions">
 				<button
 					class="btn btn-primary"
-					disabled={!result || busy || downloadBusy}
+					disabled={!result || downloadBusy}
 					onclick={save}
 					>{t('onToTemplate', lang)}<ArrowRightIcon size={18} /></button
 				>
 				<p class="hint">{t('generatorSaveHint', lang)}</p>
-				<button class="edit-button" disabled={!result || busy} onclick={edit}
+				<button class="edit-button" disabled={!result} onclick={edit}
 					><PencilIcon size={16} />{t('generatorEdit', lang)}</button
 				>
 				{#if notice}<p role="status" class="notice">{notice}</p>{/if}

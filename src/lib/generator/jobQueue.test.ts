@@ -20,7 +20,7 @@ class FakeWorker implements QueueWorker {
 	terminate() {
 		this.log.push(`terminate ${this.id}`);
 	}
-	reply(data: Reply | { progress: string }) {
+	reply(data: Reply | { progress: string; finished?: boolean }) {
 		this.onmessage?.({ data } as MessageEvent);
 	}
 	fail() {
@@ -41,7 +41,7 @@ function setup() {
 		},
 		{
 			started: (job) => heard.push(`started ${job.request}`),
-			progress: (heart, job) => heard.push(`progress ${heart} for ${job.request}`),
+			progress: (heart, job, finished) => heard.push(`progress ${heart} for ${job.request}${finished ? ' (finished)' : ''}`),
 			finished: (reply, job, current) =>
 				heard.push(`finished ${job?.request} with ${reply.result ?? reply.error}${current ? '' : ' (superseded)'}`),
 			failed: (job, current) => heard.push(`failed ${job?.request}${current ? '' : ' (superseded)'}`)
@@ -190,6 +190,14 @@ describe('createJobQueue', () => {
 		queue.next();
 		workers[0].reply({ progress: 'a2' });
 		expect(heard).toEqual(['started a', 'progress a1 for a']);
+	});
+
+	it('tells a heart that can be taken as it is from one still being worked on', () => {
+		const { heard, workers, ask } = setup();
+		ask('a');
+		workers[0].reply({ progress: 'a1' });
+		workers[0].reply({ progress: 'a2', finished: true });
+		expect(heard).toEqual(['started a', 'progress a1 for a', 'progress a2 for a (finished)']);
 	});
 
 	it('stops the worker and forgets every job when the page goes', () => {

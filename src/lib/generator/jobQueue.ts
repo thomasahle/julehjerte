@@ -43,8 +43,8 @@ export interface QueuedJob {
 export interface JobEvents<J extends QueuedJob, Progress, Reply> {
 	/** The job is posted to the worker. */
 	started(job: J): void;
-	/** A heart the worker found on the way to the newest job's. */
-	progress(heart: Progress, job: J): void;
+	/** A heart the worker found on the way to the newest job's; `finished`: one that can be taken as it is. */
+	progress(heart: Progress, job: J, finished: boolean): void;
 	/** The worker's answer, for the job it ran (none where it ran none). */
 	finished(reply: Reply, job: J | null, current: boolean): void;
 	/** The worker failed (its script did not load, say), while `job` ran if one did. */
@@ -64,7 +64,7 @@ export function createJobQueue<J extends QueuedJob, Progress, Reply>(
 	function generatorWorker(): QueueWorker {
 		if (!worker) {
 			worker = createWorker();
-			worker.onmessage = (e) => (e.data.progress ? showProgress(e.data.progress) : finishJob(e.data));
+			worker.onmessage = (e) => (e.data.progress ? showProgress(e.data.progress, !!e.data.finished) : finishJob(e.data));
 			worker.onerror = () => {
 				const failed = running?.job ?? null;
 				worker?.terminate();
@@ -81,9 +81,9 @@ export function createJobQueue<J extends QueuedJob, Progress, Reply>(
 		running = { job, started: clock.now() };
 		generatorWorker().postMessage(job.request);
 	}
-	function showProgress(heart: Progress) {
+	function showProgress(heart: Progress, finished: boolean) {
 		if (!running || running.job.token !== revision) return;
-		events.progress(heart, running.job);
+		events.progress(heart, running.job, finished);
 	}
 	function finishJob(reply: Reply) {
 		const job = running?.job ?? null;

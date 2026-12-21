@@ -2195,13 +2195,21 @@ function catalogueLayout(request: GeneratorRequest): BoardLayout | undefined {
 let making = 0;
 /** Who hears of each heart found on the way while one is made (the page's
  * worker, to show it while the cuts are refined), and when. */
-let progressListener: ((heart: GeneratorResult) => void) | undefined;
-export function onProgress(listener?: (heart: GeneratorResult) => void) {
+let progressListener: ((heart: GeneratorResult, finished: boolean) => void) | undefined;
+/** `finished`: the heart is one `generate` may return as it is, its cuts as good as this way makes them, and can
+ * be taken while another is made to be judged against it (see `straightOrTurned`). */
+export function onProgress(listener?: (heart: GeneratorResult, finished: boolean) => void) {
 	progressListener = listener;
 }
-const progress = (heart: GeneratorResult | undefined) => {
-	if (heart && making === 1 && !unheard.on) progressListener?.(heart);
+const progress = (heart: GeneratorResult | undefined, finished = false) => {
+	if (heart && making === 1 && !unheard.on) progressListener?.(heart, finished);
 };
+/** A heart's tries that are made once are free again. */
+function freshTries() {
+	forgetIslandPorts();
+	mirrorTries = 0;
+	triedExactly = false;
+}
 /** On while a heart is made that may not be kept: none found on its way is shown (see `straightOrTurned`). */
 const unheard = ambientSwitch();
 export function generate(request: GeneratorRequest): GeneratorResult {
@@ -2212,9 +2220,7 @@ export function generate(request: GeneratorRequest): GeneratorResult {
 	if (!making) {
 		const stored = fromStoredRecipe(request) ?? fromSolve(request);
 		if (stored) return stored;
-		forgetIslandPorts();
-		mirrorTries = 0;
-		triedExactly = false;
+		freshTries();
 		fits = createExactCurveFitter(FITS_KEPT);
 	}
 	making++;
@@ -2289,15 +2295,13 @@ function straightOrTurned(request: GeneratorRequest): GeneratorResult {
 	let turned: GeneratorResult | undefined, failure: unknown;
 	try {
 		turned = made();
-		progress(turned);
+		progress(turned, true);
 	} catch (error) {
 		refusal(error);
 		failure = error;
 	}
 	// The second heart's once-a-heart tries are fresh, as the first's were.
-	forgetIslandPorts();
-	mirrorTries = 0;
-	triedExactly = false;
+	freshTries();
 	// On the board the first chose, where the request names none: another board is another picture.
 	const again: GeneratorRequest = turned?.layout && !request.layout ? { ...request, layout: turned.layout } : request;
 	// Unheard on its way: the page shows the first until the second is judged against it.

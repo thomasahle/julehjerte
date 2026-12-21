@@ -253,8 +253,8 @@ describe('small motifs with the plain squares cut straight', () => {
 
 	slow('keeps the straight cuts where the heart is the better for them, on the board it had', () => {
 		// Hearts at 90%: eight hooked ends and two templates as always made; none and one with the plain squares cut straight.
-		const told: GeneratorResult[] = [];
-		onProgress(heart => told.push(heart));
+		const told: GeneratorResult[] = [], taken: boolean[] = [];
+		onProgress((heart, finished) => { told.push(heart); taken.push(finished); });
 		let made: GeneratorResult;
 		try {
 			made = generate({ mode: 'figure', name: 'Heart', contours: heartMotif.contours as Ring[], colors, style: 'motifs', scale: .9 });
@@ -269,6 +269,9 @@ describe('small motifs with the plain squares cut straight', () => {
 		// Shown on the way: the heart as always made, on the same board, and nothing of the second before it is kept.
 		expect(told.length).toBeGreaterThan(0);
 		for (const heart of told) expect(heart.via?.switches ?? []).not.toContain('straightChecks');
+		// That heart can be taken while the second is made (the page's buttons), those before it not.
+		expect(taken.at(-1)).toBe(true);
+		expect(taken.slice(0, -1)).not.toContain(true);
 		const first = told.at(-1)!.design;
 		expect(first.gridSize).toEqual(design.gridSize);
 		expect(cutHooks(first)).toBe(8);
