@@ -19,7 +19,7 @@ import { picture, type Known } from './picture';
 import { isRefusal, refusal, unlessRefused } from './refusal';
 export { fillSquare, fitCircle } from './frameFit';
 import { generateBranchedText, hasOverlappingTextBranches, fittedBranchedTextFill } from './branchedText';
-import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayouts, printCornerInsets } from './checkeredGrid';
+import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayouts, printCornerInsets, withStraightChecks } from './checkeredGrid';
 import { generateMixedCheckeredGrid, mixedCheckeredGridCache } from './mixedCheckeredGrid';
 import { betterCuts, cutHooks, cutMeasures, cutTipCounts, cutTipPoints, fewerCutTips, middleNeedleBases, middleNeedles } from './cutQuality';
 import { NECK_FREE, PIECE_MM, SECOND_TEMPLATE, faultsOf, narrowestNecks, surelyBetter, tearsNoMore, templateScore } from './templateScore';
@@ -2200,8 +2200,10 @@ export function onProgress(listener?: (heart: GeneratorResult) => void) {
 	progressListener = listener;
 }
 const progress = (heart: GeneratorResult | undefined) => {
-	if (heart && making === 1) progressListener?.(heart);
+	if (heart && making === 1 && !unheard.on) progressListener?.(heart);
 };
+/** On while a heart is made that may not be kept: none found on its way is shown (see `straightOrTurned`). */
+const unheard = ambientSwitch();
 export function generate(request: GeneratorRequest): GeneratorResult {
 	// A picture solved once by the exact-outline search keeps the cuts found
 	// for it, where they cut cleanly at this size (see `recipes`); every other
@@ -2218,7 +2220,7 @@ export function generate(request: GeneratorRequest): GeneratorResult {
 	making++;
 	try {
 		if (making > 1) return withMirrorMean(request);
-		if (!request.recipes?.some(isTopology)) return shortened(request, withMirrorMean(request));
+		if (!request.recipes?.some(isTopology)) return request.mode === 'figure' && request.style === 'motifs' ? straightOrTurned(request) : shortened(request, withMirrorMean(request));
 		let own: GeneratorResult | undefined, failure: unknown;
 		try {
 			own = generateTried(request);
@@ -2242,16 +2244,67 @@ export function generate(request: GeneratorRequest): GeneratorResult {
 		// without, and a narrowest neck no narrower than the paper check tells apart (NECK_TOLD): the moon and stars
 		// on five strips at 94% kept twelve pieces hanging by under 2 mm, the narrowest by 1.2, where the other
 		// heart had eight, the narrowest by 1.1. (A needle fewer alone is not worth a star's one template.)
-		const otherFinished = shortened(request, other), [a, b] = [otherFinished.design, finished.design];
-		const faults = (d: HeartDesign) => [faultsOf(d).weak, faultsOf(d).loose], [fa, fb] = [faults(a), faults(b)];
-		const shares = (d: HeartDesign) => lobesShareTemplate(d.fingers, d.gridSize);
-		const fewer = fa.every((n, k) => n <= fb[k]!) && fa.some((n, k) => n < fb[k]!) && cutTipCounts(a)[0] <= cutTipCounts(b)[0]
-			&& (shares(a) || !shares(b)) && (narrowestNecks(a)[0] ?? Infinity) >= (narrowestNecks(b)[0] ?? Infinity) - NECK_TOLD;
-		const lighter = !!constructionOf(a) && !!constructionOf(b) && tearsNoMore(a, b) && heartWeight(a) < heartWeight(b) - LIGHTER;
-		return fewer || lighter || surelyBetter(a, b) ? otherFinished : finished;
+		const otherFinished = shortened(request, other);
+		return betterFinished(otherFinished.design, finished.design) ? otherFinished : finished;
 	} finally {
 		if (!--making) fits = undefined;
 	}
+}
+/** Whether finished heart `a` is the better of two of one picture (see `generate`): surely, or lighter, or with
+ * fewer pieces that may tear. */
+function betterFinished(a: HeartDesign, b: HeartDesign): boolean {
+	const faults = (d: HeartDesign) => [faultsOf(d).weak, faultsOf(d).loose], [fa, fb] = [faults(a), faults(b)];
+	const shares = (d: HeartDesign) => lobesShareTemplate(d.fingers, d.gridSize);
+	const fewer = fa.every((n, k) => n <= fb[k]!) && fa.some((n, k) => n < fb[k]!) && cutTipCounts(a)[0] <= cutTipCounts(b)[0]
+		&& (shares(a) || !shares(b)) && (narrowestNecks(a)[0] ?? Infinity) >= (narrowestNecks(b)[0] ?? Infinity) - NECK_TOLD;
+	const lighter = !!constructionOf(a) && !!constructionOf(b) && tearsNoMore(a, b) && heartWeight(a) < heartWeight(b) - LIGHTER;
+	return fewer || lighter || surelyBetter(a, b);
+}
+/** Small motifs, made twice: as always, each square's connections turning one way round its junction, and with
+ * the plain squares between the motifs cut straight across their corners (`withStraightChecks`). The second is
+ * kept where it is the better heart of the two on the same board (`betterFinished`), and never one that is hard
+ * to cut for one that is not; the first is shown meanwhile, and a heart refused the first way is made the second.
+ *
+ * Neither way is the better for every picture. Over the frame's 147 hearts of the survey (49 figures at 50, 70
+ * and 90%) the straight cuts are kept in 99, give the same heart in 10 and are not the better in 38 (the rabbit
+ * at 70%: 16 pieces hanging by under 2 mm where the turned cuts leave 4). In all, none refused: hidden cuts'
+ * hooked ends 486 → 209, needles 1,047 → 665, sharp tips 1,928 → 1,486, pieces hanging by under 2 mm 728 → 629,
+ * hearts of one template 13 → 21, hard to cut 73 → 70; two narrowest necks are narrower, by 0.16 mm at the most
+ * (the mitten at 70%: 2.44 → 2.28 mm, its hooked ends 6 → 4). Two take hooked ends for their needles (the bell
+ * at 50%: 8 for 24, and one template; the mouse at 70%: 4 for 28), both hard to cut before and not after. The
+ * two are one picture, the same motifs on the same squares: at most 3% of it differs (the squirrel at 90%, its
+ * copies a little off their places in their squares), in the other 146 at most 0.2%. Making takes 1.6 times as
+ * long at the median (4.2 → 7.3 s). */
+function straightOrTurned(request: GeneratorRequest): GeneratorResult {
+	const made = () => shortened(request, withMirrorMean(request));
+	let turned: GeneratorResult | undefined, failure: unknown;
+	try {
+		turned = made();
+		progress(turned);
+	} catch (error) {
+		refusal(error);
+		failure = error;
+	}
+	// The second heart's once-a-heart tries are fresh, as the first's were.
+	forgetIslandPorts();
+	mirrorTries = 0;
+	triedExactly = false;
+	// On the board the first chose, where the request names none: another board is another picture.
+	const again: GeneratorRequest = turned?.layout && !request.layout ? { ...request, layout: turned.layout } : request;
+	// Unheard on its way: the page shows the first until the second is judged against it.
+	let straight: GeneratorResult | undefined;
+	try {
+		straight = unheard.during(() => withStraightChecks(() => shortened(again, withMirrorMean(again))));
+	} catch (error) {
+		refusal(error);
+	}
+	if (!turned || !straight) {
+		if (turned ?? straight) return (turned ?? straight)!;
+		throw failure;
+	}
+	const [a, b] = [straight.design, turned.design];
+	const sameBoard = a.gridSize.x === b.gridSize.x && a.gridSize.y === b.gridSize.y;
+	return sameBoard && (!straight.hardToCut || !!turned.hardToCut) && betterFinished(a, b) ? straight : turned;
 }
 
 /** The curve fits of the heart being made, shared by every way and size it is

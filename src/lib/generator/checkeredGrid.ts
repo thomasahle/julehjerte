@@ -5,11 +5,18 @@
 import { MAX_GRID_SIZE } from '$lib/constants';
 import { gridClearance } from '$lib/geometry/clearance';
 import { PAPER_NECK_MM, PRINT_WIDTH_MM } from '$lib/geometry/paperNecks';
+import { ambientSwitch } from './ambient';
 import { cellTipCounts, fewerCutTips } from './cutQuality';
 import {
 	ConstructionError, type Font, type Ring, type Point, type Edge,
 	twoPortMotif, usableMotif, relieveMotifTips, add, compile, mix, textLines
 } from './geometry';
+
+/** Whether a plain square between two letters is cut straight across its corner at the junction (see
+ * `generateCheckeredGrid`): another heart of the same picture, made beside the usual one and kept where it
+ * is the better (see `generate`). */
+const straightChecks = ambientSwitch('straightChecks');
+export const withStraightChecks = straightChecks.during;
 
 type LetterCell = {
 	origin: Point;
@@ -377,6 +384,14 @@ export function generateCheckeredGrid(text: string, font: Font, fill = .82, cont
 		const middle = mirror && owner.y === owner.x;
 		const corner = owner.cells.map(([row, col]) => matrix[row][col] !== undefined && letterGroup.get(`${row},${col}`) !== g);
 		const shared = sharedRays(groups, g);
+		// With `straightChecks`, a group off the middle whose letters lie on every other square, with no corner cut
+		// and no junction beside it: its plain squares connect near the junction on both their edges, and its
+		// letters further out on both. A plain square's hidden cut is then one straight line across its corner at
+		// the junction, where the turn below draws it slanted from near on one edge to far on the next, an S once
+		// fitted, hooked at both ends.
+		const lettered = owner.cells.map(([row, col], q) => !corner[q] && matrix[row][col] !== undefined);
+		const even = lettered[0] || lettered[2], odd = lettered[1] || lettered[3];
+		const straight = straightChecks.on && !middle && !corner.some(Boolean) && !shared.some(Boolean) && even !== odd;
 		for (const [q, [row, col]] of owner.cells.entries()) {
 			if (middle && q === 1) continue;
 			const char = corner[q] ? undefined : matrix[row][col];
@@ -399,12 +414,13 @@ export function generateCheckeredGrid(text: string, font: Font, fill = .82, cont
 			// beside it along its second, so the squares after it connect inside it.
 			const first = (inset: number) => middle ? inset : corner[(q + 3) % 4] ? Math.min(inset, corners[0]) : inset;
 			const both = (inset: number) => corner[(q + 3) % 4] || corner[(q + 1) % 4] ? Math.min(inset, corners[0]) : inset;
-			const pair = (a: number): [number, number] => middle ? self ? [both(a), both(a)] : [both(1 - a), both(1 - a)] : [first(a), 1 - a];
+			const pair = (a: number): [number, number] => middle ? self ? [both(a), both(a)] : [both(1 - a), both(1 - a)]
+				: straight ? (q % 2 ? odd : even) ? [1 - a, 1 - a] : [a, a] : [first(a), 1 - a];
 			// Cells keep their cuts relative to their connections, which differ
 			// beside a neighbouring junction.
 			// The layouts of one text can differ in board size, too.
 			// A letter on the middle is made its own mirror image (`mirroredAcross`).
-			const reach = `${n}:${Number(shared[q])}${Number(shared[(q + 1) % 4])}${self ? ':middle' : ''}`;
+			const reach = `${n}:${Number(shared[q])}${Number(shared[(q + 1) % 4])}${self ? ':middle' : ''}${straight ? ':straight' : ''}`;
 			const contact = (ray: number, inset: number): Point => {
 				const d = cell * edgeReach(inset, shared[ray]);
 				const origin: Point = [owner.x * cell, owner.y * cell];
@@ -458,11 +474,13 @@ export function generateCheckeredGrid(text: string, font: Font, fill = .82, cont
 				usableMotif(piece.edges, piece.gates, gridClearance(n));
 			const repairKey = baseKey + ':repair';
 			let piece = cache.get(options.repair ? repairKey : baseKey);
+			// A letter's first connection, as far out as its second where the plain squares are cut straight.
+			const out = (a: number) => straight ? 1 - a : a;
 			if (!piece && options.repair) {
 				// Reuse clear cells from either established pass. Only a failed
 				// letter needs new bridges or different attachment positions.
 				for (const balanced of [options.balanced ?? false, true]) {
-					const prior = cache.get(key(contactInset, 1 - contactInset, balanced));
+					const prior = cache.get(key(out(contactInset), 1 - contactInset, balanced));
 					if (prior && usable(prior)) { piece = prior; break; }
 				}
 				if (!piece) for (const [a, b] of [
@@ -470,7 +488,7 @@ export function generateCheckeredGrid(text: string, font: Font, fill = .82, cont
 					[.45, .65], [.35, .55], [.45, .55], [.2, .55], [.45, .8]
 				]) {
 					try {
-						const candidate = construct(a, b, true);
+						const candidate = construct(out(a), b, true);
 						if (usable(candidate)) { piece = candidate; break; }
 					} catch (error) {
 						if (!(error instanceof ConstructionError)) throw error;

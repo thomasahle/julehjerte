@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { linkOf } from './fixtures/link';
 import { slow } from './slow.test-helpers';
-import { generate } from './generate';
-import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayout, checkeredLayouts, checkeredMatrix, printCornerInsets } from './checkeredGrid';
+import { generate, onProgress, type GeneratorResult } from './generate';
+import { CORNER_INSETS, generateCheckeredGrid, checkeredGridCache, checkeredLayout, checkeredLayouts, checkeredMatrix, printCornerInsets, withStraightChecks } from './checkeredGrid';
 import { defaults, readGeneratorState } from './state';
 import { geometryKey } from './cache';
 import { templateVariants } from './templates';
@@ -17,7 +17,7 @@ import { intersectionMarginPx } from '$lib/editor/curveIssues';
 import { findSearchIssues } from './searchClearance';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
 import { inferOverlapRect } from '$lib/utils/overlapRect';
-import { cutTipCounts } from './cutQuality';
+import { cutHooks, cutTipCounts } from './cutQuality';
 import { PAPER_NECK_MM, PRINT_WIDTH_MM, paperFaults } from '$lib/geometry/paperNecks';
 import { shippedFont } from './fonts.test-helpers';
 
@@ -214,4 +214,53 @@ describe('small motifs woven mirrored', () => {
 		expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
 		expect(cutTipCounts(design)).toEqual([0, 0]);
 	}, 20000);
+});
+
+describe('small motifs with the plain squares cut straight', () => {
+	const motif = { glyphs: { '*': { advance: 1, contours: normalizeContours(heartMotif.contours as Ring[]) }, ' ': { advance: 1, contours: [] } } } as unknown as Font;
+	// A hidden cut running as far along one line of the board as along the other.
+	const across = (edges: Edge[]) => edges.filter(e => e.family === 'AB' && Math.abs(Math.abs(e.from[0] - e.to[0]) - Math.abs(e.from[1] - e.to[1])) < 1e-9);
+
+	it('cuts a plain square between two motifs straight across its corner at the junction, where asked', () => {
+		// Three motifs up the board of three strips; the junction at (2, 1) has a motif on every other square.
+		expect(across(generateCheckeredGrid('***', motif).edges)).toHaveLength(0);
+		const { edges } = withStraightChecks(() => generateCheckeredGrid('***', motif));
+		const cell = 100 / 3, reach = .35 * cell;
+		const cuts = across(edges).map(e => [e.from, e.to].map(p => p.map(v => Math.round(v * 100) / 100)).sort((a, b) => a[0] - b[0]));
+		expect(cuts).toHaveLength(2);
+		// Each from one line through the junction to the other, as far from the junction on both.
+		for (const [from, to] of cuts) {
+			const onLines = [from, to].map(p => [Math.abs(p[0] - 2 * cell) < .01, Math.abs(p[1] - cell) < .01]);
+			expect(onLines.flat().filter(Boolean)).toHaveLength(2);
+			for (const p of [from, to]) expect(Math.hypot(p[0] - 2 * cell, p[1] - cell)).toBeCloseTo(reach, 1);
+		}
+		// The two motifs there connect further out on both their edges, past the plain squares' cuts.
+		const ends = edges.filter(e => e.kind === 'shared').flatMap(e => [e.from, e.to])
+			.filter(p => (Math.abs(p[0] - 2 * cell) < .01) !== (Math.abs(p[1] - cell) < .01) && Math.abs(Math.hypot(p[0] - 2 * cell, p[1] - cell) - .65 * cell) < .01);
+		expect(new Set(ends.map(p => p.map(v => v.toFixed(2)).join())).size).toBe(4);
+	});
+
+	slow('keeps the straight cuts where the heart is the better for them, on the board it had', () => {
+		// Hearts at 90%: eight hooked ends and two templates as always made; none and one with the plain squares cut straight.
+		const told: GeneratorResult[] = [];
+		onProgress(heart => told.push(heart));
+		let made: GeneratorResult;
+		try {
+			made = generate({ mode: 'figure', name: 'Heart', contours: heartMotif.contours as Ring[], colors, style: 'motifs', scale: .9 });
+		} finally {
+			onProgress();
+		}
+		const { design } = made;
+		expect(made.via?.switches).toContain('straightChecks');
+		expect(cutHooks(design)).toBe(0);
+		expect(lobesShareTemplate(design.fingers, design.gridSize)).toBe(true);
+		expect(paperFaults(design)).toEqual({ weak: 0, loose: 0 });
+		// Shown on the way: the heart as always made, on the same board, and nothing of the second before it is kept.
+		expect(told.length).toBeGreaterThan(0);
+		for (const heart of told) expect(heart.via?.switches ?? []).not.toContain('straightChecks');
+		const first = told.at(-1)!.design;
+		expect(first.gridSize).toEqual(design.gridSize);
+		expect(cutHooks(first)).toBe(8);
+		expect(lobesShareTemplate(first.fingers, first.gridSize)).toBe(false);
+	}, 30000);
 });
