@@ -369,6 +369,14 @@
     },
     "difficulty": "hard"
   },
+  "sprossevindue": {
+    "name": "Sprossevindue",
+    "names": {
+      "da": "Sprossevindue",
+      "en": "Lattice window"
+    },
+    "difficulty": "hard"
+  },
   "ni-firkanter": {
     "name": "Ni firkanter",
     "names": {

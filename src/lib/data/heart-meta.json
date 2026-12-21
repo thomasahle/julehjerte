@@ -1657,6 +1657,34 @@
       "bytes": 408924
     }
   },
+  "sprossevindue": {
+    "name": "Sprossevindue",
+    "names": {
+      "da": "Sprossevindue",
+      "en": "Lattice window"
+    },
+    "author": "Ukendt",
+    "authorUrl": null,
+    "publisher": "Alfred Jacobsens Kunstforlag",
+    "publisherUrl": null,
+    "source": "https://papermatrix.wordpress.com/wp-content/uploads/2010/04/ajacobsen.jpg",
+    "date": "1924",
+    "description": null,
+    "gridSize": {
+      "x": 5,
+      "y": 5
+    },
+    "difficulty": "hard",
+    "symmetry": {
+      "isClassic": false,
+      "curveSymmetry": true,
+      "lobeSymmetry": true,
+      "mirrorSymmetry": true,
+      "sharedTemplate": true
+    },
+    "photo": null,
+    "film": null
+  },
   "ni-firkanter": {
     "name": "Ni firkanter",
     "names": {
