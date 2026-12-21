@@ -172,17 +172,43 @@ function cutLines(s: Sketch, drawn = false) {
 	s.label(200, 95, 'guideLabelFromFold', 'note', 34);
 }
 
+/** The half circle over the side of a heart's checks: the white half's round end, or the red one's. */
+const roundEnd = (white: boolean) =>
+	range(24).map((t): Pt => {
+		const [a, b] = [1.5 * (1 - Math.cos(Math.PI * t)), 3 + 1.5 * Math.sin(Math.PI * t)];
+		return white ? [a, b] : [b, a];
+	});
+
+/**
+ * The front of the woven heart. `at` places a point given, in checks, by its distances from the lower left and
+ * the lower right edge. No line where a strip leaves its own round end: they are one piece of paper.
+ */
+function front(s: Sketch, at: (p: number, q: number) => Pt, line: Line = 'ink') {
+	const along = (p0: number, q0: number, p1: number, q1: number) => range(8).map((t) => at(p0 + (p1 - p0) * t, q0 + (q1 - q0) * t));
+	const ends = [true, false].map((white) => roundEnd(white).map(([p, q]) => at(p, q)));
+	// Their colour runs in under the squares, so no gap shows along the join.
+	s.points([...ends[0], at(2.9, 2.5), at(0.1, 2.5)], 'white', 'none');
+	s.points([...ends[1], at(2.5, 2.9), at(2.5, 0.1)], 'red', 'none');
+	for (const i of [0, 1, 2]) {
+		for (const j of [0, 1, 2]) {
+			const sides = [along(i, j, i + 1, j), along(i + 1, j, i + 1, j + 1), along(i + 1, j + 1, i, j + 1), along(i, j + 1, i, j)];
+			s.points(sides.flatMap((side) => side.slice(0, -1)), (i + j) % 2 === 0 ? 'red' : 'white', 'none');
+		}
+	}
+	for (const k of [1, 2]) {
+		s.points(along(k, 0, k, 3), 'none', line, false);
+		s.points(along(0, k, 3, k), 'none', line, false);
+	}
+	// Between a round end and the squares only where the other colour lies on top.
+	s.points(along(3, 1, 3, 2), 'none', line, false);
+	s.points(along(0, 3, 1, 3), 'none', line, false);
+	s.points(along(2, 3, 3, 3), 'none', line, false);
+	s.points([...along(0, 0, 0, 3).slice(0, -1), ...ends[0].slice(0, -1), ...ends[1].slice().reverse(), ...along(3, 0, 0, 0).slice(1, -1)], 'none', line, true);
+}
+
 /** The finished heart's front, lying flat with its point towards +y: `cell` is one check. */
 function woven(s: Sketch, cell: number, line: Line = 'ink') {
-	const edge = 1.5 * cell;
-	const at = (i: number) => -edge + cell * i;
-	s.with(turned(45, 0, 0), () => {
-		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}Z`, 'white', line);
-		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 1 ${edge} ${-edge}Z`, 'red', line);
-		for (const r of [0, 1, 2]) {
-			for (const col of [0, 1, 2]) s.path(rect(at(col), at(r), at(col + 1), at(r + 1)), (r + col) % 2 === 1 ? 'white' : 'red', line);
-		}
-	});
+	s.with(turned(45, 0, 0), () => front(s, (p, q) => [(1.5 - q) * cell, (1.5 - p) * cell], line));
 }
 
 /**
@@ -382,13 +408,17 @@ function weave(s: Sketch, row: number) {
 		const long = 3 * cell + 3;
 		return `M${-edge + dx * long} ${-edge + dy * long}A${edge} ${edge} 0 0 1 ${edge + dx * long} ${-edge + dy * long}L${edge} ${edge + 3}H${-edge}Z`;
 	};
-	const whiteHalf = (dy = 0) => `M${-edge} ${-edge + dy * 3 * cell}A${edge} ${edge} 0 0 0 ${-edge} ${edge + dy * 3 * cell}L${edge} ${edge}V${-edge}Z`;
+	const whiteHalf = `M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}L${edge} ${edge}V${-edge}Z`;
+	// The half's round end runs on in the near side of its third strip: one line, not two that meet.
+	const round = range(24).slice(0, -1).map((t): Pt => [-edge - edge * Math.sin(Math.PI * t), -edge * Math.cos(Math.PI * t)]);
 	s.with(see.flat(0), () => {
-		shadow(s, row < 3 ? `${whiteHalf().split('L')[0]}Z` : whiteHalf());
+		shadow(s, row < 3 ? `${whiteHalf.split('L')[0]}Z` : whiteHalf);
 		shadow(s, redHalf());
 		if (row === 3) {
-			s.path(whiteHalf(0.05), 'white-shade', 'none');
-			s.path(whiteHalf(0.05).split('L')[0], 'none');
+			// The third strip lies between the two red layers, so the lower white one closes up to run in there.
+			const lower = [...round.map(([x, y], i): Pt => [x, y + 1.5 + 4 * (1 - (i / round.length) ** 5)]), [-edge, edge + 0.5] as Pt, [-edge + 8, edge + 0.5] as Pt];
+			s.points([...lower, [-edge + 8, -edge]], 'white-shade', 'none');
+			s.points(lower, 'none', 'ink', false);
 		}
 		s.path(redHalf(0.045, 0.02), 'red-shade');
 	});
@@ -423,8 +453,6 @@ function weave(s: Sketch, row: number) {
 		const sideLine = (k: number) => centre.map(([x, y], i): Pt => [x + k * normal(i)[0] * (cell / 2), y + k * normal(i)[1] * (cell / 2)]);
 		return [sideLine(-1), sideLine(1)];
 	};
-	// The half's round end runs on in the near side of its third strip: one line, not two that meet.
-	const round = range(24).slice(0, -1).map((t): Pt => [-edge - edge * Math.sin(Math.PI * t), -edge * Math.cos(Math.PI * t)]);
 	const strips = [2, 1].filter((r) => r >= row).map((r) => {
 		const [upper, lower] = loose(r, r - row);
 		// Its loop stands a little open along the near side, and is closed at its fold.
@@ -481,23 +509,14 @@ export function finished(): Drawing {
 	// A place on the front (1) or the back (-1), by its distances from the lower left and the lower right edge.
 	const rise = (d: number) => Math.sin((Math.PI / 2) * Math.min(1, Math.max(0, d / size)));
 	const on = (side: number) => (p: number, q: number) => see((p - q) * Math.SQRT1_2, (p + q) * Math.SQRT1_2, side * open * rise(p) * rise(q));
-	const edgeLine = (at: (p: number, q: number) => Pt, p0: number, q0: number, p1: number, q1: number) =>
-		range(8).slice(0, -1).map((t) => at(p0 + (p1 - p0) * t, q0 + (q1 - q0) * t));
-	const square = (at: (p: number, q: number) => Pt, i: number, j: number) => {
-		const [p0, q0, p1, q1] = [i * cell, j * cell, (i + 1) * cell, (j + 1) * cell];
-		return [...edgeLine(at, p0, q0, p1, q0), ...edgeLine(at, p1, q0, p1, q1), ...edgeLine(at, p1, q1, p0, q1), ...edgeLine(at, p0, q1, p0, q0)];
-	};
-	// The round ends: the white one at the upper left, the red one at the upper right.
-	const lobe = (at: (p: number, q: number) => Pt, white: boolean) => {
-		const arc = range(30).map((t): Pt => [(size / 2) * (1 - Math.cos(Math.PI * t)), size + (size / 2) * Math.sin(Math.PI * t)]);
-		const points = arc.map(([a, b]) => (white ? at(a, b) : at(b, a)));
-		return [...points, ...(white ? edgeLine(at, size, size, 0, size) : edgeLine(at, size, size, size, 0))];
-	};
-	const [front, back] = [on(1), on(-1)];
-	// The inside of the back; behind a red square of the outside lies the white strip that went through it.
-	s.points(square(back, 2, 2), 'white-shade');
-	s.points(lobe(back, true), 'white-shade');
-	s.points(lobe(back, false), 'red-shade');
+	const [near, far] = [1, -1].map((side) => (p: number, q: number) => on(side)(p * cell, q * cell));
+	// The inside of the back. Behind a red square of the outside lies the white strip that went through it,
+	// one piece with the white round end.
+	s.points(roundEnd(false).map(([p, q]) => far(p, q)), 'red-shade');
+	s.points([far(2, 2), far(3, 2), far(3, 3), far(2, 3)], 'white-shade', 'none');
+	s.points(roundEnd(true).map(([p, q]) => far(p, q)), 'white-shade', 'none');
+	s.points(roundEnd(true).map(([p, q]) => far(p, q)), 'none', 'ink', false);
+	s.points([far(3, 3), far(3, 2)], 'none', 'ink', false);
 	// The handle: a strip glued inside the front, over in a half circle, and glued inside the back.
 	const [wide, tall, reach] = [5.4, 25, open - 1];
 	const notch = size * Math.SQRT2;
@@ -517,9 +536,7 @@ export function finished(): Drawing {
 	const over = 1 + 0.5 + Math.atan(above) / Math.PI;
 	s.points(strip(over, 3), 'red-shade');
 	s.points(strip(0, over), 'red');
-	s.points(lobe(front, true), 'white');
-	s.points(lobe(front, false), 'red');
-	for (const i of [0, 1, 2]) for (const j of [0, 1, 2]) s.points(square(front, i, j), (i + j) % 2 === 0 ? 'red' : 'white');
+	front(s, near);
 	// Dotted, the end of the handle that is glued to the inside of the front.
 	const hidden = ([[-wide, 4], [-wide, -foot], [wide, -foot], [wide, 4]] as Pt[]).map(([u, v]) => see(u, notch + v, reach));
 	s.points(hidden, 'none', 'dash', false);
