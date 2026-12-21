@@ -403,7 +403,7 @@ function weave(s: Sketch, row: number) {
 	const cell = 30;
 	const edge = 1.5 * cell;
 	const at = (i: number) => -edge + cell * i;
-	const past = 7;
+	const past = 3.8;
 	// A half is a folded sheet: the lower layer shows beside the upper one, less and less towards the fold.
 	const redHalf = (dx = 0, dy = 0) => {
 		const long = 3 * cell + 3;
