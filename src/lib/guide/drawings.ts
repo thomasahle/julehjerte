@@ -403,6 +403,7 @@ function weave(s: Sketch, row: number) {
 	const cell = 30;
 	const edge = 1.5 * cell;
 	const at = (i: number) => -edge + cell * i;
+	const past = 7;
 	// A half is a folded sheet: the lower layer shows beside the upper one, less and less towards the fold.
 	const redHalf = (dx = 0, dy = 0) => {
 		const long = 3 * cell + 3;
@@ -424,13 +425,14 @@ function weave(s: Sketch, row: number) {
 	});
 	s.with(see.flat(1.5), () => {
 		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}Z`, 'white');
+		// The woven white strips reach a little past the red half; the first and the third come out between its layers.
+		for (let r = 0; r < row; r += 2) s.path(rect(at(2), at(r) + 0.6, edge + past, at(r + 1) - 0.6), 'white');
 		s.path(redHalf(), 'red');
 		// The cuts between the red strips, a little open at the fold.
 		for (const x of [at(1), at(2)]) s.path(`M${x - 0.7} ${edge + 3.4}L${x} ${-edge}L${x + 0.7} ${edge + 3.4}`, 'dark', 'thin');
 		for (let r = 0; r < row; r++) {
 			for (const col of [0, 1, 2]) {
-				// A white strip ending on top reaches just past the red ones.
-				if ((r + col) % 2 === 1) s.path(rect(at(col), at(r), at(col + 1) + (col === 2 ? 2.5 : 0), at(r + 1)), 'white');
+				if ((r + col) % 2 === 1) s.path(rect(at(col), at(r), at(col + 1) + (col === 2 ? past : 0), at(r + 1)), 'white');
 			}
 			if (r % 2 === 1) s.path(rect(-edge - 1.5, at(r) + 1.1, -edge + 1.5, at(r + 1) - 1.1), 'white', 'none');
 		}
@@ -481,8 +483,8 @@ function weave(s: Sketch, row: number) {
 		// The strip this step weaves: its number on a badge, and an arrow the way it went.
 		const y = at(row - 1) + cell / 2;
 		s.arrow([
-			[edge + 8, y],
-			[edge + 34, y]
+			[edge + past + 6, y],
+			[edge + past + 32, y]
 		]);
 		for (const i of [0, 1, 2]) {
 			const x = -edge - (i === 1 ? 24 : 16);
