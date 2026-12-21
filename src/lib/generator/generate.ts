@@ -2220,7 +2220,7 @@ export function generate(request: GeneratorRequest): GeneratorResult {
 	making++;
 	try {
 		if (making > 1) return withMirrorMean(request);
-		if (!request.recipes?.some(isTopology)) return request.mode === 'figure' && request.style === 'motifs' ? straightOrTurned(request) : shortened(request, withMirrorMean(request));
+		if (!request.recipes?.some(isTopology)) return (request.mode === 'figure' ? request.style === 'motifs' : request.textFrame === 'checkered') ? straightOrTurned(request) : shortened(request, withMirrorMean(request));
 		let own: GeneratorResult | undefined, failure: unknown;
 		try {
 			own = generateTried(request);
@@ -2260,10 +2260,12 @@ function betterFinished(a: HeartDesign, b: HeartDesign): boolean {
 	const lighter = !!constructionOf(a) && !!constructionOf(b) && tearsNoMore(a, b) && heartWeight(a) < heartWeight(b) - LIGHTER;
 	return fewer || lighter || surelyBetter(a, b);
 }
-/** Small motifs, made twice: as always, each square's connections turning one way round its junction, and with
- * the plain squares between the motifs cut straight across their corners (`withStraightChecks`). The second is
- * kept where it is the better heart of the two on the same board (`betterFinished`), and never one that is hard
- * to cut for one that is not; the first is shown meanwhile, and a heart refused the first way is made the second.
+/** Small motifs, and a text in the checkered frame, made twice: as always, each square's connections turning
+ * one way round its junction, and with the plain squares between the motifs or letters cut straight across their
+ * corners (`withStraightChecks`). The second is kept where it is the better heart of the two on the same board
+ * (`betterFinished`), never one that is hard to cut for one that is not, nor one with a sharp tip more (Nunito
+ * ANNA would take two for its six hooked ends); the first is shown meanwhile, and a heart refused the first way
+ * is made the second.
  *
  * Neither way is the better for every picture. Over the frame's 147 hearts of the survey (49 figures at 50, 70
  * and 90%) the straight cuts are kept in 99, give the same heart in 10 and are not the better in 38 (the rabbit
@@ -2274,7 +2276,14 @@ function betterFinished(a: HeartDesign, b: HeartDesign): boolean {
  * at 50%: 8 for 24, and one template; the mouse at 70%: 4 for 28), both hard to cut before and not after. The
  * two are one picture, the same motifs on the same squares: at most 3% of it differs (the squirrel at 90%, its
  * copies a little off their places in their squares), in the other 146 at most 0.2%. Making takes 1.6 times as
- * long at the median (4.2 → 7.3 s). */
+ * long at the median (4.2 → 7.3 s).
+ *
+ * Texts, 13 in each of the nine fonts: 88 of 117 change, none refused, none on another board; hooked ends 648 →
+ * 430, needles 197 → 110, sharp tips 265 → 199, pieces hanging by under 2 mm 520 → 423, hard to cut 22 → 20.
+ * Three take hooked ends for their needles or narrow paper (Kalam Hej: 3 for 5 needles and 3 pieces under 2 mm;
+ * Kalam EMMA: 16 for 14, its narrowest neck 1.18 → 1.55 mm; Alfa Slab MOR: 4 for 4 needles), and one narrowest
+ * neck is narrower (Righteous MOR: 2.44 → 2.28 mm). The letters may differ a little in size, as they do between
+ * a text's other choices: at most 1.6% of the picture (Righteous Åse). 1.3 → 2.4 s at the median. */
 function straightOrTurned(request: GeneratorRequest): GeneratorResult {
 	const made = () => shortened(request, withMirrorMean(request));
 	let turned: GeneratorResult | undefined, failure: unknown;
@@ -2304,7 +2313,7 @@ function straightOrTurned(request: GeneratorRequest): GeneratorResult {
 	}
 	const [a, b] = [straight.design, turned.design];
 	const sameBoard = a.gridSize.x === b.gridSize.x && a.gridSize.y === b.gridSize.y;
-	return sameBoard && (!straight.hardToCut || !!turned.hardToCut) && betterFinished(a, b) ? straight : turned;
+	return sameBoard && (!straight.hardToCut || !!turned.hardToCut) && cutTipCounts(a)[1] <= cutTipCounts(b)[1] && betterFinished(a, b) ? straight : turned;
 }
 
 /** The curve fits of the heart being made, shared by every way and size it is

@@ -100,7 +100,8 @@ describe('typed letters on alternating squares', () => {
 		for (const height of heights) expect(height / heights[0]).toBeCloseTo(1, 1);
 	});
 
-	it('weaves the letters in their squares and leaves the other squares plain', () => {
+	// Slow since a text in this frame is made twice (see `straightOrTurned`): 16 s on the build machine.
+	slow('weaves the letters in their squares and leaves the other squares plain', () => {
 		const design = make('ANNA');
 		expect(design.gridSize).toEqual({ x: 4, y: 4 });
 		const mask = rasterizeDesign(design, 400).data;
@@ -150,7 +151,17 @@ describe('typed letters on alternating squares', () => {
 	}, 20000);
 
 	slow('keeps ANNA free of narrow paper tips', () => {
+		// Also with its plain squares cut straight, which would take six hooked ends for two sharp tips.
 		expect(cutTipCounts(make('ANNA'))).toEqual([0, 0]);
+	}, 20000);
+
+	slow('cuts a text\'s plain squares straight where the heart is the better for it', () => {
+		// JUL: five hooked ends as always made, three with the plain squares cut straight; nothing else differs.
+		const made = generate({ mode: 'text', name: 'JUL', text: 'JUL', font, colors, textFrame: 'checkered' });
+		expect(made.via?.switches).toContain('straightChecks');
+		expect(cutHooks(made.design)).toBe(3);
+		expect(paperFaults(made.design)).toEqual({ weak: 0, loose: 0 });
+		expect(cutTipCounts(made.design)).toEqual([0, 0]);
 	}, 20000);
 
 	for (const [text, n] of [['ANNA', 4], ['JUL', 3], ['O', 2], ['anna', 4], ['SØREN', 5], ['M&M', 3],
