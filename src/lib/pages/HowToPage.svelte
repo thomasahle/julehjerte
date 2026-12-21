@@ -28,11 +28,14 @@
 	onMount(() => {
 		if (location.hash === '#trace-heading') void showScreen();
 	});
-	// One card for each white strip, and one for the heart they end as.
-	let weaveSteps = $derived([
-		...tArray('guideWeaveStepTitles', lang).map((title, i) => ({ title, text: tArray('guideWeaveStepTexts', lang)[i], row: i + 1, id: undefined })),
-		{ title: t('guideFinishTitle', lang), text: t('guideFinishText', lang), row: 0, id: 'finish-heading' }
-	]);
+	// One card for each of the drawings in `weaving`. The heart is woven when two are left: opening it, and the handle.
+	let weaveSteps = $derived(
+		tArray('guideWeaveStepTitles', lang).map((title, i, all) => ({
+			title,
+			text: tArray('guideWeaveStepTexts', lang)[i],
+			id: i === all.length - 2 ? 'finish-heading' : undefined
+		}))
+	);
 	let questions = $derived(tArray('guideQuestions', lang));
 	let answers = $derived(tArray('guideAnswers', lang));
 </script>
@@ -97,10 +100,10 @@
 			<p class="diagram-note">{t('guideLoopCaption', lang)}</p>
 		</div>
 		<ol class="weave-steps">
-			{#each weaveSteps as step (step.title)}
+			{#each weaveSteps as step, i (step.title)}
 				<li class="card">
-					<div class="art"><GuideWeave variant={step.row ? 'rows' : 'finished'} row={step.row} /></div>
-					<div class="weave-caption"><h3 id={step.id}>{step.title}</h3><p>{step.text}</p></div>
+					<div class="art"><GuideWeave variant="step" step={i} /></div>
+					<div class="weave-caption"><h3 id={step.id}>{i + 1}. {step.title}</h3><p>{step.text}</p></div>
 				</li>
 			{/each}
 		</ol>
@@ -366,16 +369,8 @@
 		h2 {
 			font-size: 25px;
 		}
-		.steps {
+		.steps, .weave-steps {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-		.weave-steps {
-			grid-template-columns: 1fr;
-		}
-		.weave-steps .card {
-			display: grid;
-			grid-template-columns: 1fr 1.2fr;
-			align-items: center;
 		}
 	}
 	@media (max-width: 599px) {
@@ -388,7 +383,7 @@
 		.intro p {
 			font-size: 17px;
 		}
-		.before-you-start, .steps, .loop-pair, .question-grid {
+		.before-you-start, .steps, .weave-steps, .loop-pair, .question-grid {
 			grid-template-columns: 1fr;
 		}
 		.before-you-start {
@@ -407,12 +402,8 @@
 		.loop-lesson {
 			padding: 20px 16px;
 		}
-		.weave-steps .card {
-			display: flex;
-			align-items: stretch;
-		}
 		.weave-caption {
-			padding: 20px;
+			padding: 16px 18px 20px;
 		}
 	}
 </style>

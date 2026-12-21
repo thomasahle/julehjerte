@@ -388,64 +388,134 @@ export function crossing(open: 'red' | 'white'): Drawing {
  * comes from above and the white one from the left. Strips still to be woven
  * lie loose, swung towards you.
  */
-export function rows(row: number): Drawing {
+export function rows(strip: number, crossed = 3): Drawing {
 	const s = new Sketch(420, 270, 4);
-	// The three drawings share one frame: the heart stays where it is from step to step.
+	// All of them share one frame: the heart stays where it is from step to step.
 	const frame = new Sketch(420, 270, 4);
-	for (const each of [1, 2, 3]) weave(frame, each);
+	for (const each of [1, 2, 3]) for (const c of [1, 2, 3]) weave(frame, each, c);
 	s.keep(frame.extent());
-	weave(s, row);
+	weave(s, strip, crossed);
 	return s.done(10);
 }
 
-/** Draws the weave with its first `row` white strips woven. */
-function weave(s: Sketch, row: number) {
+/** The two halves as they are laid to begin: the white one from the left, the red one from above. */
+export function laid(): Drawing {
+	const s = new Sketch(420, 270, 6);
+	const see = camera(-7, 62, 1.12, 208, 136);
+	const cell = 30;
+	const edge = 1.5 * cell;
+	// One half with its strips towards +x, the round end at x = 0; the lower layer beside the upper as it lies folded.
+	const half = (colour: 'red' | 'white', place: (x: number, y: number) => Pt, [dx, dy]: Pt) => {
+		const arc = range(24).map((t): Pt => [-edge * Math.sin(Math.PI * t), -edge * Math.cos(Math.PI * t)]);
+		const sheet = (spread: number) => [...arc, [3 * cell, edge] as Pt, [3 * cell, -edge] as Pt].map(([x, y]): Pt => {
+			const [px, py] = place(x, y);
+			const far = (spread * (3 * cell - x)) / (4.5 * cell);
+			return [px + dx * far, py + dy * far];
+		});
+		s.with(see.flat(0), () => {
+			s.points(sheet(1).map(([x, y]): Pt => [x - 4, y + 4]), 'shade', 'none');
+			s.points(sheet(1), `${colour}-shade`);
+		});
+		s.with(see.flat(1.5), () => {
+			s.points(sheet(0), colour);
+			for (const y of [-cell / 2, cell / 2]) s.points([place(3 * cell + 0.4, y - 0.7), place(0, y), place(3 * cell + 0.4, y + 0.7)], 'dark', 'thin');
+		});
+	};
+	half('red', (x, y) => [78 - y, -22 + x], [5, 1]);
+	half('white', (x, y) => [-86 + x, 22 + y], [0, 5]);
+	s.with(see.flat(3), () => {
+		for (const i of [0, 1, 2]) s.label(-86 - (i === 1 ? 24 : 16), 22 + (i - 1) * cell + 5, String(i + 1), 'ink', 6);
+		s.arrow([
+			[-52, 82],
+			[-8, 82]
+		]);
+	});
+	return s.done(10);
+}
+
+/**
+ * Draws the weave while white `strip` (1 to 3) is woven, just after its crossing with red strip `crossed`.
+ * What moved last carries the arrow. A red strip that came through a white one stays on top of those that wait.
+ */
+function weave(s: Sketch, strip: number, crossed = 3) {
+	// The white strips woven all the way, and how far the next one has come.
+	const row = crossed === 3 ? strip : strip - 1;
+	const partly = crossed === 3 ? 0 : crossed;
+	// White lies on top where a red strip went through it.
+	const whiteOnTop = (r: number, col: number) => (r + col) % 2 === 1;
+	const redMoved = whiteOnTop(strip - 1, crossed - 1);
 	const see = camera(-7, 62, 1.52, 236, 142);
 	const cell = 30;
 	const edge = 1.5 * cell;
 	const at = (i: number) => -edge + cell * i;
 	const past = 3.8;
+	// A red strip that has met a white one lies in front of those that wait, and is drawn for itself from `top`:
+	// where it came out from under a white strip, or all the way from its round end.
+	const own = [0, 1, 2].map((col) => {
+		const done = [0, 1, 2].filter((r) => r < row || (r === row && col < partly));
+		if (row === 3 || done.length === 0) return undefined;
+		const under = done.filter((r) => whiteOnTop(r, col)).pop();
+		return under === undefined ? -edge : at(under + 1);
+	});
+	// The fold lies outside the third white strip, which it goes round.
+	const foot = edge + 5;
+	const feet = own.map((top) => top ?? foot);
 	// A half is a folded sheet: the lower layer shows beside the upper one, less and less towards the fold.
-	const redHalf = (dx = 0, dy = 0) => {
-		const long = 3 * cell + 3;
-		return `M${-edge + dx * long} ${-edge + dy * long}A${edge} ${edge} 0 0 1 ${edge + dx * long} ${-edge + dy * long}L${edge} ${edge + 3}H${-edge}Z`;
+	const [aside, down] = [0.034, 0.016];
+	const redHalf = (dx = 0, dy = 0, ends = feet) => {
+		const arc = range(24).map((t): Pt => [-edge * Math.cos(Math.PI * t), -edge - edge * Math.sin(Math.PI * t)]);
+		const strips = [2, 1, 0].flatMap((col): Pt[] => [[at(col + 1), ends[col]], [at(col), ends[col]]]);
+		// From a corner round to it again, so the round end runs smoothly into both sides.
+		return [...strips.slice(-1), ...arc, ...strips.slice(0, -1)].map(([x, y]): Pt => {
+			const far = Math.min(foot - y, foot + edge);
+			return [x + dx * far, y + dy * far];
+		});
 	};
 	const whiteHalf = `M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}L${edge} ${edge}V${-edge}Z`;
 	// The half's round end runs on in the near side of its third strip: one line, not two that meet.
 	const round = range(24).slice(0, -1).map((t): Pt => [-edge - edge * Math.sin(Math.PI * t), -edge * Math.cos(Math.PI * t)]);
 	s.with(see.flat(0), () => {
-		shadow(s, row < 3 ? `${whiteHalf.split('L')[0]}Z` : whiteHalf);
-		shadow(s, redHalf());
-		if (row === 3) {
+		shadow(s, strip < 3 ? `${whiteHalf.split('L')[0]}Z` : whiteHalf);
+		s.points(redHalf(0, 0, [0, 1, 2].map((col) => (row < 3 && !redMoved && col === crossed - 1 ? feet[col] : foot))).map(([x, y]): Pt => [x - 4, y + 4]), 'shade', 'none');
+		if (strip === 3) {
 			// The third strip lies between the two red layers, so the lower white one closes up to run in there.
-			const lower = [...round.map(([x, y], i): Pt => [x, y + 1.5 + 4 * (1 - (i / round.length) ** 5)]), [-edge, edge + 0.5] as Pt, [-edge + 8, edge + 0.5] as Pt];
+			const lower = [...round.map(([x, y], i): Pt => [x, y + 1.5 + 4 * (1 - (i / round.length) ** 5)]), [-edge, edge + 1.6] as Pt, [-edge + 8, edge + 1.8] as Pt];
 			s.points([...lower, [-edge + 8, -edge]], 'white-shade', 'none');
 			s.points(lower, 'none', 'ink', false);
 		}
-		s.path(redHalf(0.045, 0.02), 'red-shade');
+		s.points(redHalf(aside, down), 'red-shade');
 	});
 	s.with(see.flat(1.5), () => {
-		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}Z`, 'white');
+		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}Z`, 'white', 'none');
+		s.path(`M${-edge} ${-edge}A${edge} ${edge} 0 0 0 ${-edge} ${edge}`, 'none');
 		// The woven white strips reach a little past the red half; the first and the third come out between its layers.
 		for (let r = 0; r < row; r += 2) s.path(rect(at(2), at(r) + 0.6, edge + past, at(r + 1) - 0.6), 'white');
-		s.path(redHalf(), 'red');
+		s.points(redHalf(), 'red');
 		// The cuts between the red strips, a little open at the fold.
-		for (const x of [at(1), at(2)]) s.path(`M${x - 0.7} ${edge + 3.4}L${x} ${-edge}L${x + 0.7} ${edge + 3.4}`, 'dark', 'thin');
-		for (let r = 0; r < row; r++) {
-			for (const col of [0, 1, 2]) {
-				if ((r + col) % 2 === 1) s.path(rect(at(col), at(r), at(col + 1) + (col === 2 ? past : 0), at(r + 1)), 'white');
+		for (const col of [1, 2]) {
+			const [x, end] = [at(col), Math.min(feet[col - 1], feet[col])];
+			if (end === foot) s.path(`M${x - 0.7} ${foot + 0.4}L${x} ${-edge}L${x + 0.7} ${foot + 0.4}`, 'dark', 'thin');
+			else if (end > -edge) s.path(`M${x} ${-edge}V${end}`, 'none');
+		}
+		for (let r = 0; r < (partly > 1 ? row + 1 : row); r++) {
+			for (const col of r < row ? [0, 1, 2] : [0]) {
+				if (!whiteOnTop(r, col)) continue;
+				if (col > 0) s.path(rect(at(col), at(r), at(col + 1) + (col === 2 ? past : 0), at(r + 1)), 'white');
+				else {
+					// One piece with the round end: no line between them.
+					s.path(rect(-edge - 1.6, at(r), at(1), at(r + 1)), 'white', 'none');
+					s.path(`M${-edge} ${at(r)}H${at(1)}V${at(r + 1)}H${-edge}`, 'none');
+				}
 			}
-			if (r % 2 === 1) s.path(rect(-edge - 1.5, at(r) + 1.1, -edge + 1.5, at(r + 1) - 1.1), 'white', 'none');
 		}
 	});
 	// A loose white strip bends away from the weave, more the later its turn.
-	const loose = (r: number, wait: number) => {
-		const swing = ((14 + 15 * wait) * Math.PI) / 180;
-		const [x0, y0] = [-edge - 1.5, at(r) + cell / 2];
-		const [x2, y2] = [x0 + 96 * Math.cos(swing), y0 + 96 * Math.sin(swing)];
+	const loose = (r: number, swing: number, x0 = -edge - 1.5, long = 96) => {
+		const y0 = at(r) + cell / 2;
+		const [x2, y2] = [x0 + long * Math.cos(swing), y0 + long * Math.sin(swing)];
 		const centre = range(16).map((t): Pt => {
 			const u = 1 - t;
-			return [u * u * x0 + 2 * u * t * (x0 + 46) + t * t * x2, u * u * y0 + 2 * u * t * y0 + t * t * y2];
+			return [u * u * x0 + 2 * u * t * (x0 + 0.48 * long) + t * t * x2, u * u * y0 + 2 * u * t * y0 + t * t * y2];
 		});
 		const normal = (i: number): Pt => {
 			const [ax, ay] = centre[Math.max(0, i - 1)];
@@ -456,41 +526,151 @@ function weave(s: Sketch, row: number) {
 		const sideLine = (k: number) => centre.map(([x, y], i): Pt => [x + k * normal(i)[0] * (cell / 2), y + k * normal(i)[1] * (cell / 2)]);
 		return [sideLine(-1), sideLine(1)];
 	};
-	const strips = [2, 1].filter((r) => r >= row).map((r) => {
-		const [upper, lower] = loose(r, r - row);
+	const strips = [2, 1].filter((r) => r >= row + (partly > 0 ? 1 : 0)).map((r) => {
+		const [upper, lower] = loose(r, ((14 + 15 * (r - 1)) * Math.PI) / 180);
 		// Its loop stands a little open along the near side, and is closed at its fold.
 		const under = lower.map(([x, y], i): Pt => {
 			const t = i / (lower.length - 1);
 			const gap = r === 2 ? 5 * (1 - t ** 3) : 3.6 * Math.sin(Math.PI * t) ** 0.8;
 			return [x - 0.3 * gap * Math.min(1, 4 * t), y + gap];
 		});
-		const before = r === 2 ? round : [];
-		return { upper, lower: [...before, ...lower], under: [...before.map(([x, y]): Pt => [x, y + 5]), ...under] };
+		// It begins at the red half's edge, not over it.
+		const before = r === 2 ? round.map(([x, y], i): Pt => [i ? x : x - 1, y]) : [];
+		return { upper, lower: [...before, ...lower], under: [...before.slice(4).map(([x, y]): Pt => [x, y + 5]), ...under] };
 	});
+	// The strip being woven: flat as far as it has come, and its loose end bent up out of the others' way.
+	// Where a red strip went through it last, that strip is `column` and the white loop still stands open.
+	const open = partly > 0 && redMoved;
+	// It starts out of sight under the red strip it came through, or where the red one came through it.
+	const start = open ? (partly === 1 ? -edge - 1.5 : at(partly - 1)) : at(partly) - 16;
+	// The strip that lets the other one in comes to meet it: the white one bends up already at the crossing.
+	const bend = open ? at(partly) - 0.55 * cell : at(partly);
+	const strand = () => {
+		const [upper, lower] = loose(row, partly === 1 ? -0.62 : -0.42, bend, edge + past + 1 - bend);
+		const flat = (y: number) => range(4).slice(0, -1).map((t): Pt => [start + (bend - start) * t, y]);
+		const [top, near] = [[...flat(at(row)), ...upper], [...flat(at(row + 1)), ...lower]];
+		const under = near.map(([x, y], i): Pt => {
+			const t = i / (near.length - 1);
+			// Inside a red loop, or round a red strip that has come through, the third strip keeps within the folds.
+			const inside = strip === 3 ? Math.min(1, Math.max(0, (x - at(partly)) / 12)) : 1;
+			const gap = (open ? 7 : 4.5) * Math.sin(Math.PI * t) ** 0.7 * inside + (1 - inside) * (open ? 2.2 : 0.8);
+			return [x + 0.3 * gap, y + gap];
+		});
+		// Along the middle of its loose end.
+		const middle = [5, 9, 13].map((k): Pt => [(upper[k][0] + lower[k][0]) / 2, (upper[k][1] + lower[k][1]) / 2]);
+		return { upper: top, lower: near, under, middle };
+	};
+	const weaving = partly > 0 ? strand() : undefined;
+	/** Draws a layer of a red strip in front. One that lets a white strip in swings its end over to `meet` it. */
+	const redStrip = (col: number, layer: 'lower' | 'upper', { meet = 0, tuck = 0 } = {}) => {
+		if (own[col] === undefined) return;
+		const top = own[col] - tuck;
+		const whole = own[col] === -edge;
+		// It swings from the crossing down.
+		const from = Math.max(top, at(strip - 1));
+		const middle = range(30).map((t): Pt => {
+			const y = top + (foot - top) * t;
+			return [at(col) + cell / 2 - meet * Math.max(0, (y - from) / (foot - from)) ** 2, y];
+		});
+		const side = (k: number) =>
+			middle.map(([x, y], i): Pt => {
+				const [a, b] = [middle[Math.max(0, i - 1)], middle[Math.min(middle.length - 1, i + 1)]];
+				const slope = (a[0] - b[0]) / (b[1] - a[1]);
+				// Full width where it joins what lies above it, and a little free of its neighbours at the end.
+				const half = cell / 2 - (0.9 * (y - top)) / (foot - top);
+				return [x + k * half, y + k * slope * half];
+			});
+		// One piece with its round end: no line across, and its outer sides run on in the half's.
+		const above = (c: number): Pt[] => (whole && Math.abs(at(c)) === edge ? [[at(c), top - 1.8]] : []);
+		let outline = [...above(col), ...side(-1), ...side(1).reverse(), ...above(col + 1)];
+		if (layer === 'lower') {
+			// The same strip of the lower layer, all the way down to the fold where the two are one. The loop
+			// stands a little more open below a white strip that it lets in.
+			outline = outline.map(([x, y]): Pt => {
+				const far = Math.max(0, foot - y);
+				const below = Math.min(1, Math.max(0, (y - from) / (foot - from)));
+				return [x + aside * far + (meet ? 2.6 * Math.sin(Math.PI * below) : 0), y + (y < foot ? down * far : 0)];
+			});
+		}
+		const fill = layer === 'lower' ? 'red-shade' : 'red';
+		if (whole && layer === 'upper') s.path(rect(at(col), top - 1.8, at(col + 1), top + 1.8), fill, 'none');
+		s.points(outline, fill, 'none');
+		s.points(outline, 'none', 'ink', !whole);
+	};
+	/** The woven white strips again where a red strip's lower layer lies under them: their squares, and their ends. */
+	const whiteOver = () => {
+		for (let r = 0; r < row; r++) {
+			for (const col of [1, 2]) if (whiteOnTop(r, col)) s.path(rect(at(col), at(r), at(col + 1) + (col === 2 ? past : 0), at(r + 1)), 'white');
+			if (!whiteOnTop(r, 2)) s.path(rect(own[2] === -edge ? at(2) : edge, at(r) + 0.6, edge + past, at(r + 1) - 0.6), 'white');
+		}
+	};
+	// By the third strip there is little left to swing: the fold must stay outside the white strip all the way across.
+	const meet = [12, 12, 2.5][strip - 1];
+	/** The red strip that has just come out through the open white loop, with its arrow. */
+	const comesOut = (col: number) => {
+		// It runs on up inside the open loop, under the white strip that bends away over it.
+		const tuck = weaving ? 10 : 0;
+		if (weaving && own[col + 1] === undefined) redStrip(col, 'lower', { tuck });
+		redStrip(col, 'upper', { tuck });
+		const [x, top] = [at(col) + cell / 2, own[col] ?? foot];
+		// On the strip, or below it where little of it is out.
+		const [from, to] = foot - top > 15 ? [top + 8, foot - 7] : [foot + 8, foot + 27];
+		s.arrow([
+			[x, from],
+			[x, to]
+		]);
+	};
+	// A red strip that lies over the ends of the cuts hides them.
+	const trim = ([x, y]: Pt): Pt => [Math.abs(x + edge + 1.5) < 1.4 && Math.abs(y) < edge - 3 ? -edge + (own[0] === -edge ? 2.4 : 0) : x, y];
+	const lowerLayer = ({ lower, under }: (typeof strips)[number]) => {
+		s.points([...lower.slice(-under.length), ...under.slice().reverse()], 'white-shade', 'none');
+		s.points(under.map(trim), 'none', 'ink', false);
+	};
+	const upperLayer = ({ upper, lower }: (typeof strips)[number]) => {
+		const outline = [...lower, ...upper.slice().reverse()];
+		s.points(outline, 'white', 'none');
+		// No line where the strip leaves its round end; its sides begin at the red half's edge.
+		s.points(outline.map(trim), 'none', 'ink', false);
+	};
 	s.with(see.flat(1.5), () => {
 		// All the lower layers first: every one of them lies under every upper one.
-		for (const { lower, under } of strips) {
-			s.points([...lower, ...under.slice().reverse()], 'white-shade', 'none');
-			s.points(under, 'none', 'ink', false);
+		strips.forEach(lowerLayer);
+		strips.forEach(upperLayer);
+		const now = crossed - 1;
+		// From the bottom up: the red strips' lower layers, the white strips in them, their upper layers.
+		const others = [2, 1, 0].filter((col) => col !== now);
+		others.forEach((col) => redStrip(col, 'lower'));
+		if (!redMoved) redStrip(now, 'lower', { meet });
+		else if (!weaving) redStrip(now, 'lower');
+		if (row < 3) whiteOver();
+		others.forEach((col) => redStrip(col, 'upper'));
+		if (redMoved) {
+			if (weaving) lowerLayer(weaving);
+			comesOut(now);
+			if (weaving) upperLayer(weaving);
+			return;
 		}
-		for (const { upper, lower } of strips) {
-			const outline = [...lower, ...upper.slice().reverse()];
-			s.points(outline, 'white', 'none');
-			// No line where the strip leaves its round end.
-			s.points(outline, 'none', 'ink', false);
+		if (weaving) {
+			lowerLayer(weaving);
+			upperLayer(weaving);
 		}
+		redStrip(now, 'upper', { meet });
+		if (weaving) s.arrow(weaving.middle);
 	});
 	s.with(see.flat(3), () => {
-		// The strip this step weaves: its number on a badge, and an arrow the way it went.
-		const y = at(row - 1) + cell / 2;
-		s.arrow([
-			[edge + past + 6, y],
-			[edge + past + 32, y]
-		]);
+		// The strip this step weaves: its number on a badge, and an arrow if it has just come out at the far side.
+		const now = strip - 1;
+		const y = at(now) + cell / 2;
+		if (crossed === 3 && !redMoved) {
+			s.arrow([
+				[edge + past + 6, y],
+				[edge + past + 32, y]
+			]);
+		}
 		for (const i of [0, 1, 2]) {
 			const x = -edge - (i === 1 ? 24 : 16);
-			if (i === row - 1) s.path(ellipse(x, at(i) + cell / 2, 8.4, 9.4), 'dark', 'none');
-			s.label(x, at(i) + cell / 2 + 5, String(i + 1), i === row - 1 ? 'light' : 'ink', 6);
+			if (i === now) s.points(range(33).slice(1).map((t): Pt => [x + 8.4 * Math.cos(2 * Math.PI * t), at(i) + cell / 2 + 9.4 * Math.sin(2 * Math.PI * t)]), 'dark', 'none');
+			s.label(x, at(i) + cell / 2 + 5, String(i + 1), i === now ? 'light' : 'ink', 6);
 		}
 	});
 }
@@ -499,9 +679,22 @@ function weave(s: Sketch, row: number) {
  * The finished heart as the basket it is, seen a little from the side and from above. Front and back are the
  * same folded sheets, so they are one along the two lower edges and stand apart above them, most at the notch.
  */
-export function finished(): Drawing {
+export function finished(handle = true): Drawing {
 	// Framed as the rows are: it is the last drawing of their row.
 	const s = new Sketch(280, 180, 9);
+	if (!handle) {
+		// In the same place without its handle.
+		const frame = new Sketch(280, 180, 9);
+		basket(frame, true);
+		s.keep(frame.extent());
+	}
+	basket(s, handle);
+	// It opens like a bag: the back away from the front.
+	if (!handle) s.arrow([[112, 46], [118, 34], [130, 25], [144, 21]]);
+	return s.done(8);
+}
+
+function basket(s: Sketch, handle: boolean) {
 	const size = 78;
 	const cell = size / 3;
 	const open = 14;
@@ -537,11 +730,20 @@ export function finished(): Drawing {
 	};
 	// Past here the strip turns its inner side to us.
 	const over = 1 + 0.5 + Math.atan(above) / Math.PI;
-	s.points(strip(over, 3), 'red-shade');
-	s.points(strip(0, over), 'red');
+	if (handle) {
+		s.points(strip(over, 3), 'red-shade');
+		s.points(strip(0, over), 'red');
+	}
 	front(s, near);
 	// Dotted, the end of the handle that is glued to the inside of the front.
 	const hidden = ([[-wide, 4], [-wide, -foot], [wide, -foot], [wide, 4]] as Pt[]).map(([u, v]) => see(u, notch + v, reach));
-	s.points(hidden, 'none', 'dash', false);
-	return s.done(8);
+	if (handle) s.points(hidden, 'none', 'dash', false);
 }
+
+/** The weaving from two loose halves to the finished heart, a drawing for each step of the guide. */
+export const weaving: (() => Drawing)[] = [
+	laid,
+	...[1, 2, 3].flatMap((strip) => [1, 2, 3].map((crossed) => () => rows(strip, crossed))),
+	() => finished(false),
+	() => finished()
+];

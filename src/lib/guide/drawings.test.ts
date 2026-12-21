@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crossing, finished, prepare, rows, trace } from './drawings';
+import { crossing, prepare, rows, trace, weaving } from './drawings';
 import { flatten } from './sketch';
 import { translations } from '$lib/i18n';
 
@@ -14,10 +14,7 @@ const all = {
 	'trace 4': trace(4),
 	'crossing red': crossing('red'),
 	'crossing white': crossing('white'),
-	'rows 1': rows(1),
-	'rows 2': rows(2),
-	'rows 3': rows(3),
-	finished: finished()
+	...Object.fromEntries(weaving.map((draw, i) => [`weaving ${i + 1}`, draw()]))
 };
 
 describe('guide drawings', () => {
@@ -62,15 +59,21 @@ describe('guide drawings', () => {
 		expect(trace(4).shapes.map((shape) => shape.fill)).toContain('sheer');
 	});
 
-	it('keeps the heart in the same place through the three rows', () => {
-		// The red half's round end is drawn second in each.
-		const cap = [1, 2, 3].map((row) => rows(row).shapes[1].d);
-		expect(cap[1]).toBe(cap[0]);
-		expect(cap[2]).toBe(cap[0]);
+	it('keeps the heart in the same place from crossing to crossing', () => {
+		// The strips move, but the numbers on the white half stay put.
+		const numbers = [1, 2, 3].flatMap((strip) => [1, 2, 3].map((crossed) => rows(strip, crossed).labels.map(({ x, y, text }) => ({ x, y, text }))));
+		for (const each of numbers) expect(each).toEqual(numbers[0]);
+	});
+
+	it('has a title and a text for each step of the weaving', () => {
+		for (const texts of [translations.da, translations.en]) {
+			expect(texts.guideWeaveStepTitles).toHaveLength(weaving.length);
+			expect(texts.guideWeaveStepTexts).toHaveLength(weaving.length);
+		}
 	});
 
 	it('is small enough to send with the page', () => {
 		const bytes = Object.values(all).reduce((sum, drawing) => sum + drawing.shapes.reduce((n, shape) => n + shape.d.length, 0), 0);
-		expect(bytes).toBeLessThan(70_000);
+		expect(bytes).toBeLessThan(125_000);
 	});
 });

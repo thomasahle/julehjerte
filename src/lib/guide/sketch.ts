@@ -244,16 +244,33 @@ export function smooth(all: Pt[], closed: boolean, near = 0): string {
 	// From corner to corner; a closed line without one from its first point round to it again.
 	const start = closed ? Math.max(0, bends.indexOf(true)) : 0;
 	const round = closed ? [...all.slice(start), ...all.slice(0, start), all[start]] : all;
-	const marks = closed ? [...bends.slice(start), ...bends.slice(0, start), true] : bends;
+	const turned = (at: boolean[]) => (closed ? [...at.slice(start), ...at.slice(0, start), true] : at);
+	const marks = turned(bends);
 	const stops = marks.flatMap((corner, i) => (corner || i === 0 || i === round.length - 1 ? [i] : []));
-	const kept = stops.slice(1).flatMap((stop, i) => needed(round, stops[i], stop, near));
+	const few = stops.slice(1).flatMap((stop, i) => needed(round, stops[i], stop, near));
+	const turns = cornersOf(few.map((i) => round[i]), closed, 10);
+	const gap = (i: number, j: number) => Math.hypot(round[i][0] - round[j][0], round[i][1] - round[j][1]);
+	// A bend between a short stretch and a long one would be sharp on the short side: it is shared with a point of
+	// the long one, as far away as the short one is long.
+	const kept = few.flatMap((i, k) => {
+		const [before, after] = [k ? few[k - 1] : i, few[k + 1] ?? round.length - 1];
+		if (marks[i] || before === i || after === i) return [i];
+		const [short, long] = [gap(before, i), gap(i, after)].sort((a, b) => a - b);
+		if (long < 1.8 * short || !turns[k]) return [i];
+		const [from, to] = gap(before, i) === long ? [before + 1, i] : [i + 1, after];
+		let shared = -1;
+		for (let j = from; j < to; j++) if (shared < 0 || Math.abs(gap(i, j) - short) < Math.abs(gap(i, shared) - short)) shared = j;
+		return shared < 0 ? [i] : [i, shared].sort((a, b) => a - b);
+	});
 	if (!closed) kept.push(round.length - 1);
 	const points = kept.map((i) => round[i]);
 	const n = points.length;
-	// A slight bend between two long straight stretches is a corner too: a box's far edge, not a curve.
+	// A slight bend between two long straight stretches is a corner too: a box's far edge. An even curve is not:
+	// there the line turns a little at every point, not all at this one.
 	const long = points.map((p, i) => Math.hypot(points[(i + 1) % n][0] - p[0], points[(i + 1) % n][1] - p[1]) > 80 * near);
 	const slight = cornersOf(points, closed, 12);
-	const corner = kept.map((i, k) => marks[i] || (slight[k] && long[k] && long[(k + n - 1) % n]));
+	const atOnce = turned(cornersOf(all, closed, 10));
+	const corner = kept.map((i, k) => marks[i] || (slight[k] && atOnce[i] && long[k] && long[(k + n - 1) % n]));
 	const at = (p: Pt) => p.map((v) => +v.toFixed(1)).join(' ');
 	const middle = (i: number): Pt => [(points[i][0] + points[(i + 1) % n][0]) / 2, (points[i][1] + points[(i + 1) % n][1]) / 2];
 	// A closed line starts at a corner if it has one, else halfway between two points.
@@ -428,7 +445,7 @@ export class Sketch {
 			width: this.width,
 			height: this.height,
 			shapes: this.drawn.map(({ lines, fill, line }) => ({
-				d: lines.map((l) => smooth(l.points.map(fit), l.closed, this.width / 1200)).join(''),
+				d: lines.map((l) => smooth(l.points.map(fit), l.closed, this.width / 800)).join(''),
 				fill,
 				line
 			})),
