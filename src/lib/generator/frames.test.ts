@@ -1175,7 +1175,7 @@ describe('frames from real hearts', () => {
   // cuts cleanly.
   for (const [board, scale] of [[9, .8], [5, 1]])
    expect(generate({ mode: 'figure', name: 'Star', contours: star.contours as Ring[], colors, style: 'board', board, scale }).hardToCut, `${board} ${scale}`).toBeUndefined();
- });
+ }, 20000);
  slow('keeps a motif that cannot be divided whole past the touching circle, and says how far it went', () => {
   // A solid motif has no background point for four panels to meet at: it
   // stays whole, the outer lines following the circle, until its gates near
@@ -1204,7 +1204,7 @@ describe('frames from real hearts', () => {
   expect(board(star, .8).scale).toBeUndefined();
   expect(board(star, .8).whole).toBeUndefined();
   expect(board(tree, .6).scale).toBeUndefined();
- });
+ }, 20000);
  // The star at 75% on five strips, kept whole (`keepWhole`, as the recipe file's `whole` asks below 81%): one
  // colour on the grid flipped behind the circle, as large in the picture as divided. Each heart in a test of its
  // own: the two together took 3.7 s of a test's 5 on the build's machine, and 5.3 on a slow one.

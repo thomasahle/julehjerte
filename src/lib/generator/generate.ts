@@ -1436,7 +1436,7 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	const asGood = (next: Drawn, from: Drawn) => tearsLess(next, from) && cutTipCounts(next.heart.design)[0] <= cutTipCounts(from.heart.design)[0]
 		&& cutHooks(next.heart.design) <= cutHooks(from.heart.design)
 		&& (narrowestNecks(next.heart.design)[0] ?? Infinity) >= Math.min(narrowestNecks(from.heart.design)[0] ?? Infinity, NECK_FREE) - NECK_TOLD;
-	const asOwnImage = (from: Drawn): Drawn => {
+	const asOwnImage = (from: Drawn, finish?: (d: Drawn) => Drawn): Drawn => {
 		if (request.mode !== 'figure' || shares(from)) return from;
 		artwork = construction.artwork;
 		const holds = (next: Drawn) => asGood(next, from);
@@ -1476,6 +1476,11 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 				next = draw(edges);
 			} finally {
 				oneFit = false;
+			}
+			// Finished before it is judged, where it does not hold as drawn (see the last step).
+			if (next && finish && shares(next) && !holds(next)) {
+				const more = finish(next);
+				if (shares(more) && holds(more)) next = more;
 			}
 			if (next && shares(next) && holds(next) && (!best || weight(next) < weight(best))) [best, shown] = [next, artwork];
 			// One that cannot be drawn is not tried from the other half: that heart is this one's mirror image
@@ -1857,7 +1862,14 @@ function shortened(request: GeneratorRequest, heart: GeneratorResult): Generator
 	// the heart of two templates had none. And the cuts as given made their own image where the finished heart's
 	// could not be, then finished anew, gave one heart of 77 its one template, a flower in Tern i spidserne at
 	// 50%, for a second finishing wherever it was tried: a house on nine strips took 20 s for 12, refused.)
-	const late = asOwnImage(plain);
+	// A mirror image that shares its template and does not hold to that heart as first drawn is widened before
+	// it is judged: the finished heart's paper was widened and its image's not yet, so every end the widening
+	// had slid stood against it (an owl on seven strips at 80% lost its one template to a slid end). Over 1,666
+	// hearts 21 more are of one template (12 owls, each for two sharp tips more where a cut along the middle
+	// meets its outline, 7 penguins and 2 churches), none with a piece more hanging by under 2 mm, a needle or
+	// a hooked end more; six penguins' narrowest necks are 0.03 to 0.13 mm narrower, the narrowest of them
+	// 2.84 mm. For 0.8% of the time (a penguin's 1.6 s became 4.5 s).
+	const late = asOwnImage(plain, wider);
 	if (late === plain) return plain.heart;
 	const wide = wider(late);
 	return (shares(wide) && asGood(wide, plain) ? wide : late).heart;
