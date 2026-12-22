@@ -2865,13 +2865,15 @@ const stripShifts = new Map<string, number>();
  * colour inside the motif, at the size the visitor sets. The motif keeps, at
  * every size, the place on the board its default size chose, so that it
  * only grows with the slider: cut cleanly if it can be there, else as hard to
- * cut. Where it cannot be built there at all it moves, as little as it can. */
+ * cut. Where it cannot be built there at all it moves, as little as it can.
+ * The default size too starts from that place, chosen before anything is
+ * made: a heart must not depend on what was made before it. */
 function generateStrips(request: GeneratorRequest): GeneratorResult {
 	const contours = normalizeContours(request.contours ?? []);
 	if (!contours.length) throw new ConstructionError('empty', 'No contour');
 	request = { ...request, contours };
 	const scale = request.scale ?? .7, strips = request.board ?? STRIPS, key = strips + JSON.stringify(contours);
-	if (!stripShifts.has(key) && scale !== .7) {
+	if (request.place === undefined && !stripShifts.has(key)) {
 		const chosen = stripFigures(contours, strips, .7).next().value;
 		if (stripShifts.size > 64) stripShifts.clear();
 		if (chosen) stripShifts.set(key, chosen.shift);
@@ -2896,7 +2898,7 @@ function generateStrips(request: GeneratorRequest): GeneratorResult {
 	const curveFitter = createExactCurveFitter(), moved = new Set<number>();
 	const tried = (size: number, where: Parameters<typeof stripFigures>[5]) => {
 		try {
-			return stripsAt(request, key, at(size), where, curveFitter, placeAt(at(size)));
+			return stripsAt(request, at(size), where, curveFitter, placeAt(at(size)));
 		} catch (error) {
 			refusal(error);
 			last ??= error;
@@ -2926,7 +2928,7 @@ function generateStrips(request: GeneratorRequest): GeneratorResult {
 
 /** The figure in the checks at `scale` (see `generateStrips`), at the places
  * `stripFigures` tries around the one its default size chose. */
-function stripsAt(request: GeneratorRequest, key: string, scale: number,
+function stripsAt(request: GeneratorRequest, scale: number,
 	where: Parameters<typeof stripFigures>[5], curveFitter: ReturnType<typeof createExactCurveFitter>,
 	keep: number | undefined): GeneratorResult {
 	const contours = request.contours!;
@@ -2943,7 +2945,6 @@ function stripsAt(request: GeneratorRequest, key: string, scale: number,
 			const hard = hardToCutResult(request, rejected, curveFitter);
 			if (hard) return named(hard);
 			if (++places > 4) break;
-			if (shift === undefined && scale === .7 && request.place === undefined && !request.side) stripShifts.set(key, construction.shift);
 			[shift, rejected] = [construction.shift, []];
 		}
 		try {
