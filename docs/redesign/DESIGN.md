@@ -362,7 +362,7 @@ Card (`article.card`, relative, flex column centred, height size+120 with size 2
   quiet over the ribbon;
 - selected: `.heart::before` ring (`inset:-9px; border:3px solid var(--red); border-radius:20px`) and the
   name turns red; the ticked checkbox is the only ✓ (the old badge on the heart doubled it);
-- under the heart (margin-top auto): name 16px/600 `--ink` (plain text, not a link) and difficulty: four 8px dots
+- under the heart (margin-top auto): name 16px/600 `--ink` (plain text, not a link) and difficulty: five 8px dots
   (red up to the level, `--sage` after) + label Let / Mellem / Svær / Ekspert 13px `--muted`;
 - phones: `.card-heart .hang { max-width: 88% }`.
 Keep the URL `?selected=` state, the PDF flow and analytics events exactly as today.

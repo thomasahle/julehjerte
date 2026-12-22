@@ -99,13 +99,16 @@ no shared Playwright MCP tools, no new dependencies, do not touch
 
 ## As built: difficulty filter (18 Oct 2026)
 
+Since 22 Dec 2026 there are five levels, "Begynder" ("Beginner", `?level=begynder`) before "Let", and a
+heart gets its level from the work of cutting and weaving it (`$lib/utils/difficultyRating`).
+
 A QA tester playing a teacher could not gather six easy hearts: only five are
 "Let", spread over three categories. The bar now filters the gallery by
 difficulty.
 
 - **Toggles** (until 22 Oct 2026, see "One chip" below). "Let", "Mellem", "Svær", "Ekspert" ("Easy", "Medium", "Hard",
   "Expert"; the existing `difficulty*` keys), one per level some gallery heart
-  has, each a chip with the cards' four difficulty dots (6px, decorative)
+  has, each a chip with the cards' five difficulty dots (6px, decorative)
   before its word. They are `<button aria-pressed>` in a
   `role="group"` labelled "Sværhedsgrad" / "Difficulty" (`difficulty`), placed
   in the chip row after the download button and before the category chips,

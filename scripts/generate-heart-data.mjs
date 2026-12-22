@@ -263,7 +263,7 @@ const server = await createServer({
 try {
   const { parseHeartFromSVG } = await server.ssrLoadModule('/src/lib/utils/heartDesign.ts');
   const { detectSymmetry, lobesShareTemplate } = await server.ssrLoadModule('/src/lib/utils/symmetry.ts');
-  const { calculateDifficulty } = await server.ssrLoadModule('/src/lib/utils/difficulty.ts');
+  const { calculateDifficulty } = await server.ssrLoadModule('/src/lib/utils/difficultyRating.ts');
   const { weldSharedCuts } = await server.ssrLoadModule('/src/lib/utils/weldSharedCuts.ts');
   const { inferOverlapRect } = await server.ssrLoadModule('/src/lib/utils/overlapRect.ts');
   const { renderHeartSvgInline } = await server.ssrLoadModule('/src/lib/rendering/heartSvg.ts');

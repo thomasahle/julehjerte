@@ -56,8 +56,11 @@ const TEXT_WIDTHS: Record<string, number> = {
 	'0': 7.2,
 	'1': 7.2,
 	'3': 7.2,
+	'2': 7.2,
+	'9': 7.2,
 	// The difficulty chip's word, and the levels', at 600.
 	Sværhedsgrad: 90.5,
+	Begynder: 64.8,
 	Let: 20.2,
 	Mellem: 45.1,
 	Svær: 32.2,
@@ -65,6 +68,7 @@ const TEXT_WIDTHS: Record<string, number> = {
 };
 
 const LABELS: Record<string, string> = {
+	beginner: 'Begynder',
 	easy: 'Let',
 	medium: 'Mellem',
 	hard: 'Svær',
@@ -333,7 +337,7 @@ describe('the difficulty filter in the strand bootstrap script', () => {
 		window.history.replaceState(null, '', '/?level=let');
 		run(FILTERED);
 		const css = style()!;
-		for (const level of ['medium', 'hard', 'expert']) {
+		for (const level of ['beginner', 'medium', 'hard', 'expert']) {
 			expect(css).toContain(`.cat-grid > [data-level="${level}"]{display:none}`);
 		}
 		expect(css).not.toContain('[data-level="easy"]{display:none}');
@@ -385,8 +389,8 @@ describe('the difficulty filter in the strand bootstrap script', () => {
 	});
 
 	it('gives the first category on show the first one’s margin', () => {
-		// No "Klassiske" heart is an expert's.
-		window.history.replaceState(null, '', '/?level=ekspert');
+		// No "Klassiske" heart is hard.
+		window.history.replaceState(null, '', '/?level=svaer');
 		run(FILTERED);
 		const css = style()!;
 		expect(css).toContain('#skabeloner > #klassiske{display:none}');
@@ -409,7 +413,7 @@ describe('the difficulty filter in the strand bootstrap script', () => {
 
 	it('leaves out a filter that hides what the page was entered at', () => {
 		// A heart's breadcrumb links to its category; a card's anchor to it.
-		sessionStorage.setItem(LEVEL_STORAGE_KEY, 'let');
+		sessionStorage.setItem(LEVEL_STORAGE_KEY, 'begynder');
 		window.history.replaceState(null, '', '/#fliser');
 		run(FILTERED);
 		expect(style()).toBeNull();

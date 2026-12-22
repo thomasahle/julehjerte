@@ -16,7 +16,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "easy",
+    "difficulty": "beginner",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -46,7 +46,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -76,7 +76,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "medium",
+    "difficulty": "beginner",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -103,7 +103,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -133,7 +133,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -197,7 +197,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -259,7 +259,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -293,7 +293,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "easy",
+    "difficulty": "beginner",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -325,7 +325,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "easy",
+    "difficulty": "beginner",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -360,7 +360,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "easy",
+    "difficulty": "beginner",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -419,7 +419,7 @@
       "x": 9,
       "y": 9
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -547,7 +547,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -582,7 +582,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "easy",
+    "difficulty": "beginner",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -612,7 +612,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -646,7 +646,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -734,7 +734,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -761,7 +761,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -795,7 +795,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "expert",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -984,7 +984,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1050,7 +1050,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "hard",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1114,7 +1114,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1295,7 +1295,7 @@
       "x": 8,
       "y": 8
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1356,7 +1356,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "hard",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1386,7 +1386,7 @@
       "x": 10,
       "y": 10
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1443,7 +1443,7 @@
       "x": 11,
       "y": 11
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1477,7 +1477,7 @@
       "x": 2,
       "y": 2
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1508,7 +1508,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1695,7 +1695,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1725,7 +1725,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1755,7 +1755,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "hard",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1886,7 +1886,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1920,7 +1920,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1947,7 +1947,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1977,7 +1977,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2007,7 +2007,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2042,7 +2042,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "expert",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -2107,7 +2107,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2137,7 +2137,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -2173,7 +2173,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -2227,7 +2227,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -2284,7 +2284,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "expert",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2376,7 +2376,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2407,7 +2407,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2502,7 +2502,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "expert",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2529,7 +2529,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "hard",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2658,7 +2658,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2693,7 +2693,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2723,7 +2723,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2791,7 +2791,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2915,7 +2915,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2946,7 +2946,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "easy",
+    "difficulty": "beginner",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -2976,7 +2976,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -3060,7 +3060,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "hard",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -3091,7 +3091,7 @@
       "x": 3,
       "y": 3
     },
-    "difficulty": "medium",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,

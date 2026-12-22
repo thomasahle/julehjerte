@@ -1,11 +1,11 @@
 <!--
-  Difficulty as four dots (red up to the level, --sage after) plus its label —
+  Difficulty as five dots (red up to the level, --sage after) plus its label —
   the gallery card and the detail panel show the same thing at different sizes.
   docs/redesign/DESIGN.md §3/§4.
 -->
 <script lang="ts">
 	import { t, type Language } from '$lib/i18n';
-	import { LEVEL_LABEL_KEYS, levelRank, type DifficultyLevel } from '$lib/utils/difficulty';
+	import { LEVELS, LEVEL_LABEL_KEYS, levelRank, type DifficultyLevel } from '$lib/utils/difficulty';
 
 	interface Props {
 		level: DifficultyLevel;
@@ -34,10 +34,10 @@
 	title={decorative ? undefined : label}
 	aria-hidden={decorative ? 'true' : undefined}
 >
-	{#each [1, 2, 3, 4] as i (i)}
+	{#each LEVELS as step, i (step)}
 		<span
 			class="dot"
-			class:on={i <= filled}
+			class:on={i < filled}
 			style="width: {size}px; height: {size}px;"
 			aria-hidden="true"
 		></span>

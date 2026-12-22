@@ -29,7 +29,7 @@
 	import TemplatePreview from '$lib/components/TemplatePreview.svelte';
 	import { lobesShareTemplate } from '$lib/utils/symmetry';
 	import DifficultyDots from '$lib/components/DifficultyDots.svelte';
-	import { calculateDifficulty } from '$lib/utils/difficulty';
+	import { calculateDifficulty } from '$lib/utils/difficultyRating';
 	import DesignStart, { type StartArt } from '$lib/components/DesignStart.svelte';
 	import { t, type Language, type TranslationKey } from '$lib/i18n';
 	import { href, editorHref, generatorHref, heartHref, homeAnchorHref, otherLanguage, type GeneratorMode } from '$lib/i18n/routes';

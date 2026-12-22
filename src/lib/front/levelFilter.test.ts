@@ -17,6 +17,7 @@ import { selectionSearch } from './selection';
 describe('parseLevels', () => {
 	it('reads the Danish words in ?level=', () => {
 		expect(parseLevels('?level=let,mellem')).toEqual(new Set(['easy', 'medium']));
+		expect(parseLevels('?level=begynder')).toEqual(new Set(['beginner']));
 		expect(parseLevels('?level=svaer,ekspert')).toEqual(new Set(['hard', 'expert']));
 	});
 

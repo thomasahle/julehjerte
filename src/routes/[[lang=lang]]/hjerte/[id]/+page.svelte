@@ -45,7 +45,7 @@
   import { slugify } from "$lib/utils/slug";
   import { editorHref, heartPath, homeAnchorHref, href as routeHref } from "$lib/i18n/routes";
   import { lobeTemplateSymmetry } from "$lib/utils/symmetry";
-  import { calculateDifficulty } from "$lib/utils/difficulty";
+  import { calculateDifficulty } from "$lib/utils/difficultyRating";
   import { normalizeHeartDesign, serializeHeartDesign } from "$lib/utils/heartDesign";
   import { decodeSharedDesign, encodeSharedDesign, sharedDesignUrl } from "$lib/utils/shareDesign";
   import { makeHeartAnchorId } from "$lib/utils/heartAnchors";

@@ -16,7 +16,7 @@
  * kilobytes rather than hundreds of them.
  */
 import type { DifficultyLevel } from '$lib/utils/difficulty';
-import { calculateDifficulty } from '$lib/utils/difficulty';
+import { calculateDifficulty } from '$lib/utils/difficultyRating';
 import type { HeartColors, HeartDesign } from '$lib/types/heart';
 
 /**

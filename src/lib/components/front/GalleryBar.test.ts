@@ -418,7 +418,7 @@ describe('GalleryBar', () => {
 	});
 
 	describe('the difficulty filter', () => {
-		const ALL: DifficultyLevel[] = ['easy', 'medium', 'hard', 'expert'];
+		const ALL: DifficultyLevel[] = ['beginner', 'easy', 'medium', 'hard', 'expert'];
 
 		it('offers one chip before the category chips, which opens a menu of the levels', async () => {
 			const ui = await render({ availableLevels: ALL });
@@ -432,12 +432,12 @@ describe('GalleryBar', () => {
 			expect(chip.nextElementSibling?.getAttribute('href')).toBe('#klassiske');
 			expect(nav.querySelectorAll('[data-hill-chip]')).toHaveLength(1 + 5);
 			const items = await ui.openLevels();
-			expect(items.map((item) => item.textContent?.trim())).toEqual(['Let', 'Mellem', 'Svær', 'Ekspert']);
+			expect(items.map((item) => item.textContent?.trim())).toEqual(['Begynder', 'Let', 'Mellem', 'Svær', 'Ekspert']);
 			expect(items.every((item) => item.getAttribute('aria-checked') === 'false')).toBe(true);
 			// The dots are decoration: the word names the level.
 			const dots = items[0].querySelector('.dots')!;
 			expect(dots.getAttribute('aria-hidden')).toBe('true');
-			expect(items[3].querySelectorAll('.dot.on')).toHaveLength(4);
+			expect(items[4].querySelectorAll('.dot.on')).toHaveLength(5);
 		});
 
 		it('offers only the levels the gallery has', async () => {
@@ -453,12 +453,12 @@ describe('GalleryBar', () => {
 			expect(chip.classList.contains('chosen')).toBe(true);
 			expect(chip.querySelector('.chip-count')?.textContent).toBe('2');
 			const items = await ui.openLevels();
-			expect(items.slice(0, 4).map((item) => item.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'true']);
-			items[1].click();
+			expect(items.slice(0, 5).map((item) => item.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'true']);
+			items[2].click();
 			expect(ui.handlers.onToggleLevel).toHaveBeenCalledWith('medium');
 			// And a way to show them all again.
-			expect(items[4].textContent?.trim()).toBe('Alle sværhedsgrader');
-			items[4].click();
+			expect(items[5].textContent?.trim()).toBe('Alle sværhedsgrader');
+			items[5].click();
 			expect(ui.handlers.onClearLevels).toHaveBeenCalled();
 		});
 
@@ -525,7 +525,7 @@ describe('GalleryBar', () => {
 		it('names the chip and the levels in English on /en/', async () => {
 			const ui = await render({ availableLevels: ALL, lang: 'en' });
 			expect(ui.levelChip()?.textContent?.trim()).toBe('Difficulty');
-			expect((await ui.openLevels()).map((item) => item.textContent?.trim())).toEqual(['Easy', 'Medium', 'Hard', 'Expert']);
+			expect((await ui.openLevels()).map((item) => item.textContent?.trim())).toEqual(['Beginner', 'Easy', 'Medium', 'Hard', 'Expert']);
 		});
 	});
 

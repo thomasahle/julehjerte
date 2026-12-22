@@ -23,6 +23,7 @@ export { LEVELS, LEVEL_LABEL_KEYS };
 
 /** The level's word in `?level=`. */
 export const LEVEL_SLUGS: Readonly<Record<DifficultyLevel, string>> = {
+	beginner: 'begynder',
 	easy: 'let',
 	medium: 'mellem',
 	hard: 'svaer',

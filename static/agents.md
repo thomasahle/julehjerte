@@ -194,7 +194,7 @@ every cut as a line, hidden ones too. Untick **Show outline** (Vis omrids) in th
 the heart as it will be woven; every import ticks it again.
 
 Then open the heart's page through a share link (section 7); nothing needs to be saved for that. The page
-states the strips, the **difficulty** (Easy, Medium, Hard, Expert) and the **symmetry** ("Mirror symmetry
+states the strips, the **difficulty** (Beginner, Easy, Medium, Hard, Expert) and the **symmetry** ("Mirror symmetry
 – one template for both sides" or "No mirror symmetry – one template for each side"), and has a view of
 the heart, one of the template to print (two, "Template left" and "Template right", when the halves
 differ) and a 3D film of the weaving. The small picture on the "Heart" button is the heart at thumbnail

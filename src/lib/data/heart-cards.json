@@ -5,32 +5,32 @@
       "da": "Klassisk 3×3",
       "en": "Classic 3×3"
     },
-    "difficulty": "easy"
+    "difficulty": "beginner"
   },
   "ramme": {
     "name": "Ramme",
     "names": {
       "en": "Frame"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "gaver": {
     "name": "Gaver",
     "names": {
       "en": "Gifts"
     },
-    "difficulty": "medium"
+    "difficulty": "beginner"
   },
   "jul": {
     "name": "JUL",
-    "difficulty": "hard"
+    "difficulty": "expert"
   },
   "sun": {
     "name": "Sol",
     "names": {
       "en": "Sun"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "groen-stjerne": {
     "name": "Grøn stjerne",
@@ -44,7 +44,7 @@
     "names": {
       "en": "Star"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "explosion": {
     "name": "Eksplosion",
@@ -59,18 +59,18 @@
       "da": "Kompasrose",
       "en": "Compass rose"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "permo-sol": {
     "name": "Solstråler",
     "names": {
       "en": "Sunbeams"
     },
-    "difficulty": "easy"
+    "difficulty": "beginner"
   },
   "nihon": {
     "name": "Nihon",
-    "difficulty": "easy"
+    "difficulty": "beginner"
   },
   "andreaskors": {
     "name": "Andreaskors",
@@ -78,7 +78,7 @@
       "da": "Andreaskors",
       "en": "St Andrew's cross"
     },
-    "difficulty": "easy"
+    "difficulty": "beginner"
   },
   "kors-i-ramme": {
     "name": "Kors i ramme",
@@ -94,7 +94,7 @@
       "da": "Stjerneramme",
       "en": "Star frame"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "5star": {
     "name": "5-Stjerne",
@@ -126,7 +126,7 @@
       "da": "Davidsstjerne 4",
       "en": "Star of David 4"
     },
-    "difficulty": "medium"
+    "difficulty": "expert"
   },
   "nemt-hjerte": {
     "name": "Nemt Hjerte",
@@ -134,21 +134,21 @@
       "da": "Nemt hjerte",
       "en": "Easy heart"
     },
-    "difficulty": "easy"
+    "difficulty": "beginner"
   },
   "ni-hjerter-i-tern": {
     "name": "Ni hjerter i tern",
     "names": {
       "en": "Nine hearts in checks"
     },
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "hjertekrans": {
     "name": "Hjertekrans",
     "names": {
       "en": "Heart wreath"
     },
-    "difficulty": "hard"
+    "difficulty": "expert"
   },
   "triple-heart": {
     "name": "Triple Hjerte",
@@ -170,21 +170,21 @@
     "names": {
       "en": "Bauhaus heart"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "hjertekloever": {
     "name": "Hjertekløver",
     "names": {
       "en": "Heart clover"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "firkloever-hjerte": {
     "name": "Firkløver-hjerte",
     "names": {
       "en": "Four-leaf clover heart"
     },
-    "difficulty": "expert"
+    "difficulty": "medium"
   },
   "mor-og-barn": {
     "name": "Mor og barn",
@@ -226,7 +226,7 @@
     "names": {
       "en": "Lily 2"
     },
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "amy-rosette": {
     "name": "Rosette",
@@ -237,7 +237,7 @@
     "names": {
       "en": "Bell"
     },
-    "difficulty": "hard"
+    "difficulty": "medium"
   },
   "amy-flowering": {
     "name": "Flowering",
@@ -251,7 +251,7 @@
     "names": {
       "en": "Flower heart"
     },
-    "difficulty": "hard"
+    "difficulty": "medium"
   },
   "uret": {
     "name": "Uret",
@@ -292,7 +292,7 @@
     "names": {
       "da": "Flet 2"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "tragt": {
     "name": "Tragt",
@@ -307,14 +307,14 @@
       "da": "Grankogle",
       "en": "Fir cone"
     },
-    "difficulty": "hard"
+    "difficulty": "medium"
   },
   "cirkelhjerte": {
     "name": "Cirkelhjerte",
     "names": {
       "en": "Circle heart"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "firkanthjerte": {
     "name": "Firkanthjerte",
@@ -328,18 +328,18 @@
     "names": {
       "en": "Four stars"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "squares": {
     "name": "Squares",
     "names": {
       "da": "Firkanter"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "plus": {
     "name": "Plus",
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "gitterhjerte": {
     "name": "Gitterhjerte",
@@ -384,21 +384,21 @@
     "names": {
       "en": "Breakers"
     },
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "hvirvel": {
     "name": "Hvirvel",
     "names": {
       "en": "Whirl"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "permo-kroge": {
     "name": "Kroge",
     "names": {
       "en": "Hooks"
     },
-    "difficulty": "hard"
+    "difficulty": "easy"
   },
   "dagognat": {
     "name": "Dag og nat",
@@ -423,39 +423,39 @@
   },
   "alhambra": {
     "name": "Alhambra",
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "skraa-kryds": {
     "name": "Skrå kryds",
     "names": {
       "en": "Slanted crosses"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "plus3": {
     "name": "Plus 3",
-    "difficulty": "hard"
+    "difficulty": "medium"
   },
   "koelbuer": {
     "name": "Kølbuer",
     "names": {
       "en": "Ogee arches"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "hanefod": {
     "name": "Hanefod",
     "names": {
       "en": "Houndstooth"
     },
-    "difficulty": "hard"
+    "difficulty": "expert"
   },
   "permo-draaber": {
     "name": "Dråber",
     "names": {
       "en": "Drops"
     },
-    "difficulty": "expert"
+    "difficulty": "medium"
   },
   "fiskeskael": {
     "name": "Fiskeskæl",
@@ -469,14 +469,14 @@
     "names": {
       "en": "Waves"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "permo-cirkler": {
     "name": "Cirkler",
     "names": {
       "en": "Circles"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "superellipser": {
     "name": "Superellipser",
@@ -484,7 +484,7 @@
       "da": "Superellipser",
       "en": "Superellipses"
     },
-    "difficulty": "hard"
+    "difficulty": "medium"
   },
   "balls": {
     "name": "Polka",
@@ -495,7 +495,7 @@
     "names": {
       "en": "Hermann grid"
     },
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "khatam": {
     "name": "Khatam",
@@ -506,7 +506,7 @@
     "names": {
       "en": "Star lattice"
     },
-    "difficulty": "expert"
+    "difficulty": "medium"
   },
   "stjernerogkors": {
     "name": "Stjerner og kors",
@@ -529,7 +529,7 @@
       "da": "Stjernefliser",
       "en": "Star Tiles"
     },
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "penrose-ring": {
     "name": "Penrose-ring",
@@ -537,7 +537,7 @@
       "da": "Penrose-ring",
       "en": "Penrose Ring"
     },
-    "difficulty": "hard"
+    "difficulty": "expert"
   },
   "penrose-stjerner": {
     "name": "Penrose-stjerner",
@@ -559,11 +559,11 @@
     "names": {
       "en": "Flying geese"
     },
-    "difficulty": "expert"
+    "difficulty": "medium"
   },
   "origami": {
     "name": "Origami",
-    "difficulty": "hard"
+    "difficulty": "medium"
   },
   "juletrae": {
     "name": "Juletræ",
@@ -588,21 +588,21 @@
     "names": {
       "en": "Angel"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "snowflake": {
     "name": "Snowflake",
     "names": {
       "da": "Snefnug"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "santa": {
     "name": "Santa",
     "names": {
       "da": "Julemand"
     },
-    "difficulty": "hard"
+    "difficulty": "expert"
   },
   "ball": {
     "name": "Kugle",
@@ -616,7 +616,7 @@
     "names": {
       "en": "Fish"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "tulipan": {
     "name": "Tulipan",
@@ -646,7 +646,7 @@
       "da": "Potteplante",
       "en": "Potted plant"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "kronblade": {
     "name": "Kronblade",
@@ -654,14 +654,14 @@
       "da": "Kronblade",
       "en": "Petals"
     },
-    "difficulty": "easy"
+    "difficulty": "beginner"
   },
   "kloeverblad-hjerte": {
     "name": "Kløverblads-hjerte",
     "names": {
       "en": "Clover leaf heart"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "falke": {
     "name": "Falke",
@@ -676,7 +676,7 @@
   },
   "tak": {
     "name": "TAK",
-    "difficulty": "hard"
+    "difficulty": "expert"
   },
   "jul-tern": {
     "name": "JUL i tern",
@@ -684,7 +684,7 @@
       "da": "JUL i tern",
       "en": "JUL in checks"
     },
-    "difficulty": "medium"
+    "difficulty": "expert"
   },
   "jul-2026": {
     "name": "JUL 2026",
