@@ -10,12 +10,12 @@
       <cc:Work rdf:about="">
         <dc:title>Alhambra</dc:title>
         <dc:creator>
-          <cc:Agent rdf:about="https://hjemmesider.diku.dk/~torbenm/">
+          <cc:Agent rdf:about="https://web.archive.org/web/20261020112542/https://hjemmesider.diku.dk/~torbenm/">
             <dc:title>Torben Mogensen</dc:title>
           </cc:Agent>
         </dc:creator>
         <dc:description>A pattern inspired by the Alhambra tiling. Note that it is somewhat tricky to braid, as the corners tend to snag, so it should not be your first braiding project.</dc:description>
-        <dc:source>https://hjemmesider.diku.dk/~torbenm/hearts.pdf#page=9</dc:source>
+        <dc:source>https://web.archive.org/web/20260822174228/https://hjemmesider.diku.dk/~torbenm/hearts.pdf#page=9</dc:source>
       </cc:Work>
     </rdf:RDF>
   </metadata>

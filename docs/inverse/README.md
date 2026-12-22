@@ -767,7 +767,7 @@ characterization is not, by itself, an efficient complete decision algorithm
 over all possible hidden curves.
 
 This graph formulation agrees with the construction rules in Torben Mogensen's
-["Braided Christmas Hearts", section 4, printed page 10](https://hjemmesider.diku.dk/~torbenm/hearts.pdf#page=10).
+["Braided Christmas Hearts", section 4, printed page 10](https://web.archive.org/web/20260822174228/https://hjemmesider.diku.dk/~torbenm/hearts.pdf#page=10).
 The proof and consequences below are applied to this codebase's regular model;
 the source also discusses other weaving conventions.
 
