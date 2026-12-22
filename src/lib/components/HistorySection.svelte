@@ -111,7 +111,6 @@
 			caption: 'historyJacobsenCaption',
 			number: 'historyHeartNumber',
 			hearts: [
-				{ id: 'kirkevindue', number: '365b' },
 				{ id: 'kors-i-ramme', number: '365d' },
 				{ id: 'blomster-hjerte', number: '365e' },
 				{ id: 'explosion', number: '365f' },

@@ -80,8 +80,7 @@ export const PINTEREST_FIRST = ['classic-3x3', 'gaver', 'jul', 'juletrae', 'stje
  * a variant of no. 365g on Jacobsen's sheet, went in the same day at day 65, right after it.
  * Uret, no. 366b, went in on 2026-12-22 at day 66. The same day Polka, Cirkler, Superellipser,
  * Hermanngitter, Kagome, Stjernefliser and the two Penrose hearts moved to Fliser and Plus to
- * Mønstre; swaps among the days after 67 keep hearts of one category apart. Kirkevindue went in
- * later that day at day 74.
+ * Mønstre; swaps among the days after 67 keep hearts of one category apart.
  */
 export const PINTEREST_ORDER: readonly string[] = [
 	'classic-3x3', 'juletrae', 'circle', 'gaver', 'balls', 'jul',
@@ -93,7 +92,7 @@ export const PINTEREST_ORDER: readonly string[] = [
 	'roserude', 'santa', 'andreaskors', 'hanefod', 'ni-firkanter', 'explosion', 'kronblade', 'flyvendegaes', 'kors-i-ramme', 'mor-og-barn',
 	'origami', 'potteplante', 'nihon', 'drageskael', 'hjerte-i-hjerte-i-hjerte', 'firkant-i-firkant', 'mor-far', 'dagognat', 'hermanngitter',
 	'lilje1', 'tragt', 'hjertekrans', 'superellipser', 'uret', 'davidsstjerne-circ', 'boelgebrud', 'ball',
-	'glaskuppel', 'jul-2026', 'hvirvel', 'david4', 'kirkevindue', 'khatam', 'permo-kroge', 'penrose-ring',
+	'glaskuppel', 'jul-2026', 'hvirvel', 'david4', 'khatam', 'permo-kroge', 'penrose-ring',
 	'fisk', 'permo-draaber', 'tulipan', 'permo-cirkler', 'lilje2', 'fiskeskael', 'roed-blomst',
 	'penrose-stjerner', 'kloeverblad-hjerte', 'blomster-hjerte', 'stjernerogkors', 'fejlternet', 'stjernefliser', 'jul-tern',
 	'skraa-kryds', 'hjertekloever', 'kagome', 'firkloever-hjerte', 'stjernegitter', 'gitterhjerte', 'boelger',
