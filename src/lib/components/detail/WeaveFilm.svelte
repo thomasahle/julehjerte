@@ -13,10 +13,10 @@
   simulator has not made) gets a film worked out in the browser from its cuts, with the same
   steps and simpler movements ($lib/weave/sketch).
 
-  The film is a card filling the stage, kept as plain as the page around it: a band at the top
-  names the step, a band at the bottom has play, the position, the speed and full screen, and
-  the player keeps the heart between them (`insets`). What happens in the step is written out
-  for screen readers only.
+  The heart lies on the page itself, with nothing behind it but its own shadow, as the page's
+  other hearts do. Under it are play, on to the next step, the position, the speed and full screen, and the player
+  keeps the heart clear of them (`insets`). The step and what happens in it are written out for
+  screen readers only.
   The two papers have the colours the heart has on the page: the header's pair, or the heart's
   own pair in colourful mode, and they follow it when it changes. The film reads them where the
   page's hearts do, from --paper-left / --paper-right, and the captions name the strips by them
@@ -28,6 +28,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import ChevronsRightIcon from '@lucide/svelte/icons/chevrons-right';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize';
 	import MinimizeIcon from '@lucide/svelte/icons/minimize';
 	import PauseIcon from '@lucide/svelte/icons/pause';
@@ -80,7 +81,6 @@
 
 	let stage: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
-	let caption = $state<HTMLDivElement>();
 	let bar = $state<HTMLDivElement>();
 
 	let status = $state<'loading' | 'ready' | 'failed' | 'no3d'>('loading');
@@ -246,14 +246,12 @@
 		}
 	});
 
-	// The heart is kept clear of the caption and the transport, whatever their height is.
+	// The heart is kept clear of the transport, whatever its height is.
 	$effect(() => {
-		if (status !== 'ready' || !caption || !bar) return;
-		const top = caption;
+		if (status !== 'ready' || !bar) return;
 		const bottom = bar;
-		const tell = () => player?.insets(top.offsetHeight + 12, bottom.offsetHeight + 12);
+		const tell = () => player?.insets(0, bottom.offsetHeight + 8);
 		const observer = new ResizeObserver(tell);
-		observer.observe(top);
 		observer.observe(bottom);
 		tell();
 		return () => observer.disconnect();
@@ -280,12 +278,9 @@
 	></canvas>
 
 	{#if status === 'ready' && words}
-		<div class="film-caption" bind:this={caption}>
-			<p class="film-count">
-				{t('weaveStepOf', lang, { n: stepIndex + 1, total: steps.length })}
-			</p>
-			<p class="film-title" aria-live="polite">{words.title}<span class="sr-only">. {words.text}</span></p>
-		</div>
+		<p class="sr-only" aria-live="polite">
+			{t('weaveStepOf', lang, { n: stepIndex + 1, total: steps.length })}: {words.title}. {words.text}
+		</p>
 
 		<div class="film-bar" bind:this={bar}>
 			<button type="button" aria-label={t(playing ? 'weavePause' : 'weavePlay', lang)} onclick={() => player?.toggle()}>
@@ -294,6 +289,9 @@
 				{:else}
 					<PlayIcon size={18} fill="currentColor" aria-hidden="true" />
 				{/if}
+			</button>
+			<button type="button" aria-label={t('weaveNextStep', lang)} title={t('weaveNextStep', lang)} onclick={() => player?.step(1)}>
+				<ChevronsRightIcon size={20} aria-hidden="true" />
 			</button>
 			<span class="film-clock">{clock(time)} / {clock(total)}</span>
 			<input
@@ -341,18 +339,10 @@
 </div>
 
 <style>
-	/* The cutting mat's own green, so the card looks the same before the first frame is drawn. */
 	.film {
-		--band: rgb(11 33 25 / 0.72);
-		--on-mat: #f4f7f2;
-		--on-mat-soft: #c9d8cd;
 		position: absolute;
 		inset: 0;
-		border-radius: 12px;
-		overflow: hidden;
-		background: #163a2d;
-		box-shadow: 0 8px 20px var(--shadow-color);
-		color: var(--on-mat);
+		color: var(--ink);
 	}
 
 	/* Out of sight but still laid out, so the picture keeps its size. */
@@ -360,8 +350,13 @@
 		visibility: hidden;
 	}
 
+	/* On its own the film has no page behind it: the page's ground. */
 	.film.is-fullscreen {
-		border-radius: 0;
+		background: var(--sky);
+	}
+
+	.is-fullscreen .film-bar {
+		margin: 12px;
 	}
 
 	canvas {
@@ -388,58 +383,24 @@
 		touch-action: none;
 	}
 
-	/* Inside the card: the page's ring would be cut off by its rounded corners. */
 	canvas:focus-visible {
+		border-radius: 12px;
 		outline-offset: -4px;
 		box-shadow: none;
 	}
 
-	/* Two bands across the card, a shade darker than the mat. */
-	.film-caption,
 	.film-bar {
 		position: absolute;
 		left: 0;
 		right: 0;
+		bottom: 0;
 		display: flex;
 		align-items: center;
-		background: var(--band);
-	}
-
-	.film-caption {
-		top: 0;
-		gap: 14px;
-		/* Room for a title of two lines: the heart does not jump when the step changes. */
-		min-height: 56px;
-		padding: 8px 18px;
-		/* Looking around starts anywhere on the picture, also under the words. */
-		pointer-events: none;
-	}
-
-	.film-caption p {
-		margin: 0;
-	}
-
-	.film-count {
-		flex: none;
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--on-mat-soft);
-	}
-
-	.film-title {
-		padding-left: 14px;
-		border-left: 1px solid rgb(244 247 242 / 0.25);
-		font-size: 16px;
-		font-weight: 600;
-		line-height: 1.25;
-	}
-
-	.film-bar {
-		bottom: 0;
 		gap: 4px;
-		padding: 6px 10px;
+		padding: 2px 10px;
+		/* The ground of the page's other small words: the trees behind are dark. */
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.8);
 	}
 
 	.film-bar input {
@@ -459,8 +420,8 @@
 		border-radius: 1px;
 		background: linear-gradient(
 			to right,
-			var(--on-mat) var(--played),
-			rgb(244 247 242 / 0.3) var(--played)
+			var(--green) var(--played),
+			rgb(30 42 37 / 0.25) var(--played)
 		);
 	}
 
@@ -469,8 +430,8 @@
 		border-radius: 1px;
 		background: linear-gradient(
 			to right,
-			var(--on-mat) var(--played),
-			rgb(244 247 242 / 0.3) var(--played)
+			var(--green) var(--played),
+			rgb(30 42 37 / 0.25) var(--played)
 		);
 	}
 
@@ -481,7 +442,7 @@
 		margin-top: -5px;
 		border: 0;
 		border-radius: 50%;
-		background: var(--on-mat);
+		background: var(--green);
 	}
 
 	.film-bar input::-moz-range-thumb {
@@ -489,7 +450,7 @@
 		height: 12px;
 		border: 0;
 		border-radius: 50%;
-		background: var(--on-mat);
+		background: var(--green);
 	}
 
 	.film-bar button {
@@ -511,16 +472,7 @@
 	}
 
 	.film-bar button:hover {
-		background: rgb(244 247 242 / 0.14);
-	}
-
-	/* The page's ring is drawn for light ground; here it sits on the dark band. */
-	.film-bar button:focus-visible,
-	.film-bar input:focus-visible,
-	.film-retry:focus-visible {
-		outline: 2px solid var(--on-mat);
-		outline-offset: 1px;
-		box-shadow: none;
+		background: rgb(30 42 37 / 0.08);
 	}
 
 	.film-clock {
@@ -550,12 +502,12 @@
 	.film-wait progress {
 		width: min(60%, 220px);
 		height: 6px;
-		accent-color: var(--on-mat);
+		accent-color: var(--green);
 	}
 
 	.film-retry {
 		padding: 8px 16px;
-		border: 1.5px solid var(--on-mat);
+		border: 1.5px solid var(--green);
 		border-radius: 999px;
 		background: none;
 		color: inherit;
@@ -565,22 +517,12 @@
 	}
 
 	.film-retry:hover {
-		background: rgb(244 247 242 / 0.14);
+		background: rgb(30 42 37 / 0.08);
 	}
 
 	@media (max-width: 599px) {
-		.film-caption {
-			gap: 10px;
-			padding: 8px 12px;
-		}
-
-		.film-title {
-			padding-left: 10px;
-			font-size: 15px;
-		}
-
 		.film-bar {
-			padding: 4px 6px;
+			padding: 2px 6px;
 		}
 	}
 </style>

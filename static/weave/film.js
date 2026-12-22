@@ -18,21 +18,27 @@ function sm(t){t=t<0?0:t>1?1:t;return t*t*(3-2*t);}
 function ease(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
 function lerp(a,b,t){return a+(b-a)*t;}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
-var R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+var R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setClearColor(0,0);
 R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));R.outputEncoding=THREE.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-var scene=new THREE.Scene(),BG=new THREE.Color(0x163a2d).convertSRGBToLinear();scene.background=BG;scene.fog=new THREE.Fog(BG,30,80);
+var scene=new THREE.Scene();
 var cam=new THREE.PerspectiveCamera(30,4/3,0.3,160);cam.up.set(0,0,1);
-scene.add(new THREE.HemisphereLight(0xffffff,0x6f8a7c,0.55));
-var sun=new THREE.DirectionalLight(0xfff4e6,0.66);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);var sc=sun.shadow.camera;sc.left=-11;sc.right=11;sc.top=11;sc.bottom=-11;sc.near=2;sc.far=40;sun.shadow.bias=-0.0016;sun.shadow.radius=2.5;scene.add(sun);scene.add(sun.target);
+/* A lower lamp and less light from everywhere: curves and folds show. Paper lying flat is as bright as before. */
+scene.add(new THREE.HemisphereLight(0xf6f8ff,0xb9ada0,0.56));
+var sun=new THREE.DirectionalLight(0xfff1de,0.82);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);var sc=sun.shadow.camera;sc.left=-8;sc.right=8;sc.top=8;sc.bottom=-8;sc.near=2;sc.far=40;sun.shadow.bias=-0.0016;sun.shadow.radius=5;scene.add(sun);scene.add(sun.target);
 var ZT=-0.058;
-(function(){var c=document.createElement('canvas');c.width=c.height=256;var g=c.getContext('2d');g.fillStyle='#1f4d3b';g.fillRect(0,0,256,256);g.strokeStyle='rgba(190,225,205,.16)';g.lineWidth=1;
-  for(var i=1;i<4;i++){g.beginPath();g.moveTo(i*64+.5,0);g.lineTo(i*64+.5,256);g.moveTo(0,i*64+.5);g.lineTo(256,i*64+.5);g.stroke();}
-  g.strokeStyle='rgba(200,235,215,.42)';g.lineWidth=2;g.strokeRect(0,0,256,256);
-  var tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(80,80);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=R.capabilities.getMaxAnisotropy();
-  var m=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({map:tex,roughness:.95}));m.position.z=ZT;m.receiveShadow=true;scene.add(m);})();
+/* No table: the heart lies on the page itself, and only its shadow is drawn there. */
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMaterial({color:0x1c2f28,opacity:.24}));ground.position.z=ZT;ground.receiveShadow=true;scene.add(ground);
 var paperB=new THREE.MeshStandardMaterial({color:new THREE.Color(opt&&opt.white!=null?opt.white:0xf3f0e8).convertSRGBToLinear(),roughness:.85,side:THREE.DoubleSide});
 var paperA=new THREE.MeshStandardMaterial({color:new THREE.Color(opt&&opt.red!=null?opt.red:0xc8102e).convertSRGBToLinear(),roughness:.78,side:THREE.DoubleSide});
 var mats=[paperB,paperA];
+/* The paper's grain: fibres and flecks in the sheet's own places, so that they move with the paper. */
+var grain=(function(){var n=256,c=document.createElement('canvas');c.width=c.height=n;var g=c.getContext('2d'),im=g.createImageData(n,n),d=im.data,seed=7,i,j;
+  function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  for(i=0;i<n*n;i++){j=118+rnd()*34;d[4*i]=d[4*i+1]=d[4*i+2]=j;d[4*i+3]=255;}
+  g.putImageData(im,0,0);g.lineWidth=1;
+  for(i=0;i<900;i++){var x=rnd()*n,y=rnd()*n,a=rnd()*PI,l=4+rnd()*12,k=rnd()<.5?90:170;g.strokeStyle='rgba('+k+','+k+','+k+',.35)';
+    for(var u=-1;u<2;u++)for(var v=-1;v<2;v++){g.beginPath();g.moveTo(x+u*n,y+v*n);g.quadraticCurveTo(x+u*n+Math.cos(a+.5)*l*.5,y+v*n+Math.sin(a+.5)*l*.5,x+u*n+Math.cos(a)*l,y+v*n+Math.sin(a)*l);g.stroke();}}
+  var t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R.capabilities.getMaxAnisotropy();return t;})();
 function graphite(){return new THREE.MeshBasicMaterial({color:0x101312,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});}
 /* The two papers can be any colours (`opt.red`, `opt.white`: the papers the simulator calls red and white) and can change while a film is
    open (`papers`): what is cut from a paper, the offcuts and the handle, follows it, and a pencil line on a dark paper is drawn light. */
@@ -83,7 +89,25 @@ function ribbon(nSec,material,parent){
   return {geo:geo,pos:p,mesh:mesh,n:nSec};
 }
 function finish(r){r.geo.attributes.position.needsUpdate=true;r.geo.computeVertexNormals();}
-function pocket(x,y,P){var qx=1-Math.exp(-Math.max(x,0)/1.5),qy=1-Math.exp(-Math.max(y,0)/1.5);return P*qx*qy;}
+/* The heart opened: each side is part of a cone about the heart's tip, so the paper only bends and keeps its size, and the two sides
+   still meet along the heart's edges. (x, y) in the weave's own axes, `h` the distance from the middle between the sides, `side` 1 in
+   front and -1 behind, P how far open; the place is left in `coneAt` as right, up, out. The cone's half angle is `cn.rho`. */
+var OPEN=1.15,coneAt=[0,0,0],cn={P:-1};
+function cone(x,y,h,side,P){
+  if(cn.P!==P){cn.P=P;var ro=PI/2-OPEN*P;cn.s=Math.sin(ro);cn.c=Math.cos(ro);var g=Math.atan2(cn.s*Math.cos(PI/4/cn.s),cn.c);cn.sg=-Math.sin(g);cn.cg=Math.cos(g);}
+  var up=(x+y)/Math.SQRT2,rt=(x-y)/Math.SQRT2,rr=Math.sqrt(up*up+rt*rt),ph=Math.atan2(rt,up),q=clamp(ph,-PI/4,PI/4),ex=Math.abs(ph-q),
+    a=q/cn.s,ca=Math.cos(a),sa=Math.sin(a),
+    cr=cn.s*sa,cu=cn.c*cn.cg-cn.s*ca*cn.sg,cf=side*(cn.c*cn.sg+cn.s*ca*cn.cg),   /* along the paper from the tip */
+    dr=ca,du=sa*cn.sg,df=-side*sa*cn.cg,                                         /* across it */
+    nr=(du*cf-df*cu)*side,nu=(df*cr-dr*cf)*side,nf=(dr*cu-du*cr)*side;            /* out of it */
+  if(ex>0){var e=q<0?-1:1,l=Math.sqrt(cu*cu+cr*cr)||1;cr+=e*cu/l*ex;cu-=e*sa*cn.s/l*ex;}   /* past the edge the paper goes on flat */
+  coneAt[0]=cr*rr+nr*side*h;coneAt[1]=cu*rr+nu*side*h;coneAt[2]=cf*rr+nf*side*h;return coneAt;}
+/* Every point of the woven heart moved to where it is with the heart opened by P; the points between the sides go halfway. */
+function openUp(p,P){
+  for(var j=0,k=0,sg=B.sign,m=middle();j<p.length;j+=3,k++){var x=p[j],y=p[j+1],h=p[j+2]-m,w=.5+.5*sg[k],r=0,u=0,f=0,c;
+    if(w>0){c=cone(x,y,h,1,P);r+=w*c[0];u+=w*c[1];f+=w*c[2];}
+    if(w<1){c=cone(x,y,h,-1,P);r+=(1-w)*c[0];u+=(1-w)*c[1];f+=(1-w)*c[2];}
+    p[j]=(u+r)/Math.SQRT2;p[j+1]=(u-r)/Math.SQRT2;p[j+2]=f+m;}}
 /* one point of a half in its own axes (u along the strips from the fold at `off`, v across, z from the middle of the two layers) -> that half's group.
    The top layer is hinged on the fold: fold = pi is the strip lying open, 0 is folded in half */
 function put(arr,k,isA,off,u,z,v,sign,fold){
@@ -124,9 +148,9 @@ function buildSteps(hd){
   list.push({id:'handle',t:'Add a handle',d:5.4,x:'Cut a strip about 8 in (20 cm) long and ¾–1 in wide. Glue each end to the inside of the heart, one on each side.',
     tw:[['lift',.3,.1,1.2],['P',.16,.2,1.2],['hOp',1,.3,.9],['hIn',1,.6,3.4]]});
   list.push({id:'hang',t:'Fill it and hang it',d:9.4,x:'The heart is a basket: the two sides open into a pocket for sweets or biscuits. Hang it on the tree.',
-    tw:[['lift',1,.2,2.4],['stand',1,.2,2.4],['P',.5,1.6,3.2],['spin',2*PI,3.0,8.4],['P',.12,4.6,6.0]]});
+    tw:[['lift',1,.2,2.4],['stand',1,.2,2.4],['P',.5,1.6,3.2],['nod',.62,1.7,3.3],['spin',2*PI,3.4,8.6],['nod',0,5.6,7.6],['P',.14,5.8,7.6]]});
   steps=list;
-  init={fold:PI,arc:0,arcOp:0,trim:0,mark:0,markOp:0,slit:0,pen:0,sci:0,upA:0,upB:0,lay:0,a:4,b:4,lift:0,stand:0,spin:0,P:0,hOp:0,hIn:0};
+  init={fold:PI,arc:0,arcOp:0,trim:0,mark:0,markOp:0,slit:0,pen:0,sci:0,upA:0,upB:0,lay:0,a:4,b:4,lift:0,stand:0,spin:0,nod:0,P:0,hOp:0,hIn:0};
   if(!f){init.fold=0;init.lay=1;init.a=0;init.b=0;init.slit=1;}
   tracks={};stepStart=[];TOTAL=0;tI=0;
   steps.forEach(function(s,i){
@@ -167,8 +191,10 @@ var arcs=[],marks=[],offcuts=[],extra=[],NO=16,cutD=[];
 function clear(){meshes.forEach(function(m){W.remove(m);m.geometry.dispose();});meshes=[];
   extra.forEach(function(r){r.mesh.parent.remove(r.mesh);r.geo.dispose();});extra=[];arcs=[];marks=[];offcuts=[];B=null;}
 function build(hd){clear();B=hd;zMid=null;pos=new THREE.BufferAttribute(new Float32Array(hd.nv*3),3);pos.setUsage(THREE.DynamicDrawUsage);
+  var uv=null;if(hd.rest){var g2=new Float32Array(hd.nv*2);for(var q=0;q<g2.length;q++)g2[q]=hd.rest[q]*0.55;uv=new THREE.BufferAttribute(g2,2);}
+  mats.forEach(function(m){m.bumpMap=uv?grain:null;m.bumpScale=0.012;m.needsUpdate=true;});
   [1,0].forEach(function(pc){var idx=[],f=hd.faces;for(var i=0;i<f.length;i+=3)if(hd.piece[f[i]]===pc)idx.push(f[i],f[i+1],f[i+2]);
-    var g=new THREE.BufferGeometry();g.setAttribute('position',pos);g.setIndex(idx);var m=new THREE.Mesh(g,mats[pc]);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;W.add(m);meshes.push(m);});
+    var g=new THREE.BufferGeometry();g.setAttribute('position',pos);if(uv)g.setAttribute('uv',uv);g.setIndex(idx);var m=new THREE.Mesh(g,mats[pc]);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;W.add(m);meshes.push(m);});
   buildSteps(hd);
   if(FILM)[true,false].forEach(function(isA){
     var g=isA?gA:gB,mat=isA?paperA:paperB,i,p;
@@ -228,12 +254,14 @@ function updateHandle(st){
   var vis=st.hOp>0.001;handle.mesh.visible=vis;if(!vis)return;var ZC=middle();
   handle.mesh.material.opacity=st.hOp;
   var dy=(1-st.hIn)*2.7,arr=handle.pos,p=0,HW=0.33,yb=2.3,y0=0.95,HH=2.45,WW=0.7,i;
-  function pk(x,y){var c=(y-T0y)/Math.SQRT2,d=x/Math.SQRT2;return pocket(c+d,c-d,st.P)+0.003;}
-  function sec(y,zl,zr){arr[p]=-HW;arr[p+1]=y;arr[p+2]=zl+ZC;arr[p+3]=HW;arr[p+4]=y;arr[p+5]=zr+ZC;p+=6;}
-  for(i=0;i<NTAB;i++){var y=lerp(y0,yb,i/NTAB)+dy;sec(y,pk(-HW,y),pk(HW,y));}
-  var dl=pk(-HW,yb+dy),dr=pk(HW,yb+dy);
-  for(i=0;i<=NTEAR;i++){var ph=2*PI*i/NTEAR,sh=Math.sin(ph/2),zt=WW*Math.sin(ph)*sh*sh,cc=Math.cos(ph/2);sec(yb+dy+HH*(1-Math.cos(ph))/2,zt+dl*cc,zt+dr*cc);}
-  for(i=1;i<=NTAB;i++){var y2=lerp(yb,y0,i/NTAB)+dy;sec(y2,-pk(-HW,y2),-pk(HW,y2));}
+  /* a point of the handle's strip against a side, at (x, y) of the flat heart */
+  function on(x,y,side){var u=(y-T0y)/Math.SQRT2,v=x/Math.SQRT2;return cone(u+v,u-v,side*.003,side,st.P);}
+  function put(x,y,z){arr[p]=x;arr[p+1]=y;arr[p+2]=z+ZC;p+=3;}
+  function tab(y,side){for(var e=-1;e<2;e+=2){var c=on(e*HW,y,side);put(c[0],c[1]+T0y,c[2]);}}
+  for(i=0;i<NTAB;i++)tab(lerp(y0,yb,i/NTAB)+dy,1);
+  var top=on(HW,yb+dy,1),wx=top[0],wy=top[1]+T0y,wz=top[2];
+  for(i=0;i<=NTEAR;i++){var ph=2*PI*i/NTEAR,sh=Math.sin(ph/2),zt=WW*Math.sin(ph)*sh*sh+wz*Math.cos(ph/2),y=wy+HH*(1-Math.cos(ph))/2;put(-wx,y,zt);put(wx,y,zt);}
+  for(i=1;i<=NTAB;i++)tab(lerp(yb,y0,i/NTAB)+dy,-1);
   finish(handle);
 }
 
@@ -310,16 +338,34 @@ function updateTools(st){
 /* ---- one moment of the film ---- */
 var curState=null,P0=null,lastCh=-2;
 /* A film without frames (src/lib/weave/sketch.ts) says where its points are itself. */
-function poseInto(P,t,pk){B.pose(P,t);if(pk>0)for(var j=0,k=0,sg=B.sign;j<P.length;j+=3,k++)if(sg[k]!==0)P[j+2]+=sg[k]*pocket(P[j],P[j+1],pk);}
-function frameInto(P,t,pk){if(B.pose)return poseInto(P,t,pk);var n=B.nframes,f=clamp(t*B.fps,0,n-1),i0=Math.floor(f),u=f-i0,per=B.nv*3,fr=B.frames,qq=B.q,mn=B.min,sg=B.sign;
-  fr.pair(i0);var a=fr.a,b=fr.b;
-  for(var j=0,k=0;j<per;j+=3,k++){var x=mn[0]+qq[0]*(a[j]+(b[j]-a[j])*u),y=mn[1]+qq[1]*(a[j+1]+(b[j+1]-a[j+1])*u),z=mn[2]+qq[2]*(a[j+2]+(b[j+2]-a[j+2])*u);
-    if(pk>0&&sg[k]!==0)z+=sg[k]*pocket(x,y,pk);P[j]=x;P[j+1]=y;P[j+2]=z;}}
+function poseInto(P,t){B.pose(P,t);}
+function frameInto(P,t,pk){
+  if(B.pose)poseInto(P,t);
+  else{var n=B.nframes,f=clamp(t*B.fps,0,n-1),i0=Math.floor(f),u=f-i0,per=B.nv*3,fr=B.soft||(B.soft=softened(B.frames,n,per,B.fps)),qq=B.q,mn=B.min;
+    fr.pair(i0);var a=fr.a,b=fr.b;
+    for(var j=0;j<per;j+=3){P[j]=mn[0]+qq[0]*(a[j]+(b[j]-a[j])*u);P[j+1]=mn[1]+qq[1]*(a[j+1]+(b[j+1]-a[j+1])*u);P[j+2]=mn[2]+qq[2]*(a[j+2]+(b[j+2]-a[j+2])*u);}}
+  if(pk>0)openUp(P,pk);}
+/* A recording's frames, each the mean of the ones around it (a bell of SOFT recorded seconds): the simulated paper now and then
+   snaps into place from one frame to the next, and is seen to move there instead. The first and last frames stay as recorded. */
+var SOFT=0.13;
+function softened(fr,n,per,fps){
+  var sig=SOFT*fps,R=Math.ceil(2.5*sig),size=2*R+4,ring=[],has=[],out={a:new Float32Array(per),b:new Float32Array(per)},at=-9,i;
+  for(i=0;i<size;i++){ring.push(new Float32Array(per));has.push(-1);}
+  function raw(k){var s=k%size;if(has[s]!==k){fr.pair(k);ring[s].set(fr.a);has[s]=k;var t=(k+1)%size;if(k+1<n&&has[t]!==k+1){ring[t].set(fr.b);has[t]=k+1;}}return ring[s];}
+  function mean(k,to){var r=Math.min(R,k,n-1-k),d,j,w,sum=0;to.fill(0);
+    for(d=-r;d<=r;d++)sum+=Math.exp(-d*d/(2*sig*sig));
+    for(d=-r;d<=r;d++){w=Math.exp(-d*d/(2*sig*sig))/sum;var f=raw(k+d);for(j=0;j<per;j++)to[j]+=w*f[j];}}
+  out.pair=function(k){if(k===at)return;
+    if(k===at+1){var t=out.a;out.a=out.b;out.b=t;}else mean(k,out.a);
+    mean(Math.min(k+1,n-1),out.b);at=k;};
+  return out;}
 function apply(st){
   var L=st.lay,P=pos.array,j;
   gA.rotation.z=lerp(0,PI/4,L);gA.position.set(lerp(-4,T0x,L),lerp(0.5,T0y,L),st.upA*1.05);
   gB.rotation.z=lerp(PI/2,PI/4,L);gB.position.set(lerp(4,T0x,L),lerp(-3.5,T0y,L),st.upB*1.05);
-  H.position.z=st.lift*3.3;H.rotation.x=st.stand*1.0;H.rotation.y=st.spin;
+  ground.material.opacity=.24*(1-clamp(st.stand,0,1));   /* the heart hung up has left the page */
+  H.position.z=st.lift*3.3;H.rotation.x=st.stand*1.0+st.nod;   /* nodding, it shows what is inside */
+  H.rotation.y=st.spin;
   if(FILM&&T<tI){
     for(j=0;j<cuts.length;j++){snip(seqL(st.slit,cumCut,j),cuts[j].L,DRAW);cutD[j]=st.slit>=1?1e9:SNIP.D*(cuts[j].L+0.12)/cuts[j].L;}
     introPos(st,P);
@@ -360,7 +406,7 @@ function fitCamera(dt,st){
   if(!camReady){camC.copy(wantC);camD=wantD;camReady=true;}
   else{var k=1-Math.exp(-dt*3.2);if(camC.distanceTo(wantC)>0.004||Math.abs(camD-wantD)>0.004)moving=true;camC.lerp(wantC,k);camD=lerp(camD,wantD,k);}
   v3.copy(camC).add(pan).addScaledVector(upv,(padT-padB)*camD*zoom*tv/hpx);cam.position.copy(v3).addScaledVector(dir,camD*zoom);cam.lookAt(v3);cam.updateMatrixWorld();
-  sun.target.position.set(camC.x,camC.y,0);sun.position.set(camC.x-5,camC.y-7,13);sun.target.updateMatrixWorld();
+  sun.target.position.set(camC.x,camC.y,0);sun.position.set(camC.x-9+3*st.stand,camC.y-5.5-8.5*st.stand,11-2*st.stand);   /* the lamp follows the heart as it is stood up */sun.target.updateMatrixWorld();
   return moving;
 }
 function caption(){var k=stepIndexAt(T);if(k===lastCh)return;lastCh=k;on.step(k);}

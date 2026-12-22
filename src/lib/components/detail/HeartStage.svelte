@@ -520,7 +520,7 @@
 						decoding="async"
 					/>
 				{:else if v.id === 'film' && design}
-					<!-- The finished heart lying on the cutting mat, as the film's last picture shows it:
+					<!-- The finished heart lying on the page, as the film's last picture shows it:
 					     the heart's own woven picture, leaned back, with its shadow, and a play mark in
 					     the corner so the pattern stays in view. -->
 					<span class="film-heart">
@@ -772,25 +772,17 @@
 		padding: 0;
 	}
 
-	/* The film's tile is the cutting mat the film is shot on, edge to edge. */
+	/* The film's tile: the heart leaned back on the page's own ground, edge to edge. */
 	.thumb-film {
-		background: #1f4d3b;
+		background: var(--sky);
 		padding: 0;
-	}
-
-	/* The mat's ruled squares, faint, and the heart leaned back on it. */
-	.thumb-film {
-		background-image:
-			linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
-			linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
-		background-size: 12.5% 12.5%;
 	}
 
 	.film-heart {
 		position: absolute;
 		inset: 9% 11% 13%;
 		transform: perspective(260px) rotateX(32deg) rotateZ(-6deg);
-		filter: drop-shadow(5px 7px 3px rgb(0 0 0 / 0.4));
+		filter: drop-shadow(5px 7px 3px rgb(0 0 0 / 0.25));
 	}
 
 	.thumb .film-play {
