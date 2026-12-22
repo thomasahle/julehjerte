@@ -222,6 +222,67 @@ function updateOffcut(O,st){
     put(arr,p,O.isA,off,off+s+ds-(i===0?lap:0),zo,va+dv,O.sign,st.fold);put(arr,p+3,O.isA,off,off+s+ds-(i===0?lap:0),zo,vb+dv,O.sign,st.fold);p+=6;}
   O.rib.mesh.material.opacity=1-tr;O.rib.mesh.castShadow=tr<0.5;finish(O.rib);
 }
+/* The strips stand a little apart along their cuts, so that each is seen on its own also where the paper lies flat. The recording has them
+   a hair apart (`kd`: from a point to its cut); here each edge is drawn in further, GAP squares in all from strip to strip. A point moves
+   along two of its own paper's edges, by shares worked out once on the flat sheet, so the gap follows the paper as it bends. */
+var GAP=0.055;
+function gapShares(){
+  var hd=B,kc=hd.kc,kd=hd.kd,rest=hd.rest,f=hd.faces,best={},list=[],i,e;
+  for(i=0;i<f.length;i+=3)for(e=0;e<3;e++){var v=f[i+e];if(kc[v]<0)continue;
+    var d=Math.hypot(kd[2*v],kd[2*v+1]),m=GAP/2-d;if(d<1e-5||m<=0)continue;
+    var a=f[i+(e+1)%3],b=f[i+(e+2)%3],tx=-kd[2*v]/d*m,ty=-kd[2*v+1]/d*m,ax=rest[2*a]-rest[2*v],ay=rest[2*a+1]-rest[2*v+1],bx=rest[2*b]-rest[2*v],by=rest[2*b+1]-rest[2*v+1],
+      det=ax*by-ay*bx;if(Math.abs(det)<1e-9)continue;
+    var wa=(tx*by-ty*bx)/det,wb=(ax*ty-ay*tx)/det,ok=Math.min(wa,wb);
+    if(!best[v]||ok>best[v].ok)best[v]={ok:ok,v:v,a:a,b:b,wa:clamp(wa,0,.4),wb:clamp(wb,0,.4)};}
+  for(var k in best)list.push(best[k]);
+  return list;}
+function gaps(P,much,intro){
+  if(!B.kc||much<=0)return;
+  var L=B.gaps||(B.gaps=gapShares()),D=B.gapD||(B.gapD=new Float32Array(L.length*3)),i,j,o,w;
+  for(i=0;i<L.length;i++){o=L[i];w=much;
+    if(intro){var cj=B.piece[o.v]===1?B.kc[o.v]:nA+B.kc[o.v];w*=clamp((cutD[cj]-B.kf[o.v]*cuts[cj].L)/0.12,0,1);}   /* only behind the scissors */
+    for(j=0;j<3;j++){var q=P[3*o.v+j];D[3*i+j]=w*(o.wa*(P[3*o.a+j]-q)+o.wb*(P[3*o.b+j]-q));}}
+  for(i=0;i<L.length;i++)for(j=0;j<3;j++)P[3*L[i].v+j]+=D[3*i+j];}
+/* Where the scissors are on the cuts: which cut, how far the cut has got (D), where the blades cross in front of the pivot (x), which way they
+   point in the half's own plane (tx, ty), and how much they are there (op: they lift away between two cuts). */
+var SCI={j:0,l:0,op:0};
+function sciAt(st,cum,fr){
+  var M=cum.length-1;locate(cum===cumCut?st.slit:st.trim,cum);SCI.j=SEQ.j;SCI.l=SEQ.l;SCI.op=st.sci;
+  if(SCI.l>fr&&SCI.j<M-1){var h=(SCI.l-fr)/(1-fr);if(h<0.5){SCI.op*=1-sm(h/0.4);SCI.l=fr;}else{SCI.op*=sm((h-0.6)/0.4);SCI.j++;SCI.l=0;}}
+  return SCI;}
+/* The scissors stand in the cut, one handle over the paper and one under it, so the paper does not close behind the blades: the side the lower
+   handle goes in under lies up over it as one loose flap, and the other side gives a little downwards. Each point moves by how far it is from
+   the part not cut yet, where the paper still hangs together, and less the farther it is from the cut. */
+var LEAN=0.42,q3=[0,0],q4=[0,0];
+function leanAt(ang){return clamp(2.5*Math.cos(ang),-1,1);}
+/* the distance from (s, v) to pieces k0..k1 of a cut, squared */
+function toCut(c,k0,k1,s,v,step){
+  var sp=c.sp,bd=1e9,k;
+  for(k=k0;k<k1;k+=step){var m=Math.min(k+step,k1),x=sp[2*k],y=sp[2*k+1],ex=sp[2*m]-x,ey=sp[2*m+1]-y,u=clamp(((s-x)*ex+(v-y)*ey)/(ex*ex+ey*ey||1),0,1),dx=s-x-u*ex,dy=v-y-u*ey,d=dx*dx+dy*dy;
+    if(d<bd)bd=d;}
+  return bd;}
+/* which side of the whole cut a point is on; past the cut's ends, of the line straight on from there */
+function sideOf(c,s,v){
+  var sp=c.sp,n=c.NM,at=clamp(s,Math.min(sp[0],sp[2*n])+1e-6,Math.max(sp[0],sp[2*n])-1e-6),above=false,k;
+  for(k=0;k<n;k++){var p=sp[2*k],q=sp[2*k+2];if((p<=at)!==(q<=at)&&sp[2*k+1]+(at-p)/(q-p)*(sp[2*k+3]-sp[2*k+1])>v)above=!above;}
+  return above?-1:1;}
+function partPaper(st,P){
+  if(!B.kc||st.slit<=0||st.sci<=0.01)return;
+  var S=sciAt(st,cumCut,DRAW),c=cuts[S.j],isA=c.isA,L=c.L;if(S.op<=0.01)return;
+  snip(S.l,L,DRAW);var D=SNIP.D,X=SNIP.x;if(D<=0)return;
+  cutPt(c,D/L,q3);cutPt(c,(D-X)/L,q4);
+  /* the half's own (s, v) is seen from the front on the red half and mirrored on the white one */
+  var ts=q3[0]-q4[0],tv=q3[1]-q4[1],ang=(isA?gA:gB).rotation.z+(isA?Math.atan2(tv,ts):Math.atan2(ts,tv)),lean=leanAt(ang)*(isA?1:-1),
+    kD=Math.min(c.NM,Math.max(1,Math.round(D/L*c.NM))),jj=isA?S.j:S.j-nA,rest=B.rest,pc=B.piece,i;
+  for(i=0;i<B.nv;i++){if((pc[i]===1)!==isA)continue;
+    var s=rest[2*i],v=rest[2*i+1];
+    if(B.kc[i]===jj){s-=2*B.kd[2*i];v-=2*B.kd[2*i+1];}   /* a point on the cut itself: judged from a little way in on its own strip */
+    var dc=toCut(c,0,kD,s,v,2);if(dc>2.2)continue;
+    var es=s-c.sp[2*c.NM],ev=v-c.sp[2*c.NM+1],du=Math.hypot(Math.min(es,0),ev);   /* the paper past the cut's end hangs together too */
+    if(kD<c.NM)du=Math.min(du,Math.sqrt(toCut(c,kD,c.NM,s,v,2)));
+    var side=sideOf(c,s,v);
+    P[3*i+2]+=S.op*Math.abs(lean)*(side*lean<0?0.2:-0.06)*sm((du-.03)/0.6)*Math.exp(-dc/0.5);}
+}
 /* the paper before the weaving starts: each point where it is on its flat half, with the cuts still closed where the scissors have not been */
 var MA=new THREE.Matrix4(),MB=new THREE.Matrix4(),WI=new THREE.Matrix4();
 function introPos(st,P){
@@ -320,9 +381,8 @@ function updateTools(st){
     pencil.position.z+=0.036+0.012+(1-st.pen)*0.6;
   }
   if(scis.visible){
-    var slit=st.slit>0||st.mark>0,cum=slit?cumCut:cumArc,M=cum.length-1,fr=slit?DRAW:0.74,item=slit?cutItem:arcEdge;
-    locate(slit?st.slit:st.trim,cum);var j=SEQ.j,l=SEQ.l,op=st.sci;
-    if(l>fr&&j<M-1){var h=(l-fr)/(1-fr);if(h<0.5){op*=1-sm(h/0.4);l=fr;}else{op*=sm((h-0.6)/0.4);j++;l=0;}}
+    var slit=st.slit>0||st.mark>0,cum=slit?cumCut:cumArc,fr=slit?DRAW:0.74,item=slit?cutItem:arcEdge;
+    var S=sciAt(st,cum,fr),j=S.j,l=S.l,op=S.op;
     var Lc=slit?cuts[j].L:PI*RAD;
     fade(scis,sciMats,op);
     snip(l,Lc,fr);
@@ -330,7 +390,7 @@ function updateTools(st){
     var ang=Math.atan2(tA.y-tB.y,tA.x-tB.x),th=Math.atan(Math.max(0,0.0628/(SNIP.x/SCS)-0.0405));
     sciHalf[0].rotation.z=th;sciHalf[1].rotation.z=-th;
     /* held upright, one blade over the paper and one under it, leaning back a little so the open blades show */
-    scis.rotation.set(PI/2-0.55*clamp(2.5*Math.cos(ang),-1,1),0,ang);
+    scis.rotation.set(PI/2-LEAN*leanAt(ang),0,ang);
     scis.position.copy(tB);scis.position.z+=(1-st.sci)*0.5;
   }
 }
@@ -368,15 +428,16 @@ function apply(st){
   H.rotation.y=st.spin;
   if(FILM&&T<tI){
     for(j=0;j<cuts.length;j++){snip(seqL(st.slit,cumCut,j),cuts[j].L,DRAW);cutD[j]=st.slit>=1?1e9:SNIP.D*(cuts[j].L+0.12)/cuts[j].L;}
-    introPos(st,P);
+    introPos(st,P);partPaper(st,P);
     var w=sm((T-(tI-0.7))/0.6);   /* settle into the first simulated frame */
     if(w>0){if(!P0||P0.length!==P.length){P0=new Float32Array(P.length);}frameInto(P0,0,0);for(j=0;j<P.length;j++)P[j]+=(P0[j]-P[j])*w;}
   }else frameInto(P,(T-tI)*WEAVE,T>tW?st.P:0);
+  gaps(P,T>tW?1-sm((T-tW)/1.2):1,FILM&&T<tI);   /* closed again in the finished heart */
   pos.needsUpdate=true;meshes.forEach(function(m){m.geometry.computeVertexNormals();});
   var intro=FILM&&T<tI;
   offcuts.forEach(function(O){if(intro)updateOffcut(O,st);else O.rib.mesh.visible=false;});
   arcs.forEach(function(A){A.rib.mesh.visible=intro&&st.arcOp>0.01;A.rib.mesh.material.opacity=st.arcOp*.85;A.rib.geo.setDrawRange(0,Math.round(A.quads*drawn(seqL(st.arc,cumArc,A.isA?0:1)))*6);if(A.isA)A.rib.mesh.position.x=st.a;else A.rib.mesh.position.y=st.b;});
-  marks.forEach(function(M){M.rib.mesh.visible=intro&&st.markOp>0.01;M.rib.mesh.material.opacity=st.markOp*.85;M.rib.geo.setDrawRange(0,Math.round(M.quads*drawn(seqL(st.mark,cumCut,M.j)))*6);if(M.isA)M.rib.mesh.position.x=st.a;else M.rib.mesh.position.y=st.b;});
+  marks.forEach(function(M){M.rib.mesh.visible=intro&&st.markOp>0.01;M.rib.mesh.material.opacity=st.markOp*.85;var cutQ=Math.round(M.quads*clamp(cutD[M.j]/cuts[M.j].L,0,1));M.rib.geo.setDrawRange(cutQ*6,Math.max(0,Math.round(M.quads*drawn(seqL(st.mark,cumCut,M.j)))-cutQ)*6);   /* cut away where the scissors have been */if(M.isA)M.rib.mesh.position.x=st.a;else M.rib.mesh.position.y=st.b;});
   updateHandle(st);
   H.updateMatrixWorld(true);
   updateTools(st);

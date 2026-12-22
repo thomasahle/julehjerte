@@ -272,6 +272,69 @@ function meshHalf(cuts: Point[][], flip: boolean): HalfMesh {
 	return mesh;
 }
 
+/** How far off its cut a strip's edge is said to lie: nothing to see, but it tells the player which way the strip is. */
+const HAIR = 1e-3;
+
+/**
+ * The points along a half's cuts, as a recording lists them, for the player to part the strips there and to open a
+ * cut behind the scissors: per point its cut's number (-1 elsewhere), the way from it to the cut, and how far along
+ * the cut it lies (0 at the fold, 1 at the lobe). An edge of only one triangle with both ends on a cut is a strip's edge.
+ */
+function cutEdges(half: HalfMesh, cuts: Point[][]): { cut: Int8Array; away: Float32Array; part: Float32Array } {
+	const n = half.along.length;
+	const cut = new Int8Array(n).fill(-1);
+	const away = new Float32Array(n * 2);
+	const part = new Float32Array(n);
+	const lengths = cuts.map((line) => line.reduce((sum, q, i) => (i ? sum + Math.hypot(q[0] - line[i - 1]![0], q[1] - line[i - 1]![1]) : 0), 0));
+	const nearest = (s: number, v: number) => {
+		let best = { d: 1e-4, cut: -1, part: 0 };
+		cuts.forEach((line, k) => {
+			let run = 0;
+			for (let i = 1; i < line.length; i++) {
+				const [p, q] = [line[i - 1]!, line[i]!];
+				const [x, y] = [q[0] - p[0], q[1] - p[1]];
+				const length = Math.hypot(x, y);
+				const u = length ? clamp(((s - p[0]) * x + (v - p[1]) * y) / (length * length), 0, 1) : 0;
+				const d = Math.hypot(s - p[0] - u * x, v - p[1] - u * y);
+				if (d < best.d) best = { d, cut: k, part: (run + u * length) / (lengths[k]! || 1) };
+				run += length;
+			}
+		});
+		return best;
+	};
+	const edges = new Map<number, [number, number, number] | null>();
+	for (let i = 0; i < half.faces.length; i += 3)
+		for (let e = 0; e < 3; e++) {
+			const [a, b, c] = [half.faces[i + e]!, half.faces[i + ((e + 1) % 3)]!, half.faces[i + ((e + 2) % 3)]!];
+			const key = Math.min(a, b) * n + Math.max(a, b);
+			edges.set(key, edges.has(key) ? null : [a, b, c]);
+		}
+	for (const edge of edges.values()) {
+		if (!edge) continue;
+		const [a, b, c] = edge;
+		const ends = [a, b].map((k) => nearest(half.along[k]!, half.across[k]!));
+		if (ends[0]!.cut < 0 || ends[0]!.cut !== ends[1]!.cut) continue;
+		// Away from the triangle's own corner, across the edge.
+		let x = half.across[b]! - half.across[a]!;
+		let y = half.along[a]! - half.along[b]!;
+		if (x * (half.along[c]! - half.along[a]!) + y * (half.across[c]! - half.across[a]!) > 0) [x, y] = [-x, -y];
+		[a, b].forEach((k, i) => {
+			if (half.strip[k] === LOBE) return;
+			cut[k] = ends[i]!.cut;
+			part[k] = ends[i]!.part;
+			away[2 * k] = away[2 * k]! + x;
+			away[2 * k + 1] = away[2 * k + 1]! + y;
+		});
+	}
+	for (let k = 0; k < n; k++) {
+		const length = Math.hypot(away[2 * k]!, away[2 * k + 1]!);
+		if (cut[k]! < 0) continue;
+		away[2 * k] = length ? (away[2 * k]! / length) * HAIR : 0;
+		away[2 * k + 1] = length ? (away[2 * k + 1]! / length) * HAIR : 0;
+	}
+	return { cut, away, part };
+}
+
 // A strip's loose end is a ribbon bent along its length only: the direction it runs in at each
 // of SAMPLES places from where it leaves the weave (0 flat on towards its fold, π/2 straight
 // up, π back over the woven part). Bending a ribbon this way never stretches it.
@@ -390,8 +453,17 @@ export function sketchFilm(lines: Point[][], parity: number, pace = 1): SketchFi
 	/** Per point: its height over the middle of the woven heart. */
 	const level = new Float32Array(nv).fill(ZL);
 	const faces: number[] = [];
+	const kc = new Int8Array(nv).fill(-1);
+	const kd = new Float32Array(nv * 2);
+	const kf = new Float32Array(nv);
 	halves.forEach((half, h) => {
 		const from = h === 0 ? 0 : redCount;
+		// The film lists a half's cuts from the other side (`film.cutsA`, `film.cutsB`).
+		const own = h === 0 ? cuts.a : cuts.b;
+		const edges = cutEdges(half, own);
+		kc.set(edges.cut.map((k) => (k < 0 ? -1 : own.length - 1 - k)), from);
+		kd.set(edges.away, 2 * from);
+		kf.set(edges.part, from);
 		for (let i = 0; i < half.along.length; i++) {
 			const k = from + i;
 			piece[k] = h === 0 ? 1 : 0;
@@ -636,9 +708,9 @@ export function sketchFilm(lines: Point[][], parity: number, pace = 1): SketchFi
 		piece,
 		sign,
 		rest,
-		kc: new Int8Array(nv).fill(-1),
-		kd: new Float32Array(nv * 2),
-		kf: new Float32Array(nv),
+		kc,
+		kd,
+		kf,
 		fps,
 		nframes,
 		chapters,

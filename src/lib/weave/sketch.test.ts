@@ -110,6 +110,26 @@ describe('sketchFilm', () => {
 			}
 	});
 
+	it('says which points lie along which cut, and which way the cut is, so the player can part the strips', () => {
+		const film = sketchFilm(designLines(load(classicSvg, 'classic-3x3.svg')), 0);
+		for (const [half, cuts] of [[1, film.film.cutsA], [0, film.film.cutsB]] as const) {
+			cuts.forEach((cut, c) => {
+				const points = Array.from({ length: film.nv }, (_, k) => k).filter((k) => film.piece[k] === half && film.kc[k] === c);
+				const sides = [0, 0];
+				for (const k of points) {
+					// The classic heart's cuts run straight along the strips.
+					expect(film.rest[2 * k + 1]).toBeCloseTo(cut[0]![1], 5);
+					expect(film.kf[k]).toBeCloseTo(film.rest[2 * k]! / SQ, 5);
+					expect(Math.abs(film.kd[2 * k + 1]!)).toBeGreaterThan(5e-4);
+					sides[film.kd[2 * k + 1]! > 0 ? 1 : 0]!++;
+				}
+				// Two strips meet at a cut, each in two layers.
+				expect(sides[0]).toBeGreaterThan(20);
+				expect(sides[0]).toBe(sides[1]);
+			});
+		}
+	});
+
 	it('lays a strip one crossing at a time', () => {
 		const film = sketchFilm(designLines(load(classicSvg, 'classic-3x3.svg')), 0);
 		// How far from the lobe the first red strip lies flat, on the grid row through its middle.
