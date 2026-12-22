@@ -1657,18 +1657,18 @@
       "bytes": 408924
     }
   },
-  "sprossevindue": {
-    "name": "Sprossevindue",
+  "superellipser": {
+    "name": "Superellipser",
     "names": {
-      "da": "Sprossevindue",
-      "en": "Lattice window"
+      "da": "Superellipser",
+      "en": "Superellipses"
     },
-    "author": "Ukendt",
+    "author": "Thomas Ahle & Claude",
     "authorUrl": null,
-    "publisher": "Alfred Jacobsens Kunstforlag",
+    "publisher": null,
     "publisherUrl": null,
-    "source": "https://papermatrix.wordpress.com/wp-content/uploads/2010/04/ajacobsen.jpg",
-    "date": "1924",
+    "source": "juleflet.dk",
+    "date": "2026-12-22",
     "description": null,
     "gridSize": {
       "x": 5,
@@ -1677,7 +1677,7 @@
     "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
-      "curveSymmetry": true,
+      "curveSymmetry": false,
       "lobeSymmetry": true,
       "mirrorSymmetry": true,
       "sharedTemplate": true

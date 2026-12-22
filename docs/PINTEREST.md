@@ -103,8 +103,8 @@ on every page (commit 81e1bdfe). To replace the value, edit that line.
   moved one day on. Falke went in on 2026-11-26 at day 37 (2026-11-27), after
   Hjertepude, and the hearts after it moved one day on.
   Hjertekrans went in on 2026-12-21 at day 64 (2026-12-24), after Tragt, and
-  the hearts after it moved one day on. Sprossevindue, no. 365g on Jacobsen's
-  sheet, followed the same day at day 65 (2026-12-25), which moved the later
+  the hearts after it moved one day on. Superellipser, a variant of no. 365g on
+  Jacobsen's sheet, followed the same day at day 65 (2026-12-25), which moved the later
   hearts another day.
 - The feed holds the released items only (nothing future-dated), newest first,
   at most 30 (`PINTEREST_MAX_ITEMS`). When every heart is out, the feed stops

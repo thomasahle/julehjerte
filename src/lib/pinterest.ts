@@ -76,8 +76,8 @@ export const PINTEREST_FIRST = ['classic-3x3', 'gaver', 'jul', 'juletrae', 'stje
  * which again moved every later heart one day on. Falke went in on 2026-11-26 at
  * day 37, the day after Hjertepude, and moved every later heart one day on.
  * Hjertekrans went in on 2026-12-21 at day 64 (Christmas Eve), between Tragt and
- * Davidsstjerne i cirkel, and moved every later heart one day on. Sprossevindue,
- * no. 365g on Jacobsen's sheet, went in the same day at day 65, right after it.
+ * Davidsstjerne i cirkel, and moved every later heart one day on. Superellipser,
+ * a variant of no. 365g on Jacobsen's sheet, went in the same day at day 65, right after it.
  */
 export const PINTEREST_ORDER: readonly string[] = [
 	'classic-3x3', 'juletrae', 'circle', 'gaver', 'balls', 'jul',
@@ -88,7 +88,7 @@ export const PINTEREST_ORDER: readonly string[] = [
 	'stjerneblomst', 'sildeben', 'snowflake', 'ni-ruder', 'hjertepude', 'falke', 'puslespil', 'fire-stjerner', 'permo-sol', 'koelbuer', 'nemt-hjerte',
 	'roserude', 'santa', 'andreaskors', 'hanefod', 'ni-firkanter', 'explosion', 'kronblade', 'flyvendegaes', 'kors-i-ramme', 'mor-og-barn',
 	'origami', 'potteplante', 'nihon', 'drageskael', 'hjerte-i-hjerte-i-hjerte', 'firkant-i-firkant', 'mor-far', 'dagognat', 'hermanngitter',
-	'lilje1', 'tragt', 'hjertekrans', 'sprossevindue', 'davidsstjerne-circ', 'boelgebrud', 'ball', 'glaskuppel',
+	'lilje1', 'tragt', 'hjertekrans', 'superellipser', 'davidsstjerne-circ', 'boelgebrud', 'ball', 'glaskuppel',
 	'lilje2', 'hvirvel', 'david4', 'jul-2026', 'permo-kroge', 'fisk', 'penrose-ring',
 	'permo-draaber', 'tulipan', 'khatam', 'permo-cirkler', 'fiskeskael', 'roed-blomst', 'penrose-stjerner',
 	'boelger', 'blomster-hjerte', 'stjernerogkors', 'fejlternet', 'jul-tern', 'stjernefliser', 'skraa-kryds',

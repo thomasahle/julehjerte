@@ -369,11 +369,11 @@
     },
     "difficulty": "hard"
   },
-  "sprossevindue": {
-    "name": "Sprossevindue",
+  "superellipser": {
+    "name": "Superellipser",
     "names": {
-      "da": "Sprossevindue",
-      "en": "Lattice window"
+      "da": "Superellipser",
+      "en": "Superellipses"
     },
     "difficulty": "medium"
   },

@@ -56,9 +56,9 @@ const RELATED_LIMIT = 6;
  * Hearts that have left the gallery while links to them are still out, and the heart each
  * address goes on to. Kogle left on 2026-10-27, after its Pin was made ($lib/pinterest); the
  * Pin's link now reaches the gallery's pinecone heart. Prerendered, each is a small page
- * that forwards the browser.
+ * that forwards the browser. Sprossevindue was Superellipser's first name, for a day.
  */
-const MOVED_HEARTS: Record<string, string> = { kogle: 'amy-pinecone' };
+const MOVED_HEARTS: Record<string, string> = { kogle: 'amy-pinecone', sprossevindue: 'superellipser' };
 
 const HEART_META = heartMeta as Record<string, HeartMeta>;
 
