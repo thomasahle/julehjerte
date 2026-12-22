@@ -2580,6 +2580,8 @@ function generateAsAsked(request: GeneratorRequest): GeneratorResult {
 	}
 }
 
+/** The size of the heart shown while the largest that can be is looked for (see `generateAtSizeOrSmaller`). */
+const SHOWN_MEANWHILE = .8;
 /** A heart at the size asked for, else above the default size the largest
  * that can be below, of a few sizes and the whole percents just above the
  * largest of them that can (see `generate`). */
@@ -2604,6 +2606,15 @@ function generateAtSizeOrSmaller(request: GeneratorRequest): GeneratorResult {
 	// What follows makes the heart at size after size, and each size that cannot be runs every last resort before it
 	// gives up: minutes, for a star at 100% in the sunburst. A heart had on the way is shown meanwhile (see `progress`).
 	progress(drawnSmaller);
+	// Far above the default size the first smaller one that can be may be minutes away: until then one is shown at
+	// SHOWN_MEANWHILE, which is quickly made. It is only shown: the search below goes as without it, the tries
+	// made once a heart free again.
+	if (scale > .85 + 1e-9 && (drawnSmaller?.scale ?? 0) < SHOWN_MEANWHILE - 1e-9 && making === 1 && progressListener) {
+		const [exactly, tries] = [triedExactly, mirrorTries], sized = { ...request, scale: SHOWN_MEANWHILE };
+		const shown = unlessRefused(() => sunburst ? keepingSpace(() => generateAtSizeOrLastResort(sized)) : generateAtSizeOrLastResort(sized));
+		if (shown) progress({ ...shown, scale: shown.scale ?? SHOWN_MEANWHILE });
+		[triedExactly, mirrorTries] = [exactly, tries];
+	}
 	// A motif that crowds the circle is first made with the crown narrowed at the size asked: `generateTrimmed` makes
 	// it so in the end and keeps that over any smaller size, so where it can be, the sizes below need not be looked
 	// for (a santa hat at 90%: 225 s of which 170 went to sizes then set aside). Where it cannot be, the exact retry

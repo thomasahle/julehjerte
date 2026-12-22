@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { linkOf } from './fixtures/link';
 import { slow } from './slow.test-helpers';
-import { generate, fillSquare, fitCircle } from './generate';
+import { generate, onProgress, fillSquare, fitCircle } from './generate';
 import { cutHooks, cutMeasures, cutTipCounts } from './cutQuality';
 import { generateFittedFigure, mirrorMean, mirrorSymmetric } from './fitted';
 import { generateLayeredFigure } from './layers';
@@ -1335,6 +1335,20 @@ describe('frames from real hearts', () => {
   const { scale, place } = generate({ mode: 'figure', name: 'Bird', contours: mdiBird.contours as Ring[], colors, style: 'strips', scale: .76 });
   expect(scale ?? .76).toBe(.76);
   expect(place).toBeDefined();
+ }, 30000);
+ slow('shows a sunburst at four fifths while the largest size it can have is looked for', () => {
+  // The cat asked 90% ends at 88%, minutes away for a holly: the first good heart must not wait for that.
+  const shown: (number | undefined)[] = [], enough = new Error('shown');
+  onProgress(heart => {
+   shown.push(heart.scale);
+   if (heart.scale === .8) throw enough;
+  });
+  try {
+   expect(() => generate({ mode: 'figure', name: 'Cat', contours: pinCat.contours as Ring[], colors, style: 'sunburst', frame: 'circle', frameSize: 70, gap: 3, scale: .9 })).toThrow(enough);
+  } finally {
+   onProgress();
+  }
+  expect(shown.every(size => size! <= .8)).toBe(true);
  }, 30000);
  it('makes the figure in the checks the same however often it is made', () => {
   // The first heart at the default size left its place behind, and the next
