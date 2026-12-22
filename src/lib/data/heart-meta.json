@@ -400,10 +400,7 @@
       "sharedTemplate": true
     },
     "photo": null,
-    "film": {
-      "v": "36b1ecc5ff",
-      "bytes": 349960
-    }
+    "film": null
   },
   "stjerne-ramme": {
     "name": "Stjerne Ramme",
@@ -1220,6 +1217,34 @@
       "v": "bbcac542ce",
       "bytes": 467888
     }
+  },
+  "kirkevindue": {
+    "name": "Kirkevindue",
+    "names": {
+      "da": "Kirkevindue",
+      "en": "Church window"
+    },
+    "author": "Ukendt",
+    "authorUrl": null,
+    "publisher": "Alt om Hobby",
+    "publisherUrl": null,
+    "source": "https://www.altomhobby.dk/e-bog/Julehjerte-skabeloner.pdf",
+    "date": null,
+    "description": null,
+    "gridSize": {
+      "x": 5,
+      "y": 5
+    },
+    "difficulty": "medium",
+    "symmetry": {
+      "isClassic": false,
+      "curveSymmetry": true,
+      "lobeSymmetry": true,
+      "mirrorSymmetry": true,
+      "sharedTemplate": true
+    },
+    "photo": null,
+    "film": null
   },
   "glaskuppel": {
     "name": "Glaskuppel",

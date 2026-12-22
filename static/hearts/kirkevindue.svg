@@ -1,0 +1,33 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" data-weave-parity="0">
+  <title>Kirkevindue</title>
+  <title xml:lang="da">Kirkevindue</title>
+  <title xml:lang="en">Church window</title>
+  <desc xml:lang="da">En hvid stjerne med fire spidser i midten, fire hvide linser omkring den og små hvide firkanter ved kanten, som et rundbuet kirkevindue i rødt. Fem striber i hver halvdel, og alle klip er buer af cirkler i kun to størrelser. Halvdelene er spejlvendte, så én skabelon dækker begge, og sværhedsgraden er mellem. Klip ind til hver spids fra begge sider, så linserne bliver spidse i enderne. Klippene følger skabelonen hos [Alt om Hobby](https://www.altomhobby.dk/e-bog/Julehjerte-skabeloner.pdf), og mønsteret er i slægt med nr. 365b i [Hjerter til Juletræet](https://papermatrix.wordpress.com/wp-content/uploads/2010/04/ajacobsen.jpg) fra 1924.</desc>
+  <desc xml:lang="en">A white four-pointed star in the middle, four white lenses around it and small white squares at the edge, like a round-arched church window in red. Five strips in each half, and every cut is made of arcs from circles of only two sizes. The halves mirror each other, so one template covers both, and the difficulty is medium. Cut in to each point from both sides, so that the lenses end in sharp points. The cuts follow the template from [Alt om Hobby](https://www.altomhobby.dk/e-bog/Julehjerte-skabeloner.pdf), and the pattern is related to no. 365b in [Hjerter til Juletræet](https://papermatrix.wordpress.com/wp-content/uploads/2010/04/ajacobsen.jpg) from 1924.</desc>
+  <metadata>
+    <rdf:RDF>
+      <cc:Work rdf:about="">
+        <dc:title>Kirkevindue</dc:title>
+        <dc:creator>
+          <cc:Agent>
+            <dc:title>Ukendt</dc:title>
+          </cc:Agent>
+        </dc:creator>
+        <dc:publisher>
+          <cc:Agent>
+            <dc:title>Alt om Hobby</dc:title>
+          </cc:Agent>
+        </dc:publisher>
+        <dc:source>https://www.altomhobby.dk/e-bog/Julehjerte-skabeloner.pdf</dc:source>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <path d="M 0 13.741 C 6.834 13.741 13.528 15.672 19.312 19.312 C 27.451 11.172 38.49 6.6 50 6.6 C 61.51 6.6 72.549 11.172 80.688 19.312 C 86.472 15.672 93.166 13.741 100 13.741" stroke="orange" fill="none"/>
+  <path d="M 0 43.4 C 11.51 43.4 22.549 38.828 30.688 30.688 C 36.472 34.328 43.166 36.259 50 36.259 C 56.834 36.259 63.528 34.328 69.312 30.688 C 77.451 38.828 88.49 43.4 100 43.4" stroke="orange" fill="none"/>
+  <path d="M 0 56.6 C 11.51 56.6 22.549 61.172 30.688 69.312 C 36.472 65.672 43.166 63.741 50 63.741 C 56.834 63.741 63.528 65.672 69.312 69.312 C 77.451 61.172 88.49 56.6 100 56.6" stroke="orange" fill="none"/>
+  <path d="M 0 86.259 C 6.834 86.259 13.528 84.328 19.312 80.688 C 27.451 88.828 38.49 93.4 50 93.4 C 61.51 93.4 72.549 88.828 80.688 80.688 C 86.472 84.328 93.166 86.259 100 86.259" stroke="orange" fill="none"/>
+  <path d="M 13.741 0 C 13.741 6.834 15.672 13.528 19.312 19.312 C 11.172 27.451 6.6 38.49 6.6 50 C 6.6 61.51 11.172 72.549 19.312 80.688 C 15.672 86.472 13.741 93.166 13.741 100" stroke="green" fill="none"/>
+  <path d="M 43.4 0 C 43.4 11.51 38.828 22.549 30.688 30.688 C 34.328 36.472 36.259 43.166 36.259 50 C 36.259 56.834 34.328 63.528 30.688 69.312 C 38.828 77.451 43.4 88.49 43.4 100" stroke="green" fill="none"/>
+  <path d="M 56.6 0 C 56.6 11.51 61.172 22.549 69.312 30.688 C 65.672 36.472 63.741 43.166 63.741 50 C 63.741 56.834 65.672 63.528 69.312 69.312 C 61.172 77.451 56.6 88.49 56.6 100" stroke="green" fill="none"/>
+  <path d="M 86.259 0 C 86.259 6.834 84.328 13.528 80.688 19.312 C 88.828 27.451 93.4 38.49 93.4 50 C 93.4 61.51 88.828 72.549 80.688 80.688 C 84.328 86.472 86.259 93.166 86.259 100" stroke="green" fill="none"/>
+</svg>

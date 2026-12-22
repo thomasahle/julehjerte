@@ -276,6 +276,14 @@
     },
     "difficulty": "hard"
   },
+  "kirkevindue": {
+    "name": "Kirkevindue",
+    "names": {
+      "da": "Kirkevindue",
+      "en": "Church window"
+    },
+    "difficulty": "medium"
+  },
   "glaskuppel": {
     "name": "Glaskuppel",
     "names": {
