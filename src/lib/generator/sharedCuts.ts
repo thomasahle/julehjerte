@@ -35,25 +35,40 @@ function rerouteCuts(source: Edge[], margin: number, selected: Edge[]): Edge[] {
 			top: Math.min(edge.from[1], edge.to[1]) - margin * 1.1,
 			bottom: Math.max(edge.from[1], edge.to[1]) + margin * 1.1
 		}));
+		// The cut that stopped the last segment tried stops most of the next ones too: it is asked first.
+		// Whether a segment is clear does not depend on the order.
+		let stopped = 0;
+		const blocked = (k: number) => {
+			stopped = k;
+			return false;
+		};
 		const clear = (a: Point, b: Point) => {
 			const u = sub(b, a), left = Math.min(a[0], b[0]), right = Math.max(a[0], b[0]),
 				top = Math.min(a[1], b[1]), bottom = Math.max(a[1], b[1]);
-			for (const obstacle of padded) {
+			// A cut with both ends this far to one side of the segment's line (times the segment's length; a
+			// little more than the distance asked for below) neither crosses it nor comes near it.
+			const aside = margin * 1.1 * Math.hypot(u[0], u[1]) * (1 + 1e-9) + 1e-6;
+			for (let k = -1; k < padded.length; k++) {
+				if (k === stopped) continue;
+				const at = k < 0 ? stopped : k, obstacle = padded[at];
+				if (!obstacle) break;
 				// Candidate segments are often much shorter than the original
 				// connection's search box. Disjoint padded boxes cannot cross or
 				// violate the distance test below; retain its exact checks nearby.
 				if (right < obstacle.left || left > obstacle.right || bottom < obstacle.top || top > obstacle.bottom) continue;
-				const e = obstacle.edge;
-				const c = e.from, d = e.to, v = sub(d, c), det = cross(u, v);
+				const e = obstacle.edge, c = e.from, d = e.to,
+					cSide = u[0] * (c[1] - a[1]) - u[1] * (c[0] - a[0]), dSide = u[0] * (d[1] - a[1]) - u[1] * (d[0] - a[0]);
+				if (cSide > aside && dSide > aside || cSide < -aside && dSide < -aside) continue;
+				const v = sub(d, c), det = cross(u, v);
 				if (Math.abs(det) > 1e-7) {
 					const t = cross(sub(c, a), v) / det, s = cross(sub(c, a), u) / det;
-					if (t > 1e-7 && t < 1 - 1e-7 && s >= -1e-7 && s <= 1 + 1e-7) return false;
+					if (t > 1e-7 && t < 1 - 1e-7 && s >= -1e-7 && s <= 1 + 1e-7) return blocked(at);
 				} else if (Math.abs(cross(sub(c, a), u)) < 1e-7) {
 					// Sharing an endpoint is allowed; following another cut is not.
 					const length = dot(u, u);
 					if (length > 1e-14) {
 						const p = dot(sub(c, a), u) / length, q = dot(sub(d, a), u) / length;
-						if (Math.min(1, Math.max(p, q)) - Math.max(0, Math.min(p, q)) > 1e-7) return false;
+						if (Math.min(1, Math.max(p, q)) - Math.max(0, Math.min(p, q)) > 1e-7) return blocked(at);
 					}
 				}
 				const pairs: [Point, Point][] = [
@@ -65,7 +80,7 @@ function rerouteCuts(source: Edge[], margin: number, selected: Edge[]): Edge[] {
 					// The connection must meet its outline. Check that final join
 					// as part of the complete paper path, not as two separate cuts.
 					if ([from, to].some(end => distance(p, end) < margin * 2 && distance(q, end) < margin * 2)) continue;
-					return false;
+					return blocked(at);
 				}
 			}
 			return true;
