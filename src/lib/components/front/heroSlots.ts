@@ -22,13 +22,36 @@ export interface HeroSlot {
 	delay: number;
 }
 
-/** The five slots of the 640x560 desktop block (>= 900px). */
+/** The five slots of the 640x560 desktop block (900 to 1399px). */
 export const HERO_SLOTS_DESKTOP: readonly HeroSlot[] = [
 	{ style: 'left: 230px; top: 0;', size: 96, ribbon: 300, delay: 4.4 },
 	{ style: 'left: 470px; top: 0;', size: 125, ribbon: 240, delay: 3.5 },
 	{ style: 'left: 300px; top: 0;', size: 170, ribbon: 120, delay: 1.4 },
 	{ style: 'left: 40px; top: 0;', size: 220, ribbon: 40, delay: 0 },
 	{ style: 'left: 500px; top: 0;', size: 140, ribbon: 26, delay: 2.6 }
+];
+
+/**
+ * The ten slots of the wide hero (>= 1400px): five on each side of the text,
+ * which stands in the middle. `across` is how far from the edge of the block to
+ * the text the heart's middle hangs, 0 to 1, so the two sides open with the
+ * window; the block's `--side` (Hero.svelte) is that distance.
+ */
+const side = (from: 'left' | 'right', across: number) =>
+	`${from}: calc(50% - var(--text-half) - var(--side) * ${(1 - across).toFixed(3)}); top: 0; ` +
+	`transform: translateX(${from === 'left' ? '-50%' : '50%'}) scale(var(--fit)); transform-origin: 50% 0;`;
+
+export const HERO_SLOTS_WIDE: readonly HeroSlot[] = [
+	{ style: side('right', 0.833), size: 100, ribbon: 310, delay: 4.4 },
+	{ style: side('left', 0.836), size: 104, ribbon: 300, delay: 5.2 },
+	{ style: side('right', 0.272), size: 130, ribbon: 250, delay: 3.5 },
+	{ style: side('left', 0.276), size: 130, ribbon: 250, delay: 0.8 },
+	{ style: side('left', 0.551), size: 205, ribbon: 96, delay: 0 },
+	{ style: side('right', 0.566), size: 200, ribbon: 96, delay: 1.4 },
+	{ style: side('left', 0.882), size: 120, ribbon: 40, delay: 2.1 },
+	{ style: side('right', 0.869), size: 124, ribbon: 36, delay: 2.6 },
+	{ style: side('left', 0.202), size: 120, ribbon: 24, delay: 6.1 },
+	{ style: side('right', 0.195), size: 120, ribbon: 24, delay: 5.6 }
 ];
 
 /** The three slots of the stacked hero (< 900px): left, right, big one centred. */

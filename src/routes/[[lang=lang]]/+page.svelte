@@ -276,6 +276,9 @@
   let heroDesktop = $derived(
     data.heroIds.desktop.map((id, i) => heroHeart(id, data.heroMarkup?.desktop[i])),
   );
+  let heroWide = $derived(
+    data.heroIds.wide.map((id, i) => heroHeart(id, data.heroMarkup?.wide[i])),
+  );
   let heroMobile = $derived(
     data.heroIds.mobile.map((id, i) => heroHeart(id, data.heroMarkup?.mobile[i])),
   );
@@ -364,6 +367,7 @@
   <Hero
     {lang}
     desktop={heroDesktop}
+    wide={heroWide}
     mobile={heroMobile}
     revealed={data.heroMarkup === null}
     onReveal={revealAnchor}

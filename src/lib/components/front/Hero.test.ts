@@ -20,7 +20,7 @@ describe('Hero', () => {
 	it('puts the foot-pinned layers after the hero text', () => {
 		const target = document.createElement('div');
 		document.body.append(target);
-		component = mount(Hero, { target, props: { lang: 'da', desktop: [], mobile: [] } });
+		component = mount(Hero, { target, props: { lang: 'da', desktop: [], wide: [], mobile: [] } });
 		flushSync();
 		const section = target.querySelector('section')!;
 		const order = [...section.children].map((el) => el.getAttribute('class')?.split(' ')[0]);
@@ -30,7 +30,7 @@ describe('Hero', () => {
 	it('puts the scroll hint in flow right after the buttons', () => {
 		const target = document.createElement('div');
 		document.body.append(target);
-		component = mount(Hero, { target, props: { lang: 'da', desktop: [], mobile: [] } });
+		component = mount(Hero, { target, props: { lang: 'da', desktop: [], wide: [], mobile: [] } });
 		flushSync();
 		const hint = target.querySelector('.scroll-hint')!;
 		expect(hint.parentElement?.classList.contains('hero-text')).toBe(true);
@@ -45,7 +45,7 @@ describe('Hero', () => {
 		const intro = (lang: 'da' | 'en') => {
 			const target = document.createElement('div');
 			document.body.append(target);
-			component = mount(Hero, { target, props: { lang, desktop: [], mobile: [] } });
+			component = mount(Hero, { target, props: { lang, desktop: [], wide: [], mobile: [] } });
 			flushSync();
 			const text = target.querySelector('.hero-text p')!.textContent!.replace(/\s+/g, ' ').trim();
 			unmount(component);
@@ -66,7 +66,7 @@ describe('Hero', () => {
 	it('hides the sky decorations behind the text by their place in the drawing', () => {
 		const target = document.createElement('div');
 		document.body.append(target);
-		component = mount(Hero, { target, props: { lang: 'da', desktop: [], mobile: [] } });
+		component = mount(Hero, { target, props: { lang: 'da', desktop: [], wide: [], mobile: [] } });
 		flushSync();
 		const land = target.querySelector('.hero-inner ~ [data-scene-land]')!;
 		expect(land).not.toBeNull();

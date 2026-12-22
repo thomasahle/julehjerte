@@ -30,13 +30,16 @@
 		HERO_SKY_DOTS,
 		HERO_SKY_STARS,
 		HERO_SLOTS_DESKTOP,
-		HERO_SLOTS_MOBILE
+		HERO_SLOTS_MOBILE,
+		HERO_SLOTS_WIDE
 	} from './heroSlots';
 
 	interface Props {
 		lang: Language;
 		/** The prerendered hearts, one per desktop slot, in slot order. */
 		desktop: readonly (HeroHeart | undefined)[];
+		/** The same for the wide hero's ten slots, five on each side of the text. */
+		wide: readonly (HeroHeart | undefined)[];
 		/** The same for the stacked hero's three slots. */
 		mobile: readonly (HeroHeart | undefined)[];
 		/**
@@ -51,7 +54,7 @@
 		onReveal?: (anchorId: string) => string | undefined;
 	}
 
-	let { lang, desktop, mobile, revealed = false, band = 230, onReveal }: Props = $props();
+	let { lang, desktop, wide, mobile, revealed = false, band = 230, onReveal }: Props = $props();
 </script>
 
 <Scene {band}>
@@ -105,6 +108,17 @@
 				slots={HERO_SLOTS_DESKTOP}
 				hearts={desktop}
 				idPrefix="hero-d"
+				{revealed}
+				{onReveal}
+			/>
+		</div>
+
+		<div class="hero-hearts hero-hearts-w">
+			<HeroHearts
+				{lang}
+				slots={HERO_SLOTS_WIDE}
+				hearts={wide}
+				idPrefix="hero-w"
 				{revealed}
 				{onReveal}
 			/>
@@ -198,10 +212,18 @@
 	   Only this page's copy loses them, and only on the desktop layout: below
 	   900 the drawing is a band under the text, and the heart page lays its
 	   panel out elsewhere. Hidden, not moved, so the drawing's box, and with it
-	   the hill line the gallery follows, is the same. */
-	@media (min-width: 900px) {
+	   the hill line the gallery follows, is the same. From 1400px the text
+	   stands in the middle and other ones are behind it. */
+	@media (min-width: 900px) and (max-width: 1399px) {
 		.hero-inner ~ :global([data-scene-land] #stars > use:nth-child(-n + 2)),
 		.hero-inner ~ :global([data-scene-land] #snowflakes > circle:nth-child(-n + 5)) {
+			display: none;
+		}
+	}
+
+	@media (min-width: 1400px) {
+		.hero-inner ~ :global([data-scene-land] #stars > use:is(:nth-child(2), :nth-child(5))),
+		.hero-inner ~ :global([data-scene-land] #snowflakes > circle:nth-child(n + 5):nth-child(-n + 8)) {
 			display: none;
 		}
 	}
@@ -214,8 +236,68 @@
 		height: 560px;
 	}
 
-	.hero-hearts-m {
+	.hero-hearts-m,
+	.hero-hearts-w {
 		display: none;
+	}
+
+	/* On a wide screen the text and the five hearts at the right had the empty
+	   sky between them. Here the text stands in the middle and the hearts hang
+	   on both sides of it. */
+	@media (min-width: 1400px) {
+		.hero-inner {
+			display: block;
+			padding: 0;
+		}
+
+		.hero-text {
+			align-items: center;
+			max-width: 640px;
+			margin: 0 auto;
+			padding-top: 118px;
+			text-align: center;
+		}
+
+		.hero-text h1 {
+			font-size: 58px;
+		}
+
+		.hero-text p {
+			font-size: 18px;
+		}
+
+		.hero-btns {
+			justify-content: center;
+		}
+
+		.hero-hearts-d {
+			display: none;
+		}
+
+		/* Over the whole hero, the text included, so only the hearts themselves
+		   take the pointer. */
+		.hero-hearts-w {
+			--text-half: 320px;
+			/* From the text to the window's edge, but no more than this: on a very
+			   wide screen the hearts stay by the text. */
+			--side: min(50% - var(--text-half), 700px);
+			/* Smaller hearts while the sides are narrow, so they do not crowd. */
+			--fit: 0.84;
+			display: block;
+			position: absolute;
+			inset: 0;
+			pointer-events: none;
+		}
+
+		.hero-hearts-w :global(.slot-link) {
+			pointer-events: auto;
+		}
+	}
+
+	@media (min-width: 1600px) {
+		.hero-hearts-w {
+			--fit: 1;
+		}
 	}
 
 	@media (max-width: 1199px) {

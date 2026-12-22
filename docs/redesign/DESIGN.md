@@ -157,12 +157,15 @@ Both actions stay visible on phones, wrapping when needed.
 Right column: a 640×560 block with five hanging hearts at absolute positions, DOM order as listed so long
 ribbons pass behind shorter hearts: (left 230, size 96, ribbon 300, delay 4.4s), (470, 125, 240, 3.5s),
 (300, 170, 120, 1.4s), (40, 220, 40, 0s), (500, 140, 26, 2.6s).
-Both hero blocks (the five-heart desktop set and the three-heart stacked set) stay in the markup at every
+**From 1400px** (the user, 2026-12-22: the sky between text and hearts was empty at full width) the text stands
+centred, 640 wide, h1 58px, and ten hearts hang on both sides of it, five each (`HERO_SLOTS_WIDE`): their places
+are shares of the distance from the text to the window's edge (at most 700px), and they are 0.84 the size below 1600px.
+All three hero blocks (the wide ten-heart set, the five-heart desktop set and the three-heart stacked set) stay in the markup at every
 width and are switched with `display: none`, deliberately: the server render and the first client render have
-to be identical, so the choice cannot be made from a media-query store. It costs eight prerendered hearts.
+to be identical, so the choice cannot be made from a media-query store. It costs eighteen prerendered hearts.
 
 **Random hearts:** the page is prerendered with the fixed set `nemt-hjerte, snowflake, jul, classic-3x3,
-stjerne`, and a short inline `<script>` emitted straight after the gallery swaps in five distinct random ones
+stjerne`, and a short inline `<script>` emitted straight after the gallery swaps in distinct random ones (every block shows the first of one draw)
 while the page is still parsing (`$lib/front/heroBootstrap`, `front/HeroBootstrap.svelte`). It picks gallery
 cards, clones each card's finished SVG into the slot, renames the clone's clip-path ids, copies the ribbon
 colour and rewrites the slot's `#heart-<id>` link and its label. So it needs no heart data and no app: it
@@ -173,11 +176,11 @@ shift, and no fade: the hearts are there from the first frame that has anything 
 within the set; user-created hearts are not in the HTML, so they are excluded by construction. The load
 function reads the draw back off `html[data-hero-hearts]` so hydration renders the same links.
 
-**Sky behind the text:** from 900 up the front page hides the drawing's first two stars and first five snow
+**Sky behind the text:** from 900 to 1399 the front page hides the drawing's first two stars and first five snow
 dots (`#stars > use:nth-child(-n+2)`, `#snowflakes > circle:nth-child(-n+5)`, Hero.svelte): somewhere between
 900 and 1920px each of them falls inside the text column, and one star sat on the paragraph's words (QA,
 2026-10-18). Hidden, not moved, so the drawing's box and the hill line are unchanged; the heart page and the
-phone band keep them.
+phone band keep them. From 1400, where the text is in the middle, it is stars 2 and 5 and dots 5 to 8.
 
 ### Hero (< 900px)
 Stacked and centred (padding `0 24px 22px`): a hearts block (width 100%, max 420, height 250) with three
@@ -425,10 +428,11 @@ Right column: panel `rgb(255 255 255 / .9)` (it was .55, which let the moon, sta
 "af {author} · {grid} striber" 16px muted; the heart's own description paragraph with the link
 "Se den illustrerede vejledning →" to the guide page 12px under it; two-column block bordered top/bottom by
 `--line`: SVÆRHEDSGRAD (dots + label) and SYMMETRI ("Spejlsymmetri – én skabelon til begge sider" or the
-asymmetric equivalent). Under the panel, flush with its left edge and wrapping when the column narrows, the
-buttons in two rows — first the two ways to get the template: primary "Hent skabelon…" and outline
-"Tegn af fra skærmen" (the tracing mode, docs/redesign/TRACE.md); then outline "Rediger i editor", ghost "Del" (share, existing
-hash-link sharing) — the ghost one on `rgb(255 255 255 / .8)`, since the row crosses the landscape drawing.
+asymmetric equivalent). The buttons are in the panel (the user, 2026-12-22): under a line at its foot the two
+ways to get the template, each with what it takes, primary "Print skabelonen / PDF til printeren" and outline
+"Tegn af skærmen / Uden printer" (the tracing mode, docs/redesign/TRACE.md), then the link to the guide; in its
+top right corner, beside the name, small icon buttons for editing, sharing and the heart's Pin, if it has one.
+On phones (below 600) the buttons are not in the panel: they stand on the landscape as before.
 When the columns stack below 1100 the buttons follow the panel down.
 
 Hent skabelon: the primary button opens one dialog (`DownloadDialog.svelte`, docs/redesign/DOWNLOAD.md) for

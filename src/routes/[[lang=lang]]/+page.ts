@@ -3,9 +3,8 @@ import { browser } from '$app/environment';
 import heartCards from '$lib/data/heart-cards.json';
 import { appHasStarted } from '$lib/hydration';
 import { CLAIM_PRERENDERED, type GalleryHeart } from '$lib/front/galleryHearts';
-import { HERO_HEART_IDS, HERO_HEART_IDS_MOBILE } from '$lib/utils/randomHearts';
+import { HERO_HEART_IDS, HERO_HEART_IDS_MOBILE, HERO_HEART_IDS_WIDE } from '$lib/utils/randomHearts';
 import { HERO_PICKS_ATTRIBUTE, heroBootstrapScript } from '$lib/front/heroBootstrap';
-import { HERO_SLOTS_MOBILE } from '$lib/components/front/heroSlots';
 import { strandBootstrapScript } from '$lib/front/strandBootstrap';
 import {
 	LEVELS,
@@ -52,6 +51,13 @@ const CARDS = heartCards as Record<string, { name: string; names?: HeartNames; d
  *                 exists, so the hearts have to be drawn after all and the
  *                 designs are fetched like before.
  */
+/** The hearts the hero's three layouts are prerendered with. */
+const PRERENDERED_HERO: Record<'desktop' | 'wide' | 'mobile', string[]> = {
+	desktop: [...HERO_HEART_IDS],
+	wide: [...HERO_HEART_IDS_WIDE],
+	mobile: [...HERO_HEART_IDS_MOBILE]
+};
+
 export const load: PageLoad = async ({ params }) => {
 	const indexCategories = CATEGORIES.map(({ id, hearts }) => ({ id, hearts }));
 	const ids = indexCategories.flatMap((category) => category.hearts);
@@ -89,9 +95,10 @@ export const load: PageLoad = async ({ params }) => {
 			hearts,
 			markup,
 			designs: null,
-			heroIds: { desktop: [...HERO_HEART_IDS], mobile: [...HERO_HEART_IDS_MOBILE] },
+			heroIds: PRERENDERED_HERO,
 			heroMarkup: {
 				desktop: HERO_HEART_IDS.map((id, i) => heroSlot(id, `hero-d-${i}-${id}`)),
+				wide: HERO_HEART_IDS_WIDE.map((id, i) => heroSlot(id, `hero-w-${i}-${id}`)),
 				mobile: HERO_HEART_IDS_MOBILE.map((id, i) => heroSlot(id, `hero-m-${i}-${id}`))
 			},
 			// The label still carries its {name} placeholder; the script fills in
@@ -144,7 +151,7 @@ export const load: PageLoad = async ({ params }) => {
 			hearts,
 			markup: null,
 			designs,
-			heroIds: { desktop: [...HERO_HEART_IDS], mobile: [...HERO_HEART_IDS_MOBILE] },
+			heroIds: PRERENDERED_HERO,
 			heroMarkup: null,
 			heroScript: null as string | null,
 			strandScript: null as string | null
@@ -157,7 +164,15 @@ export const load: PageLoad = async ({ params }) => {
 	const picked = (document.documentElement.getAttribute(HERO_PICKS_ATTRIBUTE) ?? '')
 		.split(' ')
 		.filter((id) => id in hearts);
-	const heroDesktopIds = picked.length === HERO_HEART_IDS.length ? picked : [...HERO_HEART_IDS];
+	// Every layout shows the first hearts of the same draw.
+	const heroIds =
+		picked.length === HERO_HEART_IDS_WIDE.length
+			? {
+					desktop: picked.slice(0, HERO_HEART_IDS.length),
+					wide: picked,
+					mobile: picked.slice(0, HERO_HEART_IDS_MOBILE.length)
+				}
+			: PRERENDERED_HERO;
 	const claimed = Object.fromEntries(ids.map((id) => [id, CLAIM_PRERENDERED]));
 
 	return {
@@ -165,15 +180,10 @@ export const load: PageLoad = async ({ params }) => {
 		hearts,
 		markup: claimed,
 		designs: null,
-		heroIds: {
-			desktop: heroDesktopIds,
-			mobile:
-				picked.length === HERO_HEART_IDS.length
-					? picked.slice(0, HERO_SLOTS_MOBILE.length)
-					: [...HERO_HEART_IDS_MOBILE]
-		},
+		heroIds,
 		heroMarkup: {
 			desktop: HERO_HEART_IDS.map(() => CLAIM_PRERENDERED),
+			wide: HERO_HEART_IDS_WIDE.map(() => CLAIM_PRERENDERED),
 			mobile: HERO_HEART_IDS_MOBILE.map(() => CLAIM_PRERENDERED)
 		},
 		heroScript: null as string | null,

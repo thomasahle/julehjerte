@@ -24,5 +24,15 @@ export const HERO_HEART_IDS = [
 	'stjerne'
 ] as const;
 
+/** The ten hearts of the wide hero from 1400px, in DOM order. */
+export const HERO_HEART_IDS_WIDE = [
+	...HERO_HEART_IDS,
+	'gaver',
+	'sun',
+	'ramme',
+	'juletrae',
+	'flower'
+] as const;
+
 /** The three hearts of the stacked hero below 900px, in DOM order. */
 export const HERO_HEART_IDS_MOBILE = ['jul', 'stjerne', 'classic-3x3'] as const;
