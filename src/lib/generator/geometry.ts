@@ -2051,18 +2051,34 @@ export function generateFourPortFigure(
 	return { geometry: compile(edges), edges, artwork };
 }
 
+let pointIds = new WeakMap<Point, number>();
+const coordinateIds = new Map<string, number>();
+/** A point's number, the same for every point there: much shorter to tell a route by than its coordinates. */
+function pointId(p: Point): number {
+	let id = pointIds.get(p);
+	if (id === undefined) {
+		const key = p[0] + ',' + p[1];
+		id = coordinateIds.get(key);
+		if (id === undefined) coordinateIds.set(key, id = coordinateIds.size);
+		pointIds.set(p, id);
+	}
+	return id;
+}
 /** The search's clearance verdicts on routes seen before, by their points
  * and margin, alone and beside another route in its lobe: the candidate
  * constructions of one cell share most of their routes. */
 const routeIds = new Map<string, number>(), aloneVerdicts: boolean[] = [], pairVerdicts = new Map<number, boolean>();
 function usableRoutes(routes: Ring[], margin: number): boolean {
-	if (routeIds.size >= 1 << 15 || pairVerdicts.size >= 1 << 20) {
+	if (routeIds.size >= 1 << 15 || pairVerdicts.size >= 1 << 20 || coordinateIds.size >= 1 << 18) {
+		pointIds = new WeakMap();
+		coordinateIds.clear();
 		routeIds.clear();
 		aloneVerdicts.length = 0;
 		pairVerdicts.clear();
 	}
 	const ids = routes.map((route) => {
-		const key = margin + ';' + route.join(';');
+		let key = margin + ';';
+		for (const p of route) key += pointId(p) + ',';
 		let id = routeIds.get(key);
 		if (id === undefined) routeIds.set(key, id = routeIds.size);
 		return id;

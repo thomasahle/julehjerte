@@ -39,7 +39,18 @@ export function mirrorMean(rings: Ring[], near = .02): Ring[] | undefined {
 	if (!points.length) return;
 	const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
 	const cx = (Math.min(...xs) + Math.max(...xs)) / 2, reach = near * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-	const pair = (p: Point) => points.reduce((best, q) => distance([2 * cx - p[0], p[1]], q) < distance([2 * cx - p[0], p[1]], best) ? q : best);
+	// The first of the points nearest the image. Apart by more than the nearest so far in either coordinate is
+	// farther: the hypotenuse is never shorter.
+	const pair = (p: Point) => {
+		const x = 2 * cx - p[0], y = p[1];
+		let best = points[0], nearest = distance([x, y], best), beyond = nearest * (1 + 1e-9);
+		for (const q of points) {
+			if (Math.abs(x - q[0]) > beyond || Math.abs(y - q[1]) > beyond) continue;
+			const d = distance([x, y], q);
+			if (d < nearest) [best, nearest, beyond] = [q, d, d * (1 + 1e-9)];
+		}
+		return best;
+	};
 	const means: Ring[] = [];
 	for (const ring of rings) {
 		const mean: Ring = [];
