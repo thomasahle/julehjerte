@@ -2514,7 +2514,7 @@ export const translations = {
     // "Om" / "About" page
     aboutTitle: 'About Juleflet.dk',
     aboutPhotoAlt: 'Two people at a table with glossy paper and scissors: one is weaving a Christmas heart, the other looks on, and woven hearts hang on the wall',
-    aboutIntro: 'Hi! My name is Thomas, and Juleflet is my collection of the most beautiful and most creative templates for woven Christmas hearts that I know.',
+    aboutIntro: 'Hi! My name is Thomas, and Juleflet is my collection of the most beautiful and most creative templates for woven Christmas hearts that I know. In English they are also called woven heart baskets, or Danish or Scandinavian heart baskets.',
     aboutWhy: 'Ever since I was a child I have loved weaving Christmas hearts and making my own patterns and motifs. I hope this site will inspire you to do the same!',
     aboutOpenSource: 'The site is open source, and the code is on GitHub under the MIT licence.',
     aboutDesigners: 'Some of the templates I drew myself, while others go back to the 1920s! Others were drawn by Amy Young, Niels Thygesen, Torben Ægidius Mogensen, Gerth Stølting Brodal, Bjørn Friese and many more! If you have made a beautiful heart that you would like to share with others, I will gladly put it up!',
