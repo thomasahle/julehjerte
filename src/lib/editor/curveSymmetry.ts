@@ -7,10 +7,12 @@
  * editor's coordinates, and `anti` chooses the turned symmetry over the mirrored one.
  */
 import type { Finger, LobeId, Vec } from '$lib/types/heart';
+import type { SymmetryMode } from '$lib/paint/symmetry';
 import { clamp } from '$lib/utils/math';
 import type { OverlapRect } from '$lib/utils/overlapRect';
 import { cloneSegments, reverseSegments, updateFingerSegments, type BezierSegment } from '$lib/geometry/bezierSegments';
-import { dot, midpoint, normalize, perp, vecAdd, vecLerp, vecScale, vecSub } from '$lib/geometry/vec';
+import { vecAdd, vecLerp, vecSub } from '$lib/geometry/vec';
+import { pointReflectAcrossMidpoint, reflectAcrossChordBisector } from '$lib/utils/symmetry';
 
 export type { OverlapRect };
 
@@ -89,23 +91,6 @@ export function applyDeltaToAnchorsInSegments(
 	}
 
 	return segments;
-}
-
-/** `p` mirrored in the line through the middle of the chord p0–p3, at right angles to it. */
-export function reflectAcrossChordBisector(p0: Vec, p3: Vec, p: Vec): Vec {
-	const mid = midpoint(p0, p3);
-	const u = normalize(vecSub(p3, p0));
-	const v = perp(u);
-	const r = vecSub(p, mid);
-	const uComp = dot(r, u);
-	const vComp = dot(r, v);
-	const mirrored = vecAdd(vecScale(u, -uComp), vecScale(v, vComp));
-	return vecAdd(mid, mirrored);
-}
-
-/** `p` turned half way round the middle of the chord p0–p3. */
-export function pointReflectAcrossMidpoint(p0: Vec, p3: Vec, p: Vec): Vec {
-	return { x: p0.x + p3.x - p.x, y: p0.y + p3.y - p.y };
 }
 
 /** Where the cut's own symmetry puts `p`: mirrored (`anti` false) or turned (`anti` true). */
@@ -312,6 +297,34 @@ export function mirrorPointWithinLobe(rect: OverlapRect, lobe: LobeId, p: Vec, a
 	if (anti) return { x: 2 * cx - p.x, y: 2 * cy - p.y };
 	if (lobe === 'left') return { x: p.x, y: 2 * cy - p.y };
 	return { x: 2 * cx - p.x, y: p.y };
+}
+
+/** An image of a cut: the cut number `index` of `lobe`, each point `map`'s of the cut's own; `reversed` where it runs the other way. */
+export type CutImage = { lobe: LobeId; index: number; map: (p: Vec) => Vec; reversed: boolean };
+
+/**
+ * The cuts that follow cut number `index` of `lobe`, by the symmetry of a lobe's cuts and that of the two
+ * lobes, alone and together. A lobe's cuts are numbered 0 to `last`, the same in both lobes where
+ * `betweenLobes` is on. The middle cut is its own image within its lobe, and left as it is drawn.
+ */
+export function cutImages(rect: OverlapRect, lobe: LobeId, index: number, last: number, withinLobe: SymmetryMode, betweenLobes: SymmetryMode): CutImage[] {
+	const images: CutImage[] = [];
+	if (withinLobe !== 'off' && last - index !== index) {
+		const anti = withinLobe === 'anti';
+		images.push({ lobe, index: last - index, map: (p) => mirrorPointWithinLobe(rect, lobe, p, anti), reversed: anti });
+	}
+	if (betweenLobes === 'off') return images;
+	const anti = betweenLobes === 'anti';
+	const itself: CutImage = { lobe, index, map: (p) => p, reversed: false };
+	return [
+		...images,
+		...[itself, ...images].map((image) => ({
+			lobe: oppositeLobe(lobe),
+			index: anti ? last - image.index : image.index,
+			map: (p: Vec) => swapPointBetweenLobes(rect, image.map(p), anti),
+			reversed: image.reversed !== anti
+		}))
+	];
 }
 
 /** A copy of `source` with every point sent through `mapPoint`, as the cut `targetId` of `targetLobe`; its ends are put on that lobe's edges. */

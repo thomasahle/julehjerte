@@ -65,7 +65,8 @@
 	import { createDefaultFingers } from '$lib/editor/defaultCuts';
 	import { inferGridSizeFromFingers, normalizeGridSize } from '$lib/editor/gridSize';
 	import { isEditableTarget, keysForCanvas } from '$lib/editor/input';
-	import { getAnchorPositions, oppositeLobe } from '$lib/editor/curveSymmetry';
+	import { getAnchorPositions } from '$lib/editor/curveSymmetry';
+	import type { SymmetryMode } from '$lib/paint/symmetry';
 	import { emptyHistory, recorded, redone, undone, type History } from '$lib/editor/history';
 	import { boundaryCurveCount, boundaryIndexFromId, idForBoundary, lobePrefix } from '$lib/editor/cutIds';
 	import {
@@ -88,7 +89,7 @@
 	import { findFingersWithIssues } from '$lib/editor/curveIssues';
 	import { nearestAllowed, type Slide } from '$lib/editor/dragSearch';
 	import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
-	import { snapAnchorTarget, snapOppositeRadiusPx, type AnchorImages } from '$lib/editor/snapOpposite';
+	import { snapAnchorTarget, snapOppositeRadiusPx } from '$lib/editor/snapOpposite';
 	import { toggleNumberInList } from '$lib/editor/selection';
 	import { EditorView, type ViewBoxRect } from '$lib/editor/view.svelte';
 	import { DEFAULT_COLORS, type HeartColors } from '$lib/stores/colors';
@@ -175,7 +176,6 @@
 	let fingers = $state.raw<Finger[]>([]);
 	let didInit = false;
 
-	type SymmetryMode = 'off' | 'sym' | 'anti';
 
 	let showCurves = $state(true);
 	/** The Escher tab's "Vis felter": the grid of cells the tile is laid out in, and the tile's own cell, over the heart. */
@@ -219,10 +219,6 @@
 
 	let symmetryWithinCurve = $derived(withinCurveMode !== 'off');
 	let antiWithinCurve = $derived(withinCurveMode === 'anti');
-	let symmetryWithinLobe = $derived(withinLobeMode !== 'off');
-	let antiWithinLobe = $derived(withinLobeMode === 'anti');
-	let symmetryBetweenLobes = $derived(betweenLobesMode !== 'off');
-	let antiBetweenLobes = $derived(betweenLobesMode === 'anti');
 
 	type CurveHit = { fingerId: string; segmentIndex: number; t: number };
 	type DragTarget =
@@ -455,35 +451,35 @@
 		return sym.projectEndpoint(getOverlapRect(size), finger, point, pointKey);
 	}
 
-	/**
-	 * The images in the other lobe that follow a cut's inner node, as `deriveSymmetryOverrides` makes them:
-	 * the cut's own mate, its lobe's other cut and the other lobe, each symmetry that is on, together.
-	 */
-	function followingImages(finger: Finger, anchorIdx: number): AnchorImages | undefined {
-		if (!symmetryBetweenLobes || !canSymmetryBetweenLobes()) return undefined;
-		const { segments, lobe } = finger;
-		const idx = boundaryIndexFromId(finger.id);
-		const same = (p: Vec) => p;
-		const mate = (p: Vec) => sym.withinCurveMatePoint(segments, p, antiWithinCurve);
-		const mirrored = (p: Vec) => mirrorPointWithinLobeWithMode(lobe, p, antiWithinLobe);
-		const inLobe = symmetryWithinLobe && mirrorBoundaryIndex(lobe, idx) !== idx ? [same, mirrored] : [same];
-		const inCut = symmetryWithinCurve ? [same, mate] : [same];
-		return {
-			from: segments[anchorIdx]!.p0,
-			maps: inLobe.flatMap((l) => inCut.map((c) => (p: Vec) => swapPointBetweenLobesWithMode(l(c(p)), antiBetweenLobes))),
-			own: symmetryWithinCurve && anchorIdx * 2 === segments.length ? mate : undefined
-		};
+	/** The cuts that follow `finger` by the rows that are on (`sym.cutImages`), each with its id. */
+	function imagesOf(finger: Finger): (sym.CutImage & { id: string })[] {
+		const last = boundaryCurveCountForLobe(finger.lobe) - 1;
+		const between = canSymmetryBetweenLobes() ? betweenLobesMode : 'off';
+		return sym
+			.cutImages(getOverlapRect(), finger.lobe, boundaryIndexFromId(finger.id), last, withinLobeMode, between)
+			.map((image) => ({ ...image, id: idForBoundary(image.lobe, image.index) }));
 	}
 
-	// Where a node of `lobe` dragged to `pos` snaps, or null: an anchor of the other lobe, or, for an inner
-	// node, the point where it meets an image of its own (`snapAnchorTarget`). Positions are the editor's
-	// internal coordinates, the same system drag positions are in.
-	// (A curve's end snapped to its image is put back on its own edge: at the corner, where they meet.)
-	function snapTargetForAnchor(lobe: LobeId, pos: Vec, images?: AnchorImages): Vec | null {
+	// Where node `anchorIdx` of a cut dragged to `pos` snaps, or null: a node of the other lobe, or where an
+	// inner node meets an image of its own (`snapAnchorTarget`). Positions are the editor's internal
+	// coordinates, the same system drag positions are in.
+	function snapTargetForAnchor(finger: Finger, anchorIdx: number, pos: Vec): Vec | null {
 		// The Escher tab places the points the lobes share itself: the crossings.
 		if (!snapToOpposite || patternTile) return null;
-		const { width, height } = getOverlapRect();
-		return snapAnchorTarget(fingers, lobe, pos, snapOppositeRadiusPx({ width, height }), images);
+		const radius = snapOppositeRadiusPx(getOverlapRect(), curveUiScale);
+		const { segments, lobe } = finger;
+		const mateIdx = segments.length - anchorIdx;
+		// (A curve's end snapped to its image is put back on its own edge: at the corner, where they meet.)
+		if (anchorIdx === 0 || mateIdx === 0) return snapAnchorTarget(fingers, lobe, pos, radius);
+		const mate = symmetryWithinCurve ? (p: Vec) => sym.withinCurveMatePoint(segments, p, antiWithinCurve) : undefined;
+		const images = imagesOf(finger)
+			.filter((image) => image.lobe !== lobe)
+			.flatMap(({ id, map, reversed }) => {
+				const [here, there] = reversed ? [mateIdx, anchorIdx] : [anchorIdx, mateIdx];
+				const image = { fingerId: id, anchor: here, map };
+				return mate && here !== there ? [image, { fingerId: id, anchor: there, map: (p: Vec) => map(mate(p)) }] : [image];
+			});
+		return snapAnchorTarget(fingers, lobe, pos, radius, images, mateIdx === anchorIdx ? mate : undefined);
 	}
 
 	// Snap a curve endpoint after it has been projected onto its edge: the snap target is
@@ -493,7 +489,7 @@
 		if (!n || (anchorIdx !== 0 && anchorIdx !== n)) return;
 		const key = anchorIdx === 0 ? 'p0' : 'p3';
 		const current = anchorIdx === 0 ? segments[0]!.p0 : segments[n - 1]!.p3;
-		const target = snapTargetForAnchor(finger.lobe, current);
+		const target = snapTargetForAnchor(finger, anchorIdx, current);
 		if (!target) return;
 		const projected = projectEndpoint(finger, target, key);
 		applyDeltaToAnchorsInSegments(finger, segments, [anchorIdx], vecSub(projected, current));
@@ -515,32 +511,12 @@
 		return sym.applyWithinCurveSymmetry(getOverlapRect(), finger, antiWithinCurve, segmentIndex, driver);
 	}
 
-	function swapPointBetweenLobesWithMode(p: Vec, anti = false): Vec {
-		return sym.swapPointBetweenLobes(getOverlapRect(), p, anti);
-	}
-
-	function mirrorPointWithinLobeWithMode(lobe: LobeId, p: Vec, anti = false): Vec {
-		return sym.mirrorPointWithinLobe(getOverlapRect(), lobe, p, anti);
-	}
-
-	function mapFinger(source: Finger, targetId: string, targetLobe: LobeId, mapPoint: (p: Vec) => Vec, reverseDirection = false): Finger {
-		return sym.mapFinger(getOverlapRect(), source, targetId, targetLobe, mapPoint, reverseDirection);
-	}
-
 	function canSymmetryBetweenLobes() {
 		return gridSize.x === gridSize.y;
 	}
 
 	function boundaryCurveCountForLobe(lobe: LobeId) {
 		return boundaryCurveCount(gridSize, lobe);
-	}
-
-	function mirrorBoundaryIndex(lobe: LobeId, boundaryIdx: number) {
-		return boundaryCurveCountForLobe(lobe) - 1 - boundaryIdx;
-	}
-
-	function mateBoundaryIndexBetweenLobes(lobe: LobeId, boundaryIdx: number) {
-		return antiBetweenLobes ? mirrorBoundaryIndex(lobe, boundaryIdx) : boundaryIdx;
 	}
 
 	/**
@@ -905,55 +881,9 @@
 		const overrides = new Map<string, Finger>();
 		overrides.set(primary.id, primary);
 
-		const idx = boundaryIndexFromId(primary.id);
-		const internal = boundaryCurveCountForLobe(primary.lobe);
-		if (idx < 0 || idx >= internal) return overrides;
-		const mirrorIdx = mirrorBoundaryIndex(primary.lobe, idx);
-
-		if (symmetryWithinLobe && mirrorIdx !== idx && mirrorIdx >= 0 && mirrorIdx < internal) {
-			const mirrorId = idForBoundary(primary.lobe, mirrorIdx);
-			const existing = getFingerById(mirrorId);
-			if (existing) {
-				overrides.set(
-					mirrorId,
-					mapFinger(primary, mirrorId, primary.lobe, (p) => mirrorPointWithinLobeWithMode(primary.lobe, p, antiWithinLobe), antiWithinLobe)
-				);
-			}
+		for (const { id, lobe, map, reversed } of imagesOf(primary)) {
+			if (getFingerById(id)) overrides.set(id, sym.mapFinger(getOverlapRect(), primary, id, lobe, map, reversed));
 		}
-
-		if (symmetryBetweenLobes && canSymmetryBetweenLobes()) {
-			const otherLobe = oppositeLobe(primary.lobe);
-			const otherId = idForBoundary(otherLobe, mateBoundaryIndexBetweenLobes(primary.lobe, idx));
-			const otherExisting = getFingerById(otherId);
-			if (otherExisting) {
-				overrides.set(
-					otherId,
-					mapFinger(primary, otherId, otherLobe, (p) => swapPointBetweenLobesWithMode(p, antiBetweenLobes), antiBetweenLobes)
-				);
-			}
-
-			if (symmetryWithinLobe && mirrorIdx !== idx && mirrorIdx >= 0 && mirrorIdx < internal) {
-				const otherMirrorId = idForBoundary(otherLobe, mateBoundaryIndexBetweenLobes(primary.lobe, mirrorIdx));
-				const otherMirrorExisting = getFingerById(otherMirrorId);
-				if (otherMirrorExisting) {
-					overrides.set(
-						otherMirrorId,
-						mapFinger(
-							primary,
-							otherMirrorId,
-							otherLobe,
-							(p) =>
-								swapPointBetweenLobesWithMode(
-									mirrorPointWithinLobeWithMode(primary.lobe, p, antiWithinLobe),
-									antiBetweenLobes
-								),
-							antiWithinLobe !== antiBetweenLobes
-						)
-					);
-				}
-			}
-		}
-
 		return overrides;
 	}
 
@@ -2318,7 +2248,7 @@
 					const n = segs?.length ?? 0;
 					if (finger && segs && anchorIdx > 0 && anchorIdx < n) {
 						const raw = vecAdd(p, offset);
-						const desired = snapTargetForAnchor(finger.lobe, raw, followingImages(finger, anchorIdx)) ?? raw;
+						const desired = snapTargetForAnchor(finger, anchorIdx, raw) ?? raw;
 						const tile = patternTile;
 						const ok = updateSegmentControlPoint(dragTarget.fingerId, anchorIdx, 'junction', desired);
 						if (!ok) return;
@@ -2552,61 +2482,25 @@
 			} else if (initialEscherTab) openSymmetryTab('escher');
 		});
 
-	/** Every cut as the rows now make it: one side of each pair copied onto the other. */
+	/**
+	 * Every cut as the rows now make it: of the cuts that are images of each other, the first (the left
+	 * lobe's, of the upper cuts; in the right lobe the leftmost) copied onto the others.
+	 */
 	function symmetricFingers(): Finger[] {
-		let updated = fingers.map(cloneFinger);
-
-		if (symmetryWithinCurve) {
-			updated = updated.map((f) => applyWithinCurveSymmetry(f));
-		}
-
-		if (symmetryBetweenLobes) {
-			if (!canSymmetryBetweenLobes()) {
-				betweenLobesMode = 'off';
-			} else {
-				const leftFingers = updated.filter((f) => f.lobe === 'left');
-				for (const leftFinger of leftFingers) {
-					const idx = boundaryIndexFromId(leftFinger.id);
-					const rightId = idForBoundary('right', mateBoundaryIndexBetweenLobes('left', idx));
-					const rightIdx = updated.findIndex((f) => f.id === rightId);
-					if (rightIdx >= 0) {
-						updated[rightIdx] = mapFinger(
-							leftFinger,
-							rightId,
-							'right',
-							(p) => swapPointBetweenLobesWithMode(p, antiBetweenLobes),
-							antiBetweenLobes
-						);
-					}
+		const updated = new Map(fingers.map((f) => [f.id, symmetryWithinCurve ? applyWithinCurveSymmetry(f) : cloneFinger(f)]));
+		const copied = new Set<string>();
+		for (const lobe of ['left', 'right'] as const) {
+			for (let i = 0; i < boundaryCurveCountForLobe(lobe); i++) {
+				const source = updated.get(idForBoundary(lobe, i));
+				if (!source || copied.has(source.id)) continue;
+				for (const { id, lobe: to, map, reversed } of imagesOf(source)) {
+					if (!updated.has(id)) continue;
+					updated.set(id, sym.mapFinger(getOverlapRect(), source, id, to, map, reversed));
+					copied.add(id);
 				}
 			}
 		}
-
-		if (symmetryWithinLobe) {
-			for (const lobe of ['left', 'right'] as const) {
-				const internal = boundaryCurveCountForLobe(lobe);
-				const lobeFingers = updated.filter((f) => f.lobe === lobe);
-				for (const finger of lobeFingers) {
-					const idx = boundaryIndexFromId(finger.id);
-					const mirrorIdx = mirrorBoundaryIndex(lobe, idx);
-					if (mirrorIdx > idx && mirrorIdx >= 0 && mirrorIdx < internal) {
-						const mirrorId = idForBoundary(lobe, mirrorIdx);
-						const mirrorArrayIdx = updated.findIndex((f) => f.id === mirrorId);
-						if (mirrorArrayIdx >= 0) {
-							updated[mirrorArrayIdx] = mapFinger(
-								finger,
-								mirrorId,
-								lobe,
-								(p) => mirrorPointWithinLobeWithMode(lobe, p, antiWithinLobe),
-								antiWithinLobe
-							);
-						}
-					}
-				}
-			}
-		}
-
-		return updated;
+		return fingers.map((f) => updated.get(f.id)!);
 	}
 
 	/**
@@ -2619,7 +2513,7 @@
 		const oldSymmetry = { withinCurveMode, withinLobeMode, betweenLobesMode };
 		withinCurveMode = next.curve;
 		withinLobeMode = next.lobe;
-		betweenLobesMode = next.lobes;
+		betweenLobesMode = canSymmetryBetweenLobes() ? next.lobes : 'off';
 		const shouldApply =
 			(withinCurveMode !== 'off' && withinCurveMode !== oldSymmetry.withinCurveMode) ||
 			(withinLobeMode !== 'off' && withinLobeMode !== oldSymmetry.withinLobeMode) ||

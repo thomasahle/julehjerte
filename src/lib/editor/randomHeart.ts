@@ -25,6 +25,7 @@
  * strip), ids `L-0`…`L-n` and `R-0`…`R-m` with the outer edges straight, as `createDefaultFingers` makes
  * them.
  */
+import type { SymmetryMode } from '$lib/paint/symmetry';
 import { CENTER, STRIP_WIDTH } from '$lib/constants';
 import { findFingersWithIssues, intersectionMarginPx } from '$lib/editor/curveIssues';
 import { gridClearanceScale } from '$lib/geometry/clearance';
@@ -33,7 +34,6 @@ import { halvesCrossCleanly, MIN_PIECE, smallestPiece, weavesWell } from '$lib/e
 import type { BezierSegment } from '$lib/geometry/bezierSegments';
 import type { Finger, GridSize, NodeType, Vec } from '$lib/types/heart';
 
-export type SymmetryMode = 'off' | 'sym' | 'anti';
 
 export interface RandomSymmetry {
 	withinCurveMode: SymmetryMode;

@@ -9,6 +9,8 @@ import { fitLines } from '$lib/pattern/tiling';
 import { ruleStart } from '$lib/pattern/starts';
 import { dragTile, restartedTile, savedPattern, startPanDrag, tileFingers, tileGrid, turnedTile, weaveParityOf } from '$lib/pattern/escherTab';
 import { getCenteredRectParams } from '$lib/utils/overlapRect';
+import { createDefaultFingers } from '$lib/editor/defaultCuts';
+import { cutImages } from '$lib/editor/curveSymmetry';
 import { parseHeartFromSVG } from '$lib/utils/svgImport';
 import starSvg from '../../../static/hearts/stjerne.svg?raw';
 import { knobTile } from '$lib/pattern/examples.test-helpers';
@@ -756,6 +758,80 @@ describe('snapping to the other lobe', () => {
 		}
 		send(h.svg, 'pointerup', start);
 	});
+});
+
+/** Press a segment of one of the three symmetry rows. */
+function setRow(h: ReturnType<typeof render>, row: string, mode: 'Mirrored' | 'Turned') {
+	h.target.querySelector<HTMLButtonElement>(`[aria-label="${row}"] [title^="${mode}"]`)!.click();
+	flushSync();
+}
+const IN_LOBE = 'Symmetry of the curves in each lobe', BETWEEN = 'Symmetry between the two lobes';
+
+describe('several symmetries at once', () => {
+	/** A 3 × 3 heart, every cut bent its own way. */
+	const bent = () => createDefaultFingers({ x: 3, y: 3 }).map((f, i) => {
+		if (/-[03]$/.test(f.id)) return f;
+		const seg = structuredClone(f.segments[0]!), k = f.lobe === 'left' ? 'y' : 'x';
+		seg.p1[k] += 5 + i * 2;
+		seg.p2[k] -= 4 + i;
+		return { ...f, segments: [seg] };
+	});
+
+	it.each((['Mirrored', 'Turned'] as const).flatMap((lobes) => (['Mirrored', 'Turned'] as const).map((lobe) => ({ lobes, lobe }))))(
+		'all hold, whichever row is turned on first: lobes $lobes, curves of a lobe $lobe', ({ lobes, lobe }) => {
+			const made = [[BETWEEN, IN_LOBE], [IN_LOBE, BETWEEN]].map((order) => {
+				const h = render({ initialFingers: bent(), initialGridSize: { x: 3, y: 3 } });
+				for (const row of order) setRow(h, row, row === BETWEEN ? lobes : lobe);
+				return h.fingers;
+			});
+			for (const fingers of made) {
+				// each cut's image by each row is a cut of the heart
+				const rect = getCenteredRectParams({ x: 3, y: 3 });
+				for (const f of fingers) {
+					const index = Number(f.id.slice(2));
+					for (const image of cutImages(rect, f.lobe, index, 3, lobe === 'Turned' ? 'anti' : 'sym', lobes === 'Turned' ? 'anti' : 'sym')) {
+						const other = fingers.find((g) => g.id === `${image.lobe === 'left' ? 'L' : 'R'}-${image.index}`)!;
+						const { p1 } = image.reversed ? { p1: other.segments[0]!.p2 } : other.segments[0]!;
+						const at = image.map(f.segments[0]!.p1);
+						expect(Math.hypot(at.x - p1.x, at.y - p1.y)).toBeLessThan(1e-6);
+					}
+				}
+			}
+			const at = (fingers: Finger[]) => fingers.flatMap((f) => Object.values(f.segments[0]!).flatMap((p) => [p.x, p.y]));
+			at(made[0]!).forEach((v, i) => expect(v).toBeCloseTo(at(made[1]!)[i]!, 6));
+		});
+
+	const modes = [null, 'Mirrored', 'Turned'] as const;
+	it.each(modes.flatMap((cut) => modes.flatMap((lobe) => modes.slice(1).map((lobes) => ({ cut, lobe, lobes })))))(
+		'a snapping node stays put while the pointer does: curve $cut, lobe $lobe, lobes $lobes', ({ cut, lobe, lobes }) => {
+			const h = render();
+			if (cut) setRow(h, 'Symmetry of each curve', cut);
+			if (lobe) setRow(h, IN_LOBE, lobe);
+			setRow(h, BETWEEN, lobes!);
+			h.target.querySelector<HTMLInputElement>('label[title^="A point you drag lands"] input')!.click();
+			flushSync();
+			const at = bezierAt(h.fingers.find((f) => f.id === 'L-1')!.segments[0]!, 0.3);
+			for (let i = 0; i < 2; i++) {
+				send(h.path('L-1'), 'pointerdown', at);
+				send(h.svg, 'pointerup', at);
+			}
+			const nodes = () => h.fingers.find((f) => f.id === 'L-1')!.segments.slice(1).map((s) => s.p0);
+			const off = nodes().map((p) => Math.hypot(p.x - at.x, p.y - at.y)), index = off.indexOf(Math.min(...off));
+			const start = nodes()[index]!;
+			send(h.handles()[index + 1]!, 'pointerdown', start);
+			const { left, top, width } = getCenteredRectParams(h.gridSize);
+			// along both diagonals, where images are met, a little off them, and past the centre
+			for (const u of [0.25, 0.32, 0.4, 0.45]) for (const p of [{ x: u, y: u + 0.02 }, { x: 1 - u, y: u - 0.02 }, { x: 0.5, y: u }]) {
+				const pointer = { x: left + p.x * width, y: top + p.y * width };
+				send(h.svg, 'pointermove', pointer);
+				const once = nodes()[index]!;
+				for (let i = 0; i < 3; i++) {
+					send(h.svg, 'pointermove', pointer);
+					expect(Math.hypot(nodes()[index]!.x - once.x, nodes()[index]!.y - once.y)).toBeLessThan(0.1);
+				}
+			}
+			send(h.svg, 'pointerup', start);
+		});
 });
 
 describe('the route', () => {

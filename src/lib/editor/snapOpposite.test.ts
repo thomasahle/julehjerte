@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { Finger, Vec } from '$lib/types/heart';
 import { getCenteredRectParams } from '$lib/utils/overlapRect';
-import { SNAP_OPPOSITE_UNITS, findNearestOppositeAnchor, lobeAnchors, snapAnchorTarget, snapOppositeRadiusPx } from './snapOpposite';
+import { SNAP_OPPOSITE_SCREEN_PX, SNAP_OPPOSITE_UNITS, snapAnchorTarget, snapOppositeRadiusPx } from './snapOpposite';
 
 // 3x3 heart: overlap square 225 px at (187.5, 187.5); one heart unit is 2.25 px.
 const rect = getCenteredRectParams({ x: 3, y: 3 });
-const radius = snapOppositeRadiusPx(rect);
+const radius = snapOppositeRadiusPx(rect, 1);
 
 function twoSegmentLeft(id: string, y: number, junction: Vec): Finger {
 	const p0: Vec = { x: rect.right, y };
@@ -45,64 +45,57 @@ describe('snapOppositeRadiusPx', () => {
 	it('is 12 heart units', () => {
 		expect(SNAP_OPPOSITE_UNITS).toBe(12);
 		expect(radius).toBeCloseTo(27, 6);
-		expect(snapOppositeRadiusPx(getCenteredRectParams({ x: 8, y: 8 }))).toBeCloseTo(72, 6);
+		expect(snapOppositeRadiusPx(getCenteredRectParams({ x: 8, y: 8 }), 2)).toBeCloseTo(72, 6);
+	});
+
+	it('is no more than 40 pixels of the screen, zoomed in', () => {
+		expect(SNAP_OPPOSITE_SCREEN_PX).toBe(40);
+		expect(snapOppositeRadiusPx(rect, 0.1)).toBeCloseTo(4, 6);
 	});
 });
 
-describe('lobeAnchors', () => {
-	it('lists every segment start and end point of one lobe', () => {
-		const anchors = lobeAnchors(fingers, 'right');
-		// Two right curves with two segments each: p0, junction, p3 for both.
-		expect(anchors).toHaveLength(6);
-		expect(anchors).toContainEqual({ x: 262.5, y: rect.bottom });
-		expect(anchors).toContainEqual(rightJunction);
-		expect(anchors).toContainEqual({ x: 262.5, y: rect.top });
-		expect(anchors).not.toContainEqual(leftJunction);
-	});
-});
-
-describe('findNearestOppositeAnchor', () => {
+describe('snapAnchorTarget without symmetries', () => {
 	it('returns the nearest anchor of the other lobe within the radius', () => {
 		// 4 px from the right-lobe junction; the left-lobe junction is closer but in the same lobe.
 		const pos: Vec = { x: 302, y: 261 };
-		expect(findNearestOppositeAnchor(fingers, 'left', pos, radius)).toEqual(rightJunction);
+		expect(snapAnchorTarget(fingers, 'left', pos, radius)).toEqual(rightJunction);
 	});
 
 	it('ignores anchors of the dragged curve\'s own lobe', () => {
 		const pos: Vec = { x: 300.5, y: 260.5 };
-		const hit = findNearestOppositeAnchor(fingers, 'left', pos, radius);
+		const hit = snapAnchorTarget(fingers, 'left', pos, radius);
 		expect(hit).toEqual(rightJunction);
 		expect(hit).not.toEqual(leftJunction);
 		// From the right lobe's point of view the left junction is the target.
-		expect(findNearestOppositeAnchor(fingers, 'right', pos, radius)).toEqual(leftJunction);
+		expect(snapAnchorTarget(fingers, 'right', pos, radius)).toEqual(leftJunction);
 	});
 
 	it('returns null when nothing is within the radius', () => {
-		expect(findNearestOppositeAnchor(fingers, 'left', { x: 250, y: 300 }, radius)).toBeNull();
-		expect(findNearestOppositeAnchor(fingers, 'left', { x: 302, y: 261 }, 1)).toBeNull();
-		expect(findNearestOppositeAnchor([], 'left', { x: 302, y: 261 }, radius)).toBeNull();
+		expect(snapAnchorTarget(fingers, 'left', { x: 250, y: 300 }, radius)).toBeNull();
+		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, 1)).toBeNull();
+		expect(snapAnchorTarget([], 'left', { x: 302, y: 261 }, radius)).toBeNull();
 	});
 
 	it('snaps to curve end points on the edges too', () => {
 		const pos: Vec = { x: 264, y: rect.bottom - 3 };
-		expect(findNearestOppositeAnchor(fingers, 'left', pos, radius)).toEqual({ x: 262.5, y: rect.bottom });
+		expect(snapAnchorTarget(fingers, 'left', pos, radius)).toEqual({ x: 262.5, y: rect.bottom });
 	});
 
 	it('returns a copy, not the finger\'s own point object', () => {
-		const hit = findNearestOppositeAnchor(fingers, 'left', rightJunction, radius);
+		const hit = snapAnchorTarget(fingers, 'left', rightJunction, radius);
 		expect(hit).toEqual(rightJunction);
 		expect(hit).not.toBe(rightJunction);
 	});
 });
 
-describe('snapAnchorTarget', () => {
+describe('snapAnchorTarget with images that follow the anchor', () => {
 	// The lobes mirrored across the square's diagonal through (rect.left, rect.top).
 	const mirror = (p: Vec): Vec => ({ x: rect.left + (p.y - rect.top), y: rect.top + (p.x - rect.left) });
 
 	it('meets its own image halfway, on the diagonal, rather than trading places with it', () => {
 		// Dragged a few pixels off the diagonal its image is as far the other way: they meet between.
 		const pos: Vec = { x: 250, y: 256 };
-		const target = snapAnchorTarget(fingers, 'left', pos, radius, { from: { x: 240, y: 280 }, maps: [mirror] })!;
+		const target = snapAnchorTarget(fingers, 'left', pos, radius, [{ fingerId: 'R-2', anchor: 1, map: mirror }])!;
 		expect(target.x).toBeCloseTo(253);
 		expect(target.y).toBeCloseTo(253);
 		expect(mirror(target).x).toBeCloseTo(target.x);
@@ -110,15 +103,14 @@ describe('snapAnchorTarget', () => {
 	});
 
 	it('snaps to the other lobe\'s anchors as before away from its image, and without a mirror', () => {
-		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, radius, { from: { x: 240, y: 280 }, maps: [mirror] })).toEqual(rightJunction);
-		expect(snapAnchorTarget(fingers, 'left', { x: 250, y: 256 }, radius)).toEqual(findNearestOppositeAnchor(fingers, 'left', { x: 250, y: 256 }, radius));
+		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, radius, [{ fingerId: 'R-2', anchor: 1, map: mirror }])).toEqual(rightJunction);
+		expect(snapAnchorTarget(fingers, 'left', { x: 250, y: 256 }, radius)).toEqual(snapAnchorTarget(fingers, 'left', { x: 250, y: 256 }, radius));
 	});
 
 	it('never snaps to where its own image was: that moves as the anchor does', () => {
-		// the right junction is the image of the anchor as it lies now, by the other diagonal
+		// the right junction is the anchor's image, by the other diagonal
 		const other = (p: Vec): Vec => ({ x: rect.left + rect.bottom - p.y, y: rect.top + rect.right - p.x });
-		const from = other(rightJunction);
-		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, radius, { from, maps: [other] })).toBeNull();
+		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, radius, [{ fingerId: 'R-1', anchor: 1, map: other }])).toBeNull();
 	});
 
 	it('meets an image a quarter turn away at the centre, and none that no point stays put for', () => {
@@ -126,9 +118,9 @@ describe('snapAnchorTarget', () => {
 		const quarter = (p: Vec): Vec => ({ x: c.x - (p.y - c.y), y: c.y + (p.x - c.x) });
 		const glide = (p: Vec): Vec => ({ x: mirror(p).x + 5, y: mirror(p).y + 5 });
 		const pos: Vec = { x: c.x + 3, y: c.y - 2 };
-		const at = snapAnchorTarget([], 'left', pos, radius, { from: pos, maps: [quarter] })!;
+		const at = snapAnchorTarget([], 'left', pos, radius, [{ fingerId: 'R-1', anchor: 1, map: quarter }])!;
 		expect(at.x).toBeCloseTo(c.x);
 		expect(at.y).toBeCloseTo(c.y);
-		expect(snapAnchorTarget([], 'left', pos, radius, { from: pos, maps: [glide] })).toBeNull();
+		expect(snapAnchorTarget([], 'left', pos, radius, [{ fingerId: 'R-1', anchor: 1, map: glide }])).toBeNull();
 	});
 });
