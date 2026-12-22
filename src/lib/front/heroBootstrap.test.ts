@@ -28,7 +28,7 @@ function page({ cards = 6, userCards = 0, pairs = [] as number[] } = {}) {
 	const card = (id: string, name: string, user: boolean, i = 0) =>
 		`<article id="heart-${id}" data-heart-id="${id}" data-heart-name="${name}"` +
 		`${user ? ' data-user=""' : ''}><div class="card-heart"><div class="hang"${user ? '' : pairOf(i)}>` +
-		`<div class="ribbon" style="background: rgb(9, 9, ${9 + Number(user)});"></div>` +
+		`<div class="ribbon" style="width: 7.70%; background: rgb(9, 9, ${9 + Number(user)});"></div>` +
 		`<div class="heart">${heartSvg(`card-${id}`)}</div></div></div></article>`;
 
 	const gallery = [
@@ -137,13 +137,14 @@ describe('the hero bootstrap script', () => {
 		}
 	});
 
-	it('takes the ribbon colour from the card it copied', () => {
+	it('takes the ribbon colour and width from the card it copied', () => {
 		page();
 		run();
 
 		for (const slot of slotsOf('hero-d')) {
 			const ribbon = slot.querySelector<HTMLElement>('.ribbon')!;
 			expect(ribbon.style.background).toBe('rgb(9, 9, 9)');
+			expect(parseFloat(ribbon.style.width)).toBe(7.7);
 		}
 	});
 

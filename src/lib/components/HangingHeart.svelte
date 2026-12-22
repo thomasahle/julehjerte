@@ -8,7 +8,8 @@
 
   The block is `size` px wide but shrinks with its container (max-width: 100%);
   the ribbon runs on behind the heart into the cleft between the lobes, so its
-  drawn length is `ribbon` plus a 24% overlap that scales with the width.
+  drawn length is `ribbon` plus a 24% overlap that scales with the width. How wide
+  it is varies from heart to heart ($lib/utils/handleWidth).
 
   `idPrefix` is required and must be unique for every instance on the page:
   PaperHeartSVG names its clip path `overlap-<idPrefix>`, and duplicate ids make
@@ -61,6 +62,7 @@
 	import { swayAnimationDelay } from '$lib/utils/sway';
 	import type { HeartDesign } from '$lib/types/heart';
 	import { pairAttributes } from '$lib/utils/palette';
+	import { handleWidth } from '$lib/utils/handleWidth';
 	import { HEART_IMAGE_SIZE, heartImageFit, heartImageInside } from '$lib/heartImage';
 
 	interface Props {
@@ -163,7 +165,8 @@
 	let dip = $derived(Math.round(size * 0.24));
 	const fit = heartImageFit();
 	const pictureStyle = `width: ${fit.width}; margin-left: ${fit.left}; margin-top: ${fit.top}; clip-path: ${heartImageInside()};`;
-	let ribbonWidth = $derived(Math.max(8, Math.round(size * 0.055)));
+	// Each heart's own, by its id.
+	let ribbonWidth = $derived(handleWidth(heartId ?? design?.id));
 </script>
 
 <div
@@ -173,7 +176,7 @@
 >
 	<div
 		class="ribbon"
-		style="width: {ribbonWidth}px; height: {ribbon + dip}px; background: {ribbonColor};"
+		style="width: {ribbonWidth}; height: {ribbon + dip}px; background: {ribbonColor};"
 	></div>
 	<div class="heart" class:site-paper={sitePaper}>
 		{#if markup !== undefined}
@@ -223,6 +226,7 @@
 	   the cleft casts one — which is the length that is actually in front. */
 	.ribbon {
 		flex: none;
+		min-width: 8px;
 		filter: drop-shadow(0 8px 12px var(--shadow-color));
 	}
 

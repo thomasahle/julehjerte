@@ -136,7 +136,7 @@ export const PALETTE: readonly PalettePair[] = [
 const GALLERY_POSITION = new Map(ALL_HEART_IDS.map((id, i) => [id, i]));
 
 /** FNV-1a, 32 bit: a stable, well-spread hash of a short string. */
-function hash(text: string): number {
+export function stableHash(text: string): number {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < text.length; i++) {
 		h ^= text.charCodeAt(i);
@@ -148,7 +148,7 @@ function hash(text: string): number {
 /** The index into PALETTE of the heart with this id — see the note at the top. */
 export function pairIndex(heartId: string): number {
 	const position = GALLERY_POSITION.get(heartId);
-	return (position ?? hash(heartId)) % PALETTE.length;
+	return (position ?? stableHash(heartId)) % PALETTE.length;
 }
 
 /**

@@ -143,7 +143,11 @@ function hang(slot, card, prefix) {
 	// already follows that rule (its own right-hand colour, or the site's).
 	var ribbon = slot.querySelector('.ribbon');
 	var cardRibbon = card.querySelector('.ribbon');
-	if (ribbon && cardRibbon) ribbon.style.background = cardRibbon.style.background;
+	// Its width is the heart's own too, a share of the block, so it fits the slot's size.
+	if (ribbon && cardRibbon) {
+		ribbon.style.background = cardRibbon.style.background;
+		ribbon.style.width = cardRibbon.style.width;
+	}
 
 	// The heart's colourful-mode slot travels with it ($lib/utils/palette):
 	// the slot's block still carries the prerendered stand-in's.
