@@ -58,7 +58,7 @@ const RELATED_LIMIT = 6;
  * Pin's link now reaches the gallery's pinecone heart. Prerendered, each is a small page
  * that forwards the browser. Sprossevindue was Superellipser's first name, for a day.
  */
-const MOVED_HEARTS: Record<string, string> = { kogle: 'amy-pinecone', sprossevindue: 'superellipser' };
+const MOVED_HEARTS: Record<string, string> = { kogle: 'amy-pinecone', sprossevindue: 'superellipser', roserude: 'amy-rosette' };
 
 const HEART_META = heartMeta as Record<string, HeartMeta>;
 

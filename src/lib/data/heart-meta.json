@@ -1098,33 +1098,6 @@
       "bytes": 664921
     }
   },
-  "roserude": {
-    "name": "Roserude",
-    "names": {
-      "en": "Rose window"
-    },
-    "author": "Thomas Ahle & Claude",
-    "authorUrl": null,
-    "publisher": null,
-    "publisherUrl": null,
-    "source": "juleflet.dk",
-    "date": null,
-    "description": null,
-    "gridSize": {
-      "x": 5,
-      "y": 5
-    },
-    "difficulty": "medium",
-    "symmetry": {
-      "isClassic": false,
-      "curveSymmetry": true,
-      "lobeSymmetry": true,
-      "mirrorSymmetry": true,
-      "sharedTemplate": true
-    },
-    "photo": null,
-    "film": null
-  },
   "blomster-hjerte": {
     "name": "Blomster-hjerte",
     "names": {

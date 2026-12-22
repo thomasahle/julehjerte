@@ -24,7 +24,7 @@ import {
 
 const GALLERY = hearts.categories.flatMap((category) => category.hearts);
 /** Hearts taken out of the gallery after their day was out: they keep it, empty (PINTEREST_ORDER). */
-const REMOVED = ['kogle'];
+const REMOVED = ['kogle', 'roserude'];
 const CATEGORY = new Map(hearts.categories.flatMap((c) => c.hearts.map((id) => [id, c.id] as const)));
 
 const heart = (id: string): PinterestHeart => ({ name: `Navn ${id}`, description: `Om ${id}. Flet det.` });

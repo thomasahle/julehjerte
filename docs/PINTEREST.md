@@ -108,7 +108,9 @@ on every page (commit 81e1bdfe). To replace the value, edit that line.
   hearts another day.
   Uret, no. 366b, went in on 2026-12-22 at day 66 (2026-12-26). Eight hearts moved to
   Fliser and Plus to Mønstre the same day, so some hearts after day 67 swapped days to
-  keep each category apart; JUL 2026 came forward to day 71 (2026-12-31).
+  keep each category apart; then the Christmas hearts
+  came forward: JUL 2026 on 2026-12-23, Hjertekrans on the 24th, JUL i tern on the 25th,
+  Grøn stjerne on the 26th.
 - The feed holds the released items only (nothing future-dated), newest first,
   at most 30 (`PINTEREST_MAX_ITEMS`). When every heart is out, the feed stops
   growing: it does not cycle.
