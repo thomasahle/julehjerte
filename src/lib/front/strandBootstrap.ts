@@ -52,7 +52,7 @@
  * and checks it against $lib/front/hillLine, which the hydrated measure uses.
  * Below 900px it does nothing at all.
  */
-import { HILL_SEGMENTS, CARD_GAP, UNDER_CHIPS } from '$lib/front/hillLine';
+import { HILL_SEGMENTS, BESIDE_CHIPS, CARD_GAP, HEART_REACH, UNDER_CHIPS } from '$lib/front/hillLine';
 import { LANDSCAPE_HEIGHT, LANDSCAPE_MAX_WIDTH, LANDSCAPE_WIDTH } from '$lib/landscape';
 
 /** The layout the script needs to know, spelled the way the stylesheets spell it. */
@@ -116,6 +116,8 @@ export function strandBootstrapSource(chips: StrandChips): string {
 		landMax: LANDSCAPE_MAX_WIDTH,
 		cardGap: CARD_GAP,
 		underChips: UNDER_CHIPS,
+		besideChips: BESIDE_CHIPS,
+		heartReach: HEART_REACH,
 		chips
 	};
 	// The labels are data: a `<` in them is escaped so none can close the
@@ -182,8 +184,9 @@ try {
 	var D = 0;
 	for (var k = 0; k < n; k++) {
 		var x = left + k * (track + C.trackGap) + track / 2;
-		var under = x >= span[0] && x <= span[1];
-		var drop = round(page(hillY(units(x))) - hillTop + (under ? C.underChips : 0));
+		var beside = x + C.heartReach >= span[0] && x - C.heartReach <= span[1];
+		var room = x >= span[0] && x <= span[1] ? C.underChips : beside ? C.besideChips : 0;
+		var drop = round(page(hillY(units(x))) - hillTop + room);
 		drops.push(drop);
 		D = Math.max(D, drop);
 	}

@@ -23,6 +23,12 @@ export const CARD_GAP = 6;
 /** The extra drop of a card whose centre lies under the chip row, in px. */
 export const UNDER_CHIPS = 54;
 
+/** The same for a card only the side of whose heart is under the chips: clear of them on the shortest ribbon. */
+export const BESIDE_CHIPS = 28;
+
+/** How far a card's heart (192px wide) reaches either side of its centre, with a little air. */
+export const HEART_REACH = 100;
+
 type Point = readonly [x: number, y: number];
 type Segment = readonly [Point, Point, Point, Point];
 
@@ -176,7 +182,8 @@ export function chipLift(pageX: number, land: LandRect, hillTop: number): number
 /**
  * A first-row card's `margin-top`: the drop from the flat row at
  * `hillTop + CARD_GAP` to the hill under its centre, plus UNDER_CHIPS when that
- * centre lies under the chip row's horizontal span.
+ * centre lies under the chip row's horizontal span, or BESIDE_CHIPS when only
+ * the heart's side does.
  */
 export function cardDrop(
 	pageX: number,
@@ -184,6 +191,8 @@ export function cardDrop(
 	hillTop: number,
 	chipSpan: readonly [left: number, right: number] | null
 ): number {
-	const underChips = chipSpan !== null && pageX >= chipSpan[0] && pageX <= chipSpan[1];
-	return hillPageY(pageX, land) - hillTop + (underChips ? UNDER_CHIPS : 0);
+	const under = (reach: number) =>
+		chipSpan !== null && pageX + reach >= chipSpan[0] && pageX - reach <= chipSpan[1];
+	const room = under(0) ? UNDER_CHIPS : under(HEART_REACH) ? BESIDE_CHIPS : 0;
+	return hillPageY(pageX, land) - hillTop + room;
 }

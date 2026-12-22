@@ -224,7 +224,7 @@ variant "E"). From 900 up `.gallery-wrap` is pulled up so the gallery's top — 
 `hillTop`, the highest point of the drawing's `snow-field` top edge inside the content column; the first
 category's first row starts 6px under it (behind the transparent bar). Every grid column is a strand
 (amendment 3): `drop_k` is the hill under the column's centre less `hillTop`, 54px more when that centre is
-under the chips, and every card in column k, in every category, hangs at `translate: 0 y_k` — so the hill
+under the chips (28px when only the side of its heart is), and every card in column k, in every category, hangs at `translate: 0 y_k` — so the hill
 shows in every row and rows in a column stay 28px apart. At rest the chips are right-aligned, each on the
 curve. Scrolling pushes them (amendment 1, all scroll-linked, no transitions): the bar's box is L — the
 largest chip lift — taller on top and sticks at `top: -L`; chip i sits at `translateY(clamp(s − H, lift_i, L)

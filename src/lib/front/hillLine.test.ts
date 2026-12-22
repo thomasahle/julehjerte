@@ -138,6 +138,14 @@ describe('chipLift and cardDrop', () => {
 		tops.forEach((top, i) => expect(Math.abs(top - expected[i])).toBeLessThanOrEqual(1));
 	});
 
+	it('hangs a heart a little lower when the chips cover only its side', () => {
+		// The heart round 720 reaches to 816.
+		const drop = (from: number) => cardDrop(720, LAND_1440, hillTop, [from, 1320]);
+		expect(drop(700) - drop(1000)).toBeCloseTo(54, 9);
+		expect(drop(780) - drop(1000)).toBeCloseTo(28, 9);
+		expect(drop(830)).toBe(drop(1000));
+	});
+
 	it('adds nothing for the chips when there are none', () => {
 		expect(cardDrop(963, LAND_1440, hillTop, null)).toBeCloseTo(
 			hillPageY(963, LAND_1440) - hillTop,

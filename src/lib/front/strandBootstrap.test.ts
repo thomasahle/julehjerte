@@ -325,9 +325,9 @@ describe('the difficulty filter in the strand bootstrap script', () => {
 
 	it('counts the toggles into the chips’ span: 1440 as the gallery measures it there', () => {
 		// The numbers Gallery.svelte sets at 1440 with the difficulty chip in the
-		// row (chromium and WebKit agree): the row reaches over three columns.
+		// row (chromium and WebKit agree): the row reaches over three columns and the side of a fourth.
 		run(FILTERED);
-		expect([0, 1, 2, 3, 4].map((k) => px(`--strand-${k}`))).toEqual([0.2, 29, 122.8, 105.7, 65.3]);
+		expect([0, 1, 2, 3, 4].map((k) => px(`--strand-${k}`))).toEqual([0.2, 57, 122.8, 105.7, 65.3]);
 		expect(px('--strand-room')).toBe(122.8);
 		// No filter chosen: nothing to hide.
 		expect(style()).toBeNull();
