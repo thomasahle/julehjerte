@@ -88,7 +88,7 @@
 	import { findFingersWithIssues } from '$lib/editor/curveIssues';
 	import { nearestAllowed, type Slide } from '$lib/editor/dragSearch';
 	import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
-	import { snapAnchorTarget, snapOppositeRadiusPx } from '$lib/editor/snapOpposite';
+	import { snapAnchorTarget, snapOppositeRadiusPx, type AnchorImages } from '$lib/editor/snapOpposite';
 	import { toggleNumberInList } from '$lib/editor/selection';
 	import { EditorView, type ViewBoxRect } from '$lib/editor/view.svelte';
 	import { DEFAULT_COLORS, type HeartColors } from '$lib/stores/colors';
@@ -455,16 +455,35 @@
 		return sym.projectEndpoint(getOverlapRect(size), finger, point, pointKey);
 	}
 
-	// The anchor of the other lobe nearest to `pos` within the snap radius, or null. Positions are
-	// the editor's internal coordinates, the same system drag positions are in.
-	function snapTargetForAnchor(lobe: LobeId, pos: Vec, junction = false): Vec | null {
+	/**
+	 * The images in the other lobe that follow a cut's inner node, as `deriveSymmetryOverrides` makes them:
+	 * the cut's own mate, its lobe's other cut and the other lobe, each symmetry that is on, together.
+	 */
+	function followingImages(finger: Finger, anchorIdx: number): AnchorImages | undefined {
+		if (!symmetryBetweenLobes || !canSymmetryBetweenLobes()) return undefined;
+		const { segments, lobe } = finger;
+		const idx = boundaryIndexFromId(finger.id);
+		const same = (p: Vec) => p;
+		const mate = (p: Vec) => sym.withinCurveMatePoint(segments, p, antiWithinCurve);
+		const mirrored = (p: Vec) => mirrorPointWithinLobeWithMode(lobe, p, antiWithinLobe);
+		const inLobe = symmetryWithinLobe && mirrorBoundaryIndex(lobe, idx) !== idx ? [same, mirrored] : [same];
+		const inCut = symmetryWithinCurve ? [same, mate] : [same];
+		return {
+			from: segments[anchorIdx]!.p0,
+			maps: inLobe.flatMap((l) => inCut.map((c) => (p: Vec) => swapPointBetweenLobesWithMode(l(c(p)), antiBetweenLobes))),
+			own: symmetryWithinCurve && anchorIdx * 2 === segments.length ? mate : undefined
+		};
+	}
+
+	// Where a node of `lobe` dragged to `pos` snaps, or null: an anchor of the other lobe, or, for an inner
+	// node, the point where it meets an image of its own (`snapAnchorTarget`). Positions are the editor's
+	// internal coordinates, the same system drag positions are in.
+	// (A curve's end snapped to its image is put back on its own edge: at the corner, where they meet.)
+	function snapTargetForAnchor(lobe: LobeId, pos: Vec, images?: AnchorImages): Vec | null {
 		// The Escher tab places the points the lobes share itself: the crossings.
 		if (!snapToOpposite || patternTile) return null;
 		const { width, height } = getOverlapRect();
-		// With the lobes mirrored a junction's image follows it: near it, the two meet halfway.
-		// (A curve's end snapped to its image is put back on its own edge: at the corner, where they meet.)
-		const mirror = junction && symmetryBetweenLobes && canSymmetryBetweenLobes() ? (p: Vec) => swapPointBetweenLobesWithMode(p, antiBetweenLobes) : undefined;
-		return snapAnchorTarget(fingers, lobe, pos, snapOppositeRadiusPx({ width, height }), mirror);
+		return snapAnchorTarget(fingers, lobe, pos, snapOppositeRadiusPx({ width, height }), images);
 	}
 
 	// Snap a curve endpoint after it has been projected onto its edge: the snap target is
@@ -2299,7 +2318,7 @@
 					const n = segs?.length ?? 0;
 					if (finger && segs && anchorIdx > 0 && anchorIdx < n) {
 						const raw = vecAdd(p, offset);
-						const desired = snapTargetForAnchor(finger.lobe, raw, true) ?? raw;
+						const desired = snapTargetForAnchor(finger.lobe, raw, followingImages(finger, anchorIdx)) ?? raw;
 						const tile = patternTile;
 						const ok = updateSegmentControlPoint(dragTarget.fingerId, anchorIdx, 'junction', desired);
 						if (!ok) return;

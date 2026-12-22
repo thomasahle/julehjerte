@@ -9,6 +9,8 @@ import { fitLines } from '$lib/pattern/tiling';
 import { ruleStart } from '$lib/pattern/starts';
 import { dragTile, restartedTile, savedPattern, startPanDrag, tileFingers, tileGrid, turnedTile, weaveParityOf } from '$lib/pattern/escherTab';
 import { getCenteredRectParams } from '$lib/utils/overlapRect';
+import { parseHeartFromSVG } from '$lib/utils/svgImport';
+import starSvg from '../../../static/hearts/stjerne.svg?raw';
 import { knobTile } from '$lib/pattern/examples.test-helpers';
 // The Escher tab's panel, which Tegn loads when a heart opens on the tab, loaded ahead.
 import '$lib/components/pattern/EscherPanel.svelte';
@@ -726,6 +728,33 @@ describe('snapping to the other lobe', () => {
 		for (const p of seen) expect(Math.abs(off(p))).toBeLessThan(1e-6);
 		// and each step forward, never back and forth
 		for (let k = 1; k < seen.length; k++) expect(seen[k]!.x).toBeGreaterThan(seen[k - 1]!.x);
+	});
+
+	it('meets the image it has by all three symmetries together, on the line across, in the star (the node by the heart\'s side corner)', () => {
+		const { fingers: star, gridSize, weaveParity } = parseHeartFromSVG(starSvg, 'stjerne.svg')!;
+		const h = render({ initialFingers: star, initialGridSize: gridSize, initialWeaveParity: weaveParity });
+		h.target.querySelector<HTMLInputElement>('label[title^="A point you drag lands"] input')!.click();
+		flushSync();
+		const { left, right, top, bottom, width } = getCenteredRectParams(h.gridSize);
+		const nodes = (id: string) => h.fingers.find((f) => f.id === id)!.segments.slice(1).map((s) => s.p0);
+		const cut = h.fingers.find((f) => f.id === 'L-1')!;
+		for (const type of ['pointerdown', 'pointerup']) send(type === 'pointerdown' ? h.path('L-1') : h.svg, type, bezierAt(cut.segments[0]!, 0.5));
+		const index = nodes('L-1').findIndex((p) => Math.abs((right - p.x) - (p.y - top)) < 0.02 * width);
+		expect(index).toBeGreaterThanOrEqual(0);
+		const start = nodes('L-1')[index]!;
+		// its image is a hair away, over the line across, and in the other lobe
+		const across = (p: Vec): Vec => ({ x: left + bottom - p.y, y: top + right - p.x });
+		const nearest = (p: Vec) => Math.min(...h.fingers.filter((f) => f.lobe === 'right').flatMap((f) => nodes(f.id)).map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+		expect(nearest(across(start))).toBeLessThan(0.01);
+		expect(nearest(start)).toBeGreaterThan(0.1);
+		send(h.handles()[index + 1]!, 'pointerdown', start);
+		for (const [dx, dy] of [[0.3, 0.2], [1, 1], [2, 1], [3, 5], [-2, 1]]) {
+			send(h.svg, 'pointermove', { x: start.x + dx!, y: start.y + dy! });
+			const now = nodes('L-1')[index]!;
+			expect(nearest(now)).toBeLessThan(1e-6);
+			expect((right - now.x) - (now.y - top)).toBeCloseTo(0, 6);
+		}
+		send(h.svg, 'pointerup', start);
 	});
 });
 

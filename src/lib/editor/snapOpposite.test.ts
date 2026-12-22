@@ -102,7 +102,7 @@ describe('snapAnchorTarget', () => {
 	it('meets its own image halfway, on the diagonal, rather than trading places with it', () => {
 		// Dragged a few pixels off the diagonal its image is as far the other way: they meet between.
 		const pos: Vec = { x: 250, y: 256 };
-		const target = snapAnchorTarget(fingers, 'left', pos, radius, mirror)!;
+		const target = snapAnchorTarget(fingers, 'left', pos, radius, { from: { x: 240, y: 280 }, maps: [mirror] })!;
 		expect(target.x).toBeCloseTo(253);
 		expect(target.y).toBeCloseTo(253);
 		expect(mirror(target).x).toBeCloseTo(target.x);
@@ -110,8 +110,25 @@ describe('snapAnchorTarget', () => {
 	});
 
 	it('snaps to the other lobe\'s anchors as before away from its image, and without a mirror', () => {
-		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, radius, mirror)).toEqual(rightJunction);
+		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, radius, { from: { x: 240, y: 280 }, maps: [mirror] })).toEqual(rightJunction);
 		expect(snapAnchorTarget(fingers, 'left', { x: 250, y: 256 }, radius)).toEqual(findNearestOppositeAnchor(fingers, 'left', { x: 250, y: 256 }, radius));
 	});
-});
 
+	it('never snaps to where its own image was: that moves as the anchor does', () => {
+		// the right junction is the image of the anchor as it lies now, by the other diagonal
+		const other = (p: Vec): Vec => ({ x: rect.left + rect.bottom - p.y, y: rect.top + rect.right - p.x });
+		const from = other(rightJunction);
+		expect(snapAnchorTarget(fingers, 'left', { x: 302, y: 261 }, radius, { from, maps: [other] })).toBeNull();
+	});
+
+	it('meets an image a quarter turn away at the centre, and none that no point stays put for', () => {
+		const c = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+		const quarter = (p: Vec): Vec => ({ x: c.x - (p.y - c.y), y: c.y + (p.x - c.x) });
+		const glide = (p: Vec): Vec => ({ x: mirror(p).x + 5, y: mirror(p).y + 5 });
+		const pos: Vec = { x: c.x + 3, y: c.y - 2 };
+		const at = snapAnchorTarget([], 'left', pos, radius, { from: pos, maps: [quarter] })!;
+		expect(at.x).toBeCloseTo(c.x);
+		expect(at.y).toBeCloseTo(c.y);
+		expect(snapAnchorTarget([], 'left', pos, radius, { from: pos, maps: [glide] })).toBeNull();
+	});
+});
