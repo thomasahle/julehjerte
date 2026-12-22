@@ -10,6 +10,7 @@
   written description of its own instead — $lib/data/heartDescriptions.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import DifficultyDots from '$lib/components/DifficultyDots.svelte';
 	import { PencilIcon } from '$lib/components/icons';
 	import { t, type Language } from '$lib/i18n';
@@ -44,6 +45,9 @@
 		onDetails?: (details: { name: string; author: string; description: string }) => void;
 		/** Open the form as the heart arrives: it came from the editor under a name nobody typed. */
 		askDetails?: boolean;
+		/** The small buttons beside the name, and the large ones at the card's foot; a phone has its own outside the card. */
+		corner?: Snippet;
+		foot?: Snippet;
 	}
 
 	let {
@@ -55,7 +59,9 @@
 		templateSymmetry,
 		isShared = false,
 		onDetails,
-		askDetails = false
+		askDetails = false,
+		corner,
+		foot
 	}: Props = $props();
 
 	// The form the visitor's own heart is named in, opened from the line under the description.
@@ -87,7 +93,11 @@
 		<p class="shared-note">{t('sharedHeart', lang)}</p>
 	{/if}
 
-	<div class="panel-head">
+	{#if corner}
+		<div class="panel-corner">{@render corner()}</div>
+	{/if}
+
+	<div class="panel-head" class:has-corner={corner}>
 		<h1>{info.name}</h1>
 		<p class="credit">
 			{#if info.author}
@@ -182,10 +192,15 @@
 			</span>
 		</div>
 	</div>
+
+	{#if foot}
+		<div class="panel-foot">{@render foot()}</div>
+	{/if}
 </div>
 
 <style>
 	.panel {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: 22px;
@@ -220,6 +235,22 @@
 		font-weight: 600;
 		line-height: 1.05;
 		color: var(--deep);
+	}
+
+	/* Three glyph buttons and a little air: a long name breaks before them. */
+	.panel-corner {
+		position: absolute;
+		top: 22px;
+		right: 22px;
+	}
+
+	.has-corner h1 {
+		padding-right: 144px;
+	}
+
+	.panel-foot {
+		padding-top: 18px;
+		border-top: 1px solid var(--line);
 	}
 
 	.credit {
@@ -393,6 +424,11 @@
 			gap: 18px;
 		}
 
+		.panel-corner,
+		.panel-foot {
+			display: none;
+		}
+
 		/* A phone has the name above the picture (the heart page's .phone-title);
 		   here it stays for screen readers only. */
 		.panel h1 {
@@ -402,6 +438,7 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;
+			padding: 0;
 		}
 
 		/* The credit line is in that box too. With nothing else to show, the

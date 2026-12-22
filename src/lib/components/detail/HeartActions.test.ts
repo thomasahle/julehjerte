@@ -9,6 +9,7 @@ import HeartActions from './HeartActions.svelte';
 
 const props = {
 	lang: 'da' as const,
+	part: 'card' as const,
 	hasDesign: true,
 	editHref: '/editor/?from=jul',
 	shareStatus: 'idle' as const,
@@ -34,8 +35,7 @@ describe('HeartActions', () => {
 		document.body.append(target);
 		component = mount(HeartActions, { target, props });
 		const buttons = [...target.querySelectorAll('button')].slice(0, 2);
-		// "Tegn af" carries its wide label and its phone label; CSS shows one of them.
-		expect(buttons.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Hent skabelon', 'Tegn af Tegn af fra skærmen']);
+		expect(buttons.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Print skabelonenPDF til printeren', 'Tegn af skærmenUden printer']);
 		for (const button of buttons) {
 			expect(button.disabled).toBe(true);
 			expect(button.title).toBe('Kræver JavaScript');
@@ -62,7 +62,7 @@ describe('HeartActions', () => {
 		component = mount(HeartActions, { target, props: { ...props, pdfHref: '/skabelon/stjerne.pdf', onDownload } });
 		const link = target.querySelector<HTMLAnchorElement>('a.get')!;
 		expect(link.getAttribute('href')).toBe('/skabelon/stjerne.pdf');
-		expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe('Hent skabelon');
+		expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe('Print skabelonenPDF til printeren');
 		expect(target.querySelector('button.get')).toBeNull();
 
 		// Before the script runs the link is followed.
@@ -76,5 +76,21 @@ describe('HeartActions', () => {
 		link.dispatchEvent(after);
 		expect(after.defaultPrevented).toBe(true);
 		expect(onDownload).toHaveBeenCalledTimes(1);
+	});
+
+	it('has the same things to do on a phone, around the card, and the guide in the card', () => {
+		const names = (part: 'card' | 'corner' | 'top' | 'rest') => {
+			const target = document.createElement('div');
+			document.body.append(target);
+			const made = mount(HeartActions, { target, props: { ...props, part, pinHref: 'https://example.com/pin' } });
+			flushSync();
+			const list = [...target.querySelectorAll('a, button')].map((e) => e.getAttribute('aria-label') ?? e.textContent!.replace(/\s+/g, ' ').trim());
+			unmount(made);
+			return list;
+		};
+		expect(names('top')).toEqual(['Tegn af fra skærmen', 'Del', 'Kommentér på Pinterest']);
+		expect(names('rest')).toEqual(['Hent skabelon', 'Rediger i editor']);
+		expect(names('corner')).toEqual(['Rediger i editor', 'Del', 'Kommentér på Pinterest']);
+		expect(names('card')[2]).toBe('Første gang? Se, hvordan du klipper og fletter →');
 	});
 });

@@ -440,6 +440,11 @@ export const translations = {
     // Heart page: the download dialog ("Hent skabelon", docs/redesign/DOWNLOAD.md),
     // for the printer PDF and the laser file (docs/redesign/LASER.md)
     getTemplate: 'Hent skabelon',
+    // The two ways to get it, in the heart's card on a wider screen, each with what it takes.
+    printTemplate: 'Print skabelonen',
+    printTemplateHint: 'PDF til printeren',
+    traceTheScreen: 'Tegn af skærmen',
+    traceTheScreenHint: 'Uden printer',
     getTemplateTitle: 'Hent skabelon',
     getTemplatesTitle: 'Hent skabeloner',
     downloadMode: 'Til',
@@ -1733,6 +1738,10 @@ export const translations = {
     // Heart page: the download dialog ("Hent skabelon", docs/redesign/DOWNLOAD.md),
     // for the printer PDF and the laser file (docs/redesign/LASER.md)
     getTemplate: 'Get template',
+    printTemplate: 'Print the template',
+    printTemplateHint: 'PDF for your printer',
+    traceTheScreen: 'Trace the screen',
+    traceTheScreenHint: 'No printer needed',
     getTemplateTitle: 'Get template',
     getTemplatesTitle: 'Get templates',
     downloadMode: 'For',

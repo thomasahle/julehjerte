@@ -1,16 +1,22 @@
 <!--
-  The row of buttons under the detail page's info panel — docs/redesign/DESIGN.md
-  §4: get the template (the "Hent skabelon" dialog, for the printer PDF or a
-  laser-cutter file — docs/redesign/DOWNLOAD.md), trace it from the screen
-  (docs/redesign/TRACE.md), open the heart in the editor, share it, and for a
-  heart someone sent by link, save it to "Mine hjerter".
+  The heart page's buttons — docs/redesign/DESIGN.md §4: get the template (the
+  "Hent skabelon" dialog, for the printer PDF or a laser-cutter file —
+  docs/redesign/DOWNLOAD.md), trace it from the screen (docs/redesign/TRACE.md),
+  open the heart in the editor, share it, comment on its Pin, and for a heart
+  someone sent by link, save it to "Mine hjerter".
 
-  The note underneath reports how the last save or share went.
+  They stand in four places, and the page renders all four; CSS shows two of them.
+  On a wider screen both are in the heart's card (HeartPanel): `card`, at its foot,
+  has the two ways to get the template, each with what it takes, and the way to the
+  guide; `corner`, beside the name, has the rest as glyphs. On a phone, `top`, under
+  the thumbnails, is a wide "Tegn af" with sharing beside it, and `rest`, under the
+  heart's text, has the template and the editor.
 -->
 <script lang="ts">
 	import { CheckIcon, CloseIcon, DownloadIcon, PencilIcon, ShareIcon, TabletIcon } from '$lib/components/icons';
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { t, type Language } from '$lib/i18n';
+	import { href as routeHref } from '$lib/i18n/routes';
 
 	interface Props {
 		lang: Language;
@@ -41,12 +47,8 @@
 		onSaveShared: () => void;
 		/** Gets the click, so the page knows which button to return focus to. */
 		onTrace: (event: MouseEvent) => void;
-		/**
-		 * On a phone the row is in two parts (the heart page renders both): `top`, under the
-		 * thumbnails, is a wide "Tegn af" with sharing beside it and shows on phones only;
-		 * `rest`, under the heart's text, is the whole row, of which a phone shows what `top` lacks.
-		 */
-		part?: 'top' | 'rest';
+		/** Where these buttons stand (above). */
+		part: 'card' | 'corner' | 'top' | 'rest';
 	}
 
 	let {
@@ -65,7 +67,7 @@
 		onShare,
 		onSaveShared,
 		onTrace,
-		part = 'rest'
+		part
 	}: Props = $props();
 
 	// Both buttons open something the page's script draws (the dialog, the
@@ -85,12 +87,18 @@
 	}
 </script>
 
-<!-- One row: the two ways to get the template (download it, or trace it from
-     the screen) carry labels; editing and sharing are glyph-only, with their
-     names as tooltips and for screen readers, so the four fit on one line (five with the
-     link to the heart's Pin). On a phone it is two rows, see `part`. -->
-<div class="actions" class:is-top={part === 'top'} class:is-rest={part === 'rest'}>
-	{#if part === 'rest' && isShared && hasDesign}
+{#snippet getButton(kind: string, label: Snippet)}
+	{#if pdfHref && hasDesign}
+		<a class="{kind} get" href={pdfHref} onclick={openDialog}>{@render label()}</a>
+	{:else}
+		<button class="{kind} get" type="button" onclick={onDownload} disabled={!hasDesign || !hydrated} title={waitTitle}>
+			{@render label()}
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet saveButton()}
+	{#if isShared && hasDesign}
 		{#if savedShared}
 			<a class="btn btn-dark" href={galleryHref}>{t('showInGallery', lang)}</a>
 		{:else}
@@ -99,50 +107,17 @@
 			</button>
 		{/if}
 	{/if}
-	{#if part === 'rest'}
-	{#snippet getLabel()}
-		<DownloadIcon size={18} />
-		{t('getTemplate', lang)}
-	{/snippet}
-	{#if pdfHref && hasDesign}
-		<a class="btn btn-primary get" href={pdfHref} onclick={openDialog}>{@render getLabel()}</a>
-	{:else}
-		<button
-			class="btn btn-primary get"
-			type="button"
-			onclick={onDownload}
-			disabled={!hasDesign || !hydrated}
-			title={waitTitle}
-		>
-			{@render getLabel()}
-		</button>
+{/snippet}
+
+{#snippet notes()}
+	{#if isShared && savedShared}
+		<p class="save-note" role="status">{t('savedToMyHearts', lang)}</p>
+	{:else if errorNote}
+		<p class="save-note save-error" role="alert">{errorNote}</p>
 	{/if}
-	{/if}
-	<button
-		class="btn btn-outline trace"
-		type="button"
-		onclick={onTrace}
-		disabled={!hasDesign || !hydrated}
-		title={waitTitle}
-	>
-		<TabletIcon size={18} />
-		<!-- A phone's wide button has room for the whole name; the guide's »Tegn af« is its start. -->
-		<span class="wide">{t('traceFromScreen', lang)}</span>
-		<span class="narrow">{t('traceFromScreenPhone', lang)}</span>
-	</button>
-	{#if part === 'rest'}
-	<a
-		class="btn btn-outline edit"
-		href={editHref}
-		onclick={onEdit}
-		title={t('openInEditor', lang)}
-		aria-label={t('openInEditor', lang)}
-	>
-		<PencilIcon size={18} />
-		<!-- A glyph alone was not read as "edit" (user test, December 2026), so the word stands beside it. -->
-		<span>{t('editShort', lang)}</span>
-	</a>
-	{/if}
+{/snippet}
+
+{#snippet sharing()}
 	<button
 		class="btn btn-ghost btn-icon share"
 		type="button"
@@ -185,55 +160,157 @@
 	<span class="sr-only" role="status">
 		{#if shareStatus === 'copied'}{t('linkCopied', lang)}{:else if shareStatus === 'error'}{t('failed', lang)}{/if}
 	</span>
-</div>
+{/snippet}
 
-{#if part === 'top'}
-	<!-- The notes belong to the whole row. -->
-{:else if isShared && savedShared}
-	<p class="save-note" role="status">{t('savedToMyHearts', lang)}</p>
-{:else if errorNote}
-	<p class="save-note save-error" role="alert">{errorNote}</p>
+{#if part === 'card'}
+	{#snippet printLabel()}
+		<DownloadIcon size={24} />
+		<span class="choice-text">{t('printTemplate', lang)}<small>{t('printTemplateHint', lang)}</small></span>
+	{/snippet}
+	<div class="card">
+		{@render saveButton()}
+		{@render notes()}
+		<div class="choices">
+			{@render getButton('choice is-main', printLabel)}
+			<button class="choice trace" type="button" onclick={onTrace} disabled={!hasDesign || !hydrated} title={waitTitle}>
+				<TabletIcon size={24} />
+				<span class="choice-text">{t('traceTheScreen', lang)}<small>{t('traceTheScreenHint', lang)}</small></span>
+			</button>
+		</div>
+		<!-- For the visitor who has the template and not yet the craft. -->
+		<a class="guide" href={routeHref('howTo', lang)}>{t('heartGuideLink', lang)} →</a>
+	</div>
+{:else if part === 'corner'}
+	<div class="corner">
+		<a class="btn btn-ghost btn-icon" href={editHref} onclick={onEdit} title={t('openInEditor', lang)} aria-label={t('openInEditor', lang)}>
+			<PencilIcon size={18} />
+		</a>
+		{@render sharing()}
+	</div>
+{:else if part === 'top'}
+	<div class="actions is-top">
+		<button class="btn btn-outline trace" type="button" onclick={onTrace} disabled={!hasDesign || !hydrated} title={waitTitle}>
+			<TabletIcon size={18} />
+			{t('traceFromScreenPhone', lang)}
+		</button>
+		{@render sharing()}
+	</div>
+{:else}
+	{#snippet getLabel()}
+		<DownloadIcon size={18} />
+		{t('getTemplate', lang)}
+	{/snippet}
+	<div class="actions">
+		{@render saveButton()}
+		{@render getButton('btn btn-primary', getLabel)}
+		<a class="btn btn-outline edit" href={editHref} onclick={onEdit} title={t('openInEditor', lang)} aria-label={t('openInEditor', lang)}>
+			<PencilIcon size={18} />
+			<!-- A glyph alone was not read as "edit" (user test, December 2026), so the word stands beside it. -->
+			<span>{t('editShort', lang)}</span>
+		</a>
+	</div>
+	{@render notes()}
 {/if}
 
 <style>
-	/* The gap to whatever sits above is the parent column's, not ours. */
-	.actions {
+	/* ---- a wider screen: in the heart's card ---- */
+	.card {
 		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 14px;
+	}
+
+	.choices {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 12px;
-		flex-wrap: wrap;
+		width: 100%;
 	}
 
-	/* Under the panel the row crosses the landscape drawing, and a fully
-	   transparent ghost button lost its label wherever a dark fir came through.
-	   The same translucent white the thumbnails' captions wear keeps it readable
-	   without turning it into a second outline button. */
-	.actions .btn-ghost {
-		background: rgb(255 255 255 / 0.8);
+	.choice {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 66px;
+		padding: 10px 15px;
+		border: 1.5px solid var(--green);
+		border-radius: 12px;
+		box-sizing: border-box;
+		background: var(--white);
+		color: var(--green);
+		font: inherit;
+		font-size: 16px;
+		font-weight: 700;
+		line-height: 1.25;
+		text-align: left;
+		text-decoration: none;
+		cursor: pointer;
 	}
 
-	.actions .btn-ghost:hover {
+	.choice :global(svg) {
+		flex: none;
+	}
+
+	.choice small {
+		display: block;
+		margin-top: 2px;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--muted);
+	}
+
+	.choice:hover:not(:disabled) {
 		background: var(--cream2);
 	}
 
-	.narrow {
-		display: none;
+	.choice.is-main {
+		background: var(--red);
+		border-color: var(--red);
+		color: var(--white);
 	}
 
-	.actions .edit {
-		gap: 8px;
-		padding: 0 14px;
+	.choice.is-main small {
+		color: inherit;
+	}
+
+	.choice.is-main:hover:not(:disabled) {
+		background: var(--red-hover);
+		border-color: var(--red-hover);
+	}
+
+	.choice:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+
+	.guide {
+		padding: 3px 0;
+		color: var(--green);
+		font-size: 15px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.guide:hover {
+		color: var(--red);
+	}
+
+	.corner {
+		display: flex;
+		gap: 6px;
 	}
 
 	.share {
 		position: relative;
 	}
 
-	/* A small label over the share button for the moment its glyph is a tick. */
+	/* A small label by the share button for the moment its glyph is a tick. */
 	.share-note {
 		position: absolute;
-		bottom: calc(100% + 6px);
-		left: 50%;
-		transform: translateX(-50%);
+		top: calc(100% + 6px);
+		right: 0;
+		z-index: 1;
 		padding: 5px 10px;
 		border-radius: 8px;
 		background: var(--deep);
@@ -249,34 +326,43 @@
 		background: var(--red);
 	}
 
-	/* At 600px and up the row fits as the shared .btn draws it. Below that the
-	   two labelled buttons tighten (10px padding, 6px icon gap, 14px text) and
-	   the row's gap drops to 8px, so all four still sit on one line on a 390px
-	   or 412px phone (348px of the 358px a 390 screen leaves). The two glyph
-	   buttons keep their 44px. */
-	/* The phone's top part is not shown on wider screens. */
-	.actions.is-top {
+	.save-note {
+		margin: 0;
+		color: var(--green);
+		font-size: 14px;
+	}
+
+	.save-error {
+		color: var(--red);
+	}
+
+	/* ---- a phone (below 600px) ---- */
+	.actions {
 		display: none;
 	}
 
-	/* A phone (below 600px) has the row in two parts. Under the thumbnails:
-	   "Tegn af", red and as wide as the row allows, since few phones have a
-	   printer at hand and tracing from the screen needs none, with sharing
-	   beside it. Under the heart's text: the PDF and the editor. */
+	/* Under the thumbnails: "Tegn af", red and as wide as the row allows, since few
+	   phones have a printer at hand and tracing from the screen needs none, with
+	   sharing before it. Under the heart's text: the PDF and the editor, in equal
+	   halves. */
 	@media (max-width: 599px) {
-		.actions {
-			gap: 8px;
-			flex-wrap: nowrap;
-		}
-
-		.actions.is-top {
-			display: flex;
-		}
-
-		.actions.is-rest .trace,
-		.actions.is-rest .share,
-		.actions.is-rest .pin {
+		.card,
+		.corner {
 			display: none;
+		}
+
+		.actions {
+			display: flex;
+			gap: 8px;
+		}
+
+		/* On the landscape a see-through button lost its glyph where a fir came through. */
+		.actions .btn-ghost {
+			background: rgb(255 255 255 / 0.8);
+		}
+
+		.actions .btn-ghost:hover {
+			background: var(--cream2);
 		}
 
 		.actions .trace {
@@ -295,35 +381,28 @@
 		}
 
 		.actions.is-top .btn-icon {
+			order: -1;
 			width: 52px;
 			height: 52px;
 		}
 
-		/* Sharing stands before "Tegn af". */
-		.actions.is-top .share,
-		.actions.is-top .pin {
-			order: -1;
-		}
-
-		/* "Hent skabelon" and the editor share the row equally. */
-		.actions .edit {
-			flex: 1 1 0;
-		}
-
-		/* The share button is the row's first on a phone: its label opens to the right. */
-		.share-note {
+		/* The share button is the row's first: its label opens above it, to the right. */
+		.actions .share-note {
+			top: auto;
+			bottom: calc(100% + 6px);
+			right: auto;
 			left: 0;
-			transform: none;
 		}
 
 		.actions .get,
 		.actions .edit {
+			flex: 1 1 0;
+			gap: 8px;
 			min-width: 0;
 			padding: 0 10px;
 		}
 
 		.actions .get {
-			flex: 1 1 0;
 			background: var(--white);
 			border: 1.5px solid var(--green);
 			color: var(--green);
@@ -333,23 +412,5 @@
 			background: var(--cream2);
 			color: var(--green);
 		}
-
-		.wide {
-			display: none;
-		}
-
-		.narrow {
-			display: inline;
-		}
-	}
-
-	.save-note {
-		margin: 0;
-		color: var(--green);
-		font-size: 14px;
-	}
-
-	.save-error {
-		color: var(--red);
 	}
 </style>

@@ -16,7 +16,7 @@
 -->
 <script lang="ts">
   import { page } from "$app/stores";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, type ComponentProps } from "svelte";
   import { browser } from "$app/environment";
   import type { PageProps } from "./$types";
   import HeartActions from "$lib/components/detail/HeartActions.svelte";
@@ -537,13 +537,11 @@
           />
         </div>
 
-        <!-- The buttons belong to the panel, not to the picture: they sit
-             under it and flush with its left edge, and when the columns stack
-             below 1100 they follow it down. -->
-        <div class="panel-col">
-          <!-- The phone's "Tegn af" and sharing, between the thumbnails and the
-               text (HeartActions' `part`). -->
+        <!-- The buttons belong to the panel, not to the picture: on a wider screen
+             they are in it, and on a phone above and below it (HeartActions' `part`). -->
+        {#snippet actions(part: ComponentProps<typeof HeartActions>['part'])}
           <HeartActions
+            {part}
             {lang}
             hasDesign={design !== null}
             {editHref}
@@ -559,11 +557,12 @@
             onShare={handleShare}
             onSaveShared={handleSaveShared}
             onTrace={handleTrace}
-            part="top"
           />
-          <!-- For the visitor who has the template and not yet the craft: under
-               the row with "Tegn af", which on a phone is the row above and on
-               wider screens the one below the panel (`order`). -->
+        {/snippet}
+        <div class="panel-col">
+          <!-- The phone's "Tegn af" and sharing, and under them the guide for the
+               visitor who has the template and not yet the craft. -->
+          {@render actions('top')}
           <a class="guide-link" href={routeHref('howTo', lang)}>{t('heartGuideLink', lang)} →</a>
 
           <HeartPanel
@@ -576,27 +575,12 @@
             {isShared}
             onDetails={isUserCreated ? keepDetails : undefined}
             askDetails={nameAsked}
-          />
+          >
+            {#snippet corner()}{@render actions('corner')}{/snippet}
+            {#snippet foot()}{@render actions('card')}{/snippet}
+          </HeartPanel>
 
-          <div class="actions-slot">
-            <HeartActions
-              {lang}
-              hasDesign={design !== null}
-              {editHref}
-              {isShared}
-              {savedShared}
-              errorNote={saveError}
-              galleryHref={design ? homeAnchorHref(makeHeartAnchorId(design.id), lang) : ''}
-              {shareStatus}
-              pinHref={isGalleryPage ? pinterestPinUrl(heartId) : null}
-              pdfHref={isGalleryPage ? templatePdfPath(heartId) : null}
-              onDownload={handleDownload}
-              onEdit={handleEdit}
-              onShare={handleShare}
-              onSaveShared={handleSaveShared}
-              onTrace={handleTrace}
-            />
-          </div>
+          <div class="actions-slot">{@render actions('rest')}</div>
         </div>
       {:else if loading}
         <div class="detail-message">
@@ -732,43 +716,16 @@
     gap: 18px;
   }
 
-  /* Panel and buttons share one column, so the row of buttons starts on the
-     panel's left edge rather than on its padded text. The column stretches to
-     the row's height and the buttons are pushed to its foot, which lands them
-     on the same baseline as the thumbnails' captions in the other column: the
-     panel's own height varies with the heart's paragraph, so any fixed gap
-     would leave the two columns ending at different heights. */
   .panel-col {
-    align-self: stretch;
     display: flex;
     flex-direction: column;
     gap: 18px;
   }
 
+  /* A phone's own rows around the panel; a wider screen has them in it. */
+  .guide-link,
   .actions-slot {
-    margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  /* On the landscape, like the thumbnails' captions: a translucent white pill
-     keeps it readable where a fir comes through. */
-  .guide-link {
-    order: 1;
-    margin-top: -8px;
-    align-self: flex-start;
-    padding: 4px 12px;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.8);
-    color: var(--green);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .guide-link:hover {
-    color: var(--red);
+    display: none;
   }
 
   /* Stacked below 1100: the big fir has no room next to the text. */
@@ -798,15 +755,27 @@
       display: flex;
     }
 
-    /* A phone has it on the plain sky: no pill, centred under the row. */
     /* Three pixels of padding above and below, taken back from the margins: a finger's height where it stood. */
     .guide-link {
-      order: 0;
+      display: block;
       align-self: center;
       margin-top: -9px;
       margin-bottom: -3px;
       padding: 3px 0;
-      background: none;
+      color: var(--green);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .guide-link:hover {
+      color: var(--red);
+    }
+
+    .actions-slot {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .stage-col {
