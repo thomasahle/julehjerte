@@ -159,10 +159,11 @@ describe("Tegn's Escher tab", () => {
 	});
 
 	it("opens the gallery's tilings (Fliser) on the Escher tab, as Tegn does: on the tile each was saved with, else on one its cuts are", () => {
-		// The tiling that opens in the Normal tab: Plus repeats only in its middle, its cut ends each their own.
-		// (Origami is Tre former 6, its red tiles two shapes, its white ones a third, the colours swapped; its
-		// edge strips were cut off straight until 2026-10-29, when the tiling was let go on to the edges.)
-		const noTypeYet = ['plus'];
+		// The tilings that open in the Normal tab: hexagons with triangles or stars, and the Penrose tilings, which
+		// never repeat; no four-sided tile makes them. (Origami is Tre former 6, its red tiles two shapes, its white
+		// ones a third, the colours swapped; its edge strips were cut off straight until 2026-10-29, when the tiling
+		// was let go on to the edges.)
+		const noTypeYet = ['kagome', 'stjernefliser', 'penrose-ring', 'penrose-stjerner'];
 		const fliser = hearts.categories.find((c) => c.id === 'fliser')!.hearts;
 		for (const id of fliser) {
 			const design = loadHeart(id);

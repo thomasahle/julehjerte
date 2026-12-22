@@ -116,6 +116,7 @@
 				{ id: 'explosion', number: '365f' },
 				{ id: 'superellipser', number: '365g' },
 				{ id: 'plus', number: '365h' },
+				{ id: 'uret', number: '366b' },
 				{ id: 'circle', number: '366b' },
 				{ id: 'firkant-i-firkant', number: '366g' },
 				{ id: 'flower', number: '366h' }

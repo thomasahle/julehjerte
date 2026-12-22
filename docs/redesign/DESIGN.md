@@ -314,14 +314,15 @@ padding-bottom 4, margin-bottom 10, no rule under it). Section ids `klassiske`, 
 `moenstre`, `fliser`, `figurer`, `tekst`, `hjerter` (anchors used by the detail page). Grid
 `repeat(auto-fill, minmax(204px, 1fr))`, column-gap 16, row-gap 28 (2 columns, gaps 14/32 below 600).
 
-Categories (hearts.json, 2026-10-22): Klassiske, Stjerner, Mønstre, Fliser, Figurer, Tekst, Hjerter. Fliser ("Tilings")
-holds the tilings, the whole woven square one repeated figure or two: Dag og nat, Puslespil, Drageskæl, Alhambra,
-Skrå kryds, Plus, Plus 3, Kølbuer, Hanefod, Dråber, Fiskeskæl, Bølger, Khatam, Stjernegitter, Stjerner og kors,
-Sildeben, Flyvende gæs, Origami (the owner's order, 28 Oct 2026; Kroge went to Mønstre the same day: its half circles
-cross each other three times, which no tile's cuts do). "Rediger" opens each on Tegn's Escher tab except Plus,
-and Origami, which is Tre former 6 (its colours swapped, its corners turned) in its middle, but its edge strips are
-cut off straight where the tiling would go on, 3.5 mm off it at the 80 mm print; it stays as drawn (escherTab.test.ts
-says why). Khatam opens on it since 2026-10-28 as
+Categories (hearts.jsonc): Klassiske, Stjerner, Mønstre, Fliser, Figurer, Tekst, Hjerter. Fliser ("Tilings")
+holds the tilings: the whole woven square is one figure, or a few, set edge to edge with nothing in the middle that
+differs. Dag og nat, Puslespil, Drageskæl, Alhambra, Skrå kryds, Plus 3, Kølbuer, Hanefod, Dråber, Fiskeskæl, Bølger,
+Cirkler, Superellipser, Polka, Hermanngitter, Khatam, Stjernegitter, Stjerner og kors, Kagome, Stjernefliser, the two
+Penrose hearts, Sildeben, Flyvende gæs and Origami. Cleaned up on 2026-12-22, when the owner asked: Plus, four crosses
+round one, went to Mønstre, and every heart that opens on the Escher tab, or is a tiling by name, came in. (Kroge has
+been in Mønstre since 28 Oct 2026: its half circles cross each other three times, which no tile's cuts do.)
+"Rediger" opens each on Tegn's Escher tab except Kagome, Stjernefliser and the two Penrose hearts, which no
+four-sided tile makes (escherTab.test.ts). Khatam opens on it since 2026-10-28 as
 two shapes, every tile the same turned a quarter round (p4), its red pinwheels floating: its tile's cuts, fitted to
 all of the drawing's stretches at once (its drawn crossings lay 20.0 by 19.8 units apart, not square), within
 0.3 mm of the drawing at the 80 mm print. Tekst holds five hearts made with the design page's text frames and checked

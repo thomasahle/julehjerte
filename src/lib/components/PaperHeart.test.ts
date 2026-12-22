@@ -12,7 +12,8 @@ import { getCenteredRectParams } from '$lib/utils/overlapRect';
 import { createDefaultFingers } from '$lib/editor/defaultCuts';
 import { cutImages } from '$lib/editor/curveSymmetry';
 import { parseHeartFromSVG } from '$lib/utils/svgImport';
-import starSvg from '../../../static/hearts/stjerne.svg?raw';
+// Stjerne as it was drawn until 2026-12-22, its shared nodes a hair apart in the two lobes.
+import starSvg from '$lib/utils/fixtures/star-crooked.svg?raw';
 import { knobTile } from '$lib/pattern/examples.test-helpers';
 // The Escher tab's panel, which Tegn loads when a heart opens on the tab, loaded ahead.
 import '$lib/components/pattern/EscherPanel.svelte';

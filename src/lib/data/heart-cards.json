@@ -260,24 +260,21 @@
     },
     "difficulty": "hard"
   },
-  "circle": {
-    "name": "Uret v2",
+  "uret": {
+    "name": "Uret",
     "names": {
       "da": "Uret",
       "en": "The clock"
     },
-    "difficulty": "hard"
-  },
-  "balls": {
-    "name": "Polka",
-    "difficulty": "expert"
-  },
-  "permo-cirkler": {
-    "name": "Cirkler",
-    "names": {
-      "en": "Circles"
-    },
     "difficulty": "medium"
+  },
+  "circle": {
+    "name": "Uret v2",
+    "names": {
+      "da": "Uret v2",
+      "en": "The clock v2"
+    },
+    "difficulty": "hard"
   },
   "glaskuppel": {
     "name": "Glaskuppel",
@@ -347,12 +344,9 @@
     },
     "difficulty": "medium"
   },
-  "hermanngitter": {
-    "name": "Hermann-gitter",
-    "names": {
-      "en": "Hermann grid"
-    },
-    "difficulty": "expert"
+  "plus": {
+    "name": "Plus",
+    "difficulty": "medium"
   },
   "gitterhjerte": {
     "name": "Gitterhjerte",
@@ -368,14 +362,6 @@
       "en": "Nine panes"
     },
     "difficulty": "hard"
-  },
-  "superellipser": {
-    "name": "Superellipser",
-    "names": {
-      "da": "Superellipser",
-      "en": "Superellipses"
-    },
-    "difficulty": "medium"
   },
   "ni-firkanter": {
     "name": "Ni firkanter",
@@ -399,38 +385,6 @@
       "en": "Bias-check heart"
     },
     "difficulty": "hard"
-  },
-  "kagome": {
-    "name": "Kagome",
-    "names": {
-      "da": "Kagome",
-      "en": "Kagome"
-    },
-    "difficulty": "hard"
-  },
-  "stjernefliser": {
-    "name": "Stjernefliser",
-    "names": {
-      "da": "Stjernefliser",
-      "en": "Star Tiles"
-    },
-    "difficulty": "expert"
-  },
-  "penrose-ring": {
-    "name": "Penrose-ring",
-    "names": {
-      "da": "Penrose-ring",
-      "en": "Penrose Ring"
-    },
-    "difficulty": "hard"
-  },
-  "penrose-stjerner": {
-    "name": "Penrose-stjerner",
-    "names": {
-      "da": "Penrose-stjerner",
-      "en": "Penrose Stars"
-    },
-    "difficulty": "expert"
   },
   "boelgebrud": {
     "name": "Bølgebrud",
@@ -485,10 +439,6 @@
     },
     "difficulty": "medium"
   },
-  "plus": {
-    "name": "Plus",
-    "difficulty": "medium"
-  },
   "plus3": {
     "name": "Plus 3",
     "difficulty": "hard"
@@ -528,6 +478,32 @@
     },
     "difficulty": "medium"
   },
+  "permo-cirkler": {
+    "name": "Cirkler",
+    "names": {
+      "en": "Circles"
+    },
+    "difficulty": "medium"
+  },
+  "superellipser": {
+    "name": "Superellipser",
+    "names": {
+      "da": "Superellipser",
+      "en": "Superellipses"
+    },
+    "difficulty": "hard"
+  },
+  "balls": {
+    "name": "Polka",
+    "difficulty": "expert"
+  },
+  "hermanngitter": {
+    "name": "Hermann-gitter",
+    "names": {
+      "en": "Hermann grid"
+    },
+    "difficulty": "expert"
+  },
   "khatam": {
     "name": "Khatam",
     "difficulty": "expert"
@@ -545,6 +521,38 @@
       "en": "Stars and crosses"
     },
     "difficulty": "hard"
+  },
+  "kagome": {
+    "name": "Kagome",
+    "names": {
+      "da": "Kagome",
+      "en": "Kagome"
+    },
+    "difficulty": "hard"
+  },
+  "stjernefliser": {
+    "name": "Stjernefliser",
+    "names": {
+      "da": "Stjernefliser",
+      "en": "Star Tiles"
+    },
+    "difficulty": "expert"
+  },
+  "penrose-ring": {
+    "name": "Penrose-ring",
+    "names": {
+      "da": "Penrose-ring",
+      "en": "Penrose Ring"
+    },
+    "difficulty": "hard"
+  },
+  "penrose-stjerner": {
+    "name": "Penrose-stjerner",
+    "names": {
+      "da": "Penrose-stjerner",
+      "en": "Penrose Stars"
+    },
+    "difficulty": "expert"
   },
   "sildeben": {
     "name": "Sildeben",
@@ -629,7 +637,7 @@
     "names": {
       "en": "Red flower"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "stjerneblomst": {
     "name": "Stjerneblomst",

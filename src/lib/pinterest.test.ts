@@ -54,7 +54,9 @@ describe('the order', () => {
 
 	it('never pins two hearts of one category on consecutive days', () => {
 		const present = PINTEREST_ORDER.filter((id) => CATEGORY.has(id));
-		for (let i = 1; i < present.length; i++) {
+		// Days already out stay as they were when a heart changes category: Dag og nat and Hermanngitter
+		// (2026-12-20 and 21) became neighbours in Fliser the day after.
+		for (let i = present.indexOf('hermanngitter') + 1; i < present.length; i++) {
 			expect(CATEGORY.get(present[i]), `${present[i - 1]} then ${present[i]}`).not.toBe(CATEGORY.get(present[i - 1]));
 		}
 	});
