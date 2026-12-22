@@ -11,7 +11,13 @@
  */
 import type { Edge, Point } from './geometry';
 
-const key = (p: Point) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+/** Each point's name, written once: a move keeps most of a construction's points. */
+const names = new WeakMap<Point, string>();
+const key = (p: Point) => {
+	let name = names.get(p);
+	if (name === undefined) names.set(p, name = `${p[0].toFixed(6)},${p[1].toFixed(6)}`);
+	return name;
+};
 // Two points with one name: told from the numbers first, the names only of points that near (a name is text made of both numbers).
 const same = (p: Point, q: Point) => p === q || (Math.abs(p[0] - q[0]) < 2e-6 && Math.abs(p[1] - q[1]) < 2e-6 && key(p) === key(q));
 const length = (e: Edge) => Math.hypot(e.to[0] - e.from[0], e.to[1] - e.from[1]);

@@ -1641,6 +1641,12 @@ function* relieveNotches(edges: Edge[], ring: Ring, ports: Port[], allowed: read
 				result.push(edge);
 				continue;
 			}
+			// The chord's ends lie on few edges: the others stay whole.
+			if (!nearSegmentBox(a.point, edge.from, edge.to) && !nearSegmentBox(b.point, edge.from, edge.to)) {
+				const flip = (middle.index - a.index + ring.length) % ring.length < (b.index - a.index + ring.length) % ring.length;
+				add(result, [edge.from, edge.to], flip ? (edge.family === 'A' ? 'B' : 'A') : edge.family, 'outline');
+				continue;
+			}
 			const d = sub(edge.to, edge.from);
 			const splits = [a.point, b.point].filter(p => nearSegmentBox(p, edge.from, edge.to))
 				.map(p => ({ p, t: dot(sub(p, edge.from), d) / dot(d, d) })).filter(({ p, t }) => t > EPS && t < 1 - EPS && distance(p, mix(edge.from, edge.to, t)) < EPS).sort((a, b) => a.t - b.t);

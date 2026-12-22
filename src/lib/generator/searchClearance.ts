@@ -302,6 +302,8 @@ function segmentsHaveIssues(
 			}
 
 			if (bboxDistanceSq(ba, bb) >= minDist2) continue;
+			// Wherever on these two segments the curve comes nearest itself, it is one bend (see below).
+			if (same && prefixLengths && prefixLengths[j + 1]! - prefixLengths[i]! < resolution * .99) continue;
 			const hit = closestPointsBetweenBeziers(sa, sb, { samplesPerCurve: 5, maxSeeds: 8, newtonIterations: 10 });
 			if (vecDist(hit.pointA, endpointsA.start) < opts.proximityEndpointTolerance) continue;
 			if (vecDist(hit.pointA, endpointsA.end) < opts.proximityEndpointTolerance) continue;
