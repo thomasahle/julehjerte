@@ -1353,9 +1353,10 @@ describe('frames from real hearts', () => {
  it('makes the figure in the checks the same however often it is made', () => {
   // The first heart at the default size left its place behind, and the next
   // was searched for around it: other cuts for the same settings.
-  const fish = () => generate({ mode: 'figure', name: 'Fish', contours: faFish.contours as Ring[], colors, style: 'strips', board: 5 }).design;
-  const first = fish();
-  expect(fish().fingers).toEqual(first.fingers);
+  // The mouse is the quickest figure to make of those it happened to.
+  const made = () => generate({ mode: 'figure', name: 'Mouse', contours: mouse.contours as Ring[], colors, style: 'strips', board: 5 }).design;
+  const first = made();
+  expect(made().fingers).toEqual(first.fingers);
  });
  slow('lets the figure in the checks grow to the paper\'s edge, like the frames with room for it', () => {
   const state = { ...defaults, mode: 'figure' as const, style: 'strips' as const, scale: 100 };
