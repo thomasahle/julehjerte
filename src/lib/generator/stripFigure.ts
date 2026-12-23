@@ -22,6 +22,7 @@ import {
 	type Ring
 } from './geometry';
 import { gridClearance } from '$lib/geometry/clearance';
+import { distanceTo, eased, type Push } from './stripRoom';
 
 type Sheet = 'A' | 'B';
 /** A visible piece's sheet, or for a hidden piece whether it is cut in both
@@ -83,9 +84,10 @@ export function generateStripFigure(rings: Ring[], strips: number, scale = .7, b
  * A shift to `keep` comes before them all, or is the only place tried
  * (`alone`), or is left out: the places where the motif keeps its full size
  * coming first (`elsewhere`), or alone (`full`), or alone within NEARBY of
- * it, the nearest first (`nearby`). */
+ * it, the nearest first (`nearby`). The outline is eased aside by `ease`,
+ * rounds of pushes (see `eased`). */
 export function* stripFigures(rings: Ring[], strips: number, scale = .7, budget = 4000, keep?: number,
-	places: 'first' | 'alone' | 'elsewhere' | 'full' | 'nearby' = 'first', side = 0): Generator<StripFigure> {
+	places: 'first' | 'alone' | 'elsewhere' | 'full' | 'nearby' = 'first', side = 0, ease?: Push[][]): Generator<StripFigure> {
 	if (!rings.flat().length) throw new ConstructionError('empty', 'No contour');
 	rings = untouch(rings);
 	type Choice = { placed: Ring[]; graph: StripGraph; values: Value[]; crowded: number; hidden: number; order: number };
@@ -103,7 +105,7 @@ export function* stripFigures(rings: Ring[], strips: number, scale = .7, budget 
 		// A line through a vertex of the outline, or a junction on it, would
 		// make one vertex of more than four cuts: move the motif a hair off it.
 		for (const nudge of [0, 1e-3, 2.3e-3, 4.1e-3, 7.7e-3]) {
-			const placed = placeMotif(rings, scale, order[k], nudge, side);
+			const drawn = placeMotif(rings, scale, order[k], nudge, side), placed = ease ? eased(drawn, ease) : drawn;
 			const graphs = (['motif', 'near'] as const).map(reach => arrangement(placed, strips, reach));
 			if (graphs.some(graph => graph === 'degenerate')) continue;
 			for (const graph of graphs as StripGraph[]) {
@@ -442,13 +444,6 @@ function closest(a: Point[], b: Point[], apart?: [number, number]): [number, num
 				[best, ends] = [d, [x, y]];
 			}
 	return ends;
-}
-
-/** The distance from p to the segment ab. */
-function distanceTo(p: Point, a: Point, b: Point): number {
-	const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
-	const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0;
-	return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
 /** `reach` 'motif': hidden cuts only inside the motif and around islands in

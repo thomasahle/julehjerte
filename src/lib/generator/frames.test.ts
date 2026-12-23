@@ -1309,14 +1309,14 @@ describe('frames from real hearts', () => {
   expect(design.gridSize).toEqual({ x: 3, y: 3 });
   expect(hardToCut).toBeDefined();
  });
- it('reaches a counter alone in its square by its shortest hidden cuts', () => {
+ slow('reaches a counter alone in its square by its shortest hidden cuts', () => {
   // The cuts from their faces' sides leave islands of the bicycle fewer than
   // two; with the shortest ways to them too, it cuts cleanly, where it was
   // hard to cut.
   const { design, hardToCut } = generate({ mode: 'figure', name: 'Bicycle', contours: bicycle.contours as Ring[], colors, style: 'strips' });
   expect(design.gridSize).toEqual({ x: 4, y: 4 });
   expect(hardToCut).toBeUndefined();
- });
+ }, 20000);
  slow('keeps a snowflake in the checks at a size its strips can have, rather than refusing', () => {
   // At 75% no sheets keep every strip whole at the snowflake's place; it
   // keeps a size a little below that it can have there.
@@ -1350,14 +1350,14 @@ describe('frames from real hearts', () => {
   }
   expect(shown.every(size => size! <= .8)).toBe(true);
  }, 30000);
- it('makes the figure in the checks the same however often it is made', () => {
+ slow('makes the figure in the checks the same however often it is made', () => {
   // The first heart at the default size left its place behind, and the next
   // was searched for around it: other cuts for the same settings.
   // The mouse is the quickest figure to make of those it happened to.
   const made = () => generate({ mode: 'figure', name: 'Mouse', contours: mouse.contours as Ring[], colors, style: 'strips', board: 5 }).design;
   const first = made();
   expect(made().fingers).toEqual(first.fingers);
- });
+ }, 20000);
  slow('lets the figure in the checks grow to the paper\'s edge, like the frames with room for it', () => {
   const state = { ...defaults, mode: 'figure' as const, style: 'strips' as const, scale: 100 };
   const link = (s: typeof state | (Omit<typeof state, 'style'> & { style: 'rays' | 'silhouette' })) => linkOf(s);

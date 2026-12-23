@@ -69,7 +69,9 @@ describe('the picture drawn before the cuts are found', () => {
 		for (const [name, contours] of Object.entries({ star: star.contours, tree: tree.contours, heart: heart.contours }) as [string, Ring[]][])
 			for (const board of [3, 4, 5, 6])
 				for (const scale of [.5, .7, .85, 1])
-					expect(mismatch({ mode: 'figure', name, contours, colors, style: 'strips', board, scale }), `${name} ${board} ${scale}`).toBeLessThan(.015);
+					// The cuts' outline is eased aside where they lack room (see
+					// `stripsEased`): the tree on six strips by 2% of the picture.
+					expect(mismatch({ mode: 'figure', name, contours, colors, style: 'strips', board, scale }), `${name} ${board} ${scale}`).toBeLessThan(.025);
 	}, 120000);
 
 	it('tells a drag how far the figure in the checks keeps its size, along the middle and across it', () => {

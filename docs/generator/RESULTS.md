@@ -6419,6 +6419,34 @@ end and not made again (the moon and stars at 100%, which paid for it twice:
 235 s, now 100 s for 109 before). With that, 70 pairs made in turn again:
 every heart the same, 4365 s became 2219 s.
 
+## The figure in the checks eased aside where its cuts lack room
+
+A heart in Figur i ternene was most often hard to cut for a hair: the motif's
+outline passed a junction or a line of the board, or another part of itself,
+nearer than two cuts of one sheet may be (1.5 hundredths of the square). The
+outline is now eased aside there and the heart made again, in up to six
+rounds, each judging the heart made with the last; then up to three rounds
+more where a piece of paper still hangs by less than 2 mm. A straight side
+moves whole, so that it stays straight; a curve bends; no corner moves further
+than 1.7 hundredths of the square (1.4 mm on an 80 mm heart); a motif that is
+its own mirror image stays so. The figure keeps its place and size.
+
+49 list figures at six sizes (50–100%), 294 hearts a board, before and after:
+
+| Strips | Hard to cut | Pieces hanging by under 2 mm | Loose pieces | Median time |
+| --- | --- | --- | --- | --- |
+| 3 | 186 → 99 | 606 → 510 | 67 → 27 | 0.5 → 1.4 s |
+| 4 | 219 → 115 | 1071 → 869 | 157 → 56 | 0.6 → 2.2 s |
+| 5 | 211 → 99 | 1609 → 1281 | 193 → 53 | 0.7 → 2.8 s |
+| 6 | 240 → 115 | 2505 → 1975 | 264 → 85 | 0.9 → 3.5 s |
+
+No heart that was easy to cut became hard, and none changed its place or its
+size. The heart as made without is shown meanwhile. On four strips the
+pictures of the hearts freed differ by 0.4% of their area at the median, 2.7%
+at most (the snowflake at 90%). What is left is mostly crowded in itself (the
+swan, the polar star), or hidden cuts that crowd a junction. Text in the
+checks is left as it was: its letters keep their shapes.
+
 ## Reproduce
 
 See [the harness instructions](README.md). Run `npm run test:generator:robustness` for the full matrix. Per-case results go to `tmp/generator/report.json`, with timings, failure reasons and strip counts. The ordinary test suite includes 35 focused generation/export regressions.

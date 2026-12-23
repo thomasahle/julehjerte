@@ -69,7 +69,9 @@ best of the first few (`bestOfFirst`).
 | `openRecipes` | Tæt om figuren, Kiler, the retired silhouette | `fitted.ts` |
 | `cellRecipes` | Stråler, Strålekrans, the retired check | `geometry.ts` (`generateFigure`, `generateFourPortFigure`), `panels.ts`, `components.ts`, `sunburst.ts` |
 
-Figur i ternene is built by `stripFigure.ts`.
+Figur i ternene is built by `stripFigure.ts`. Where its cuts lack room,
+`stripRoom.ts` eases the motif's outline aside and it is built again
+(`stripsEased` in `generate.ts`).
 
 The builders share `geometry.ts`: the motif's rings as a forest, the four
 gates a motif is entered by, and `fourPortMotif`, which routes the hidden cuts

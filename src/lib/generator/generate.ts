@@ -6,7 +6,8 @@ import { CORNER_GAP, generateCornerChecks, hasThreeCounterLanes, type CornerOpti
 import { generateFittedFigure, mirrorMean, mirrorSymmetric, type GateTies } from './fitted';
 import { sunburstBorder as borderedSunburst } from './sunburst';
 import { generateTextGrid, roomOf, squareCellScale, type TextGridOptions } from './textGrid';
-import { NO_WHOLE_STRIPS, STRIPS, crowdedHiddenCutsSetAside, slidePlace, stripFigures, withCrowdedHiddenCuts } from './stripFigure';
+import { NO_WHOLE_STRIPS, STRIPS, crowdedHiddenCutsSetAside, placeMotif, slidePlace, stripFigures, untouch, withCrowdedHiddenCuts } from './stripFigure';
+import { eased, pushesFor, tightSpots, type Push } from './stripRoom';
 import { BOARD_STRIPS, MOTIF, boardPlacement, boardRadius, boardScale, boardSetting, boardSteps, enclosedAlong, motifChoices, squareChoices, type BoardStyle } from './boardMotif';
 import { TEXT_LAST_STRIPS, TEXT_STRIPS, isTextFigure, textFigureRequest } from './textFigure';
 import { CIRCLE_STYLES, fillSquare, fitCircle, inOneField, withNarrowCrown, crowdsCrown } from './frameFit';
@@ -2909,7 +2910,7 @@ function generateStrips(request: GeneratorRequest): GeneratorResult {
 	const curveFitter = createExactCurveFitter(), moved = new Set<number>();
 	const tried = (size: number, where: Parameters<typeof stripFigures>[5]) => {
 		try {
-			return stripsAt(request, at(size), where, curveFitter, placeAt(at(size)));
+			return stripsEased(request, at(size), where, curveFitter, placeAt(at(size)));
 		} catch (error) {
 			refusal(error);
 			last ??= error;
@@ -2937,11 +2938,73 @@ function generateStrips(request: GeneratorRequest): GeneratorResult {
 	throw last;
 }
 
-/** The figure in the checks at `scale` (see `generateStrips`), at the places
- * `stripFigures` tries around the one its default size chose. */
-function stripsAt(request: GeneratorRequest, scale: number,
+/** The figure in the checks (see `stripsAt`), its outline then eased aside
+ * where the cuts lack room (see `pushesFor`): until the heart is no longer
+ * hard to cut, then a little further where paper still hangs by less than
+ * holds it. Each round judges the heart made with the last. The heart as made
+ * without is shown meanwhile, and kept where nothing better comes of it. Of
+ * 294 hearts (49 figures at six sizes) 219 were hard to cut, now 115; the
+ * pictures of those freed differ by 0.4% of their area at the median. A text's letters
+ * keep their shapes. */
+function stripsEased(request: GeneratorRequest, scale: number,
 	where: Parameters<typeof stripFigures>[5], curveFitter: ReturnType<typeof createExactCurveFitter>,
 	keep: number | undefined): GeneratorResult {
+	const made = stripsAt(request, scale, where, curveFitter, keep), place = made.place;
+	if (request.font || place === undefined) return made;
+	type Eased = { heart: GeneratorResult; rounds: Push[][]; tight: number; weak: number; loose: number };
+	const room = gridClearance(request.board ?? STRIPS), side = request.side ?? 0;
+	const judged = (heart: GeneratorResult, rounds: Push[][]): Eased => {
+		const { weak, loose } = paperFaults(heart.design);
+		return { heart, rounds, tight: tightSpots(heart.design, room).length, weak, loose };
+	};
+	let best = judged(made, []);
+	const done = () => !best.heart.hardToCut && !best.weak && !best.loose;
+	if (done()) return made;
+	progress(made);
+	const contours = untouch(request.contours!), xs = contours.flat().map(p => p[0]), cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+	const mirrored = !side && mirrorSymmetric(contours.map(ring => ring.map(([x, y]): Point => [x - cx, y])));
+	const placed = placeMotif(contours, scale, place, 0, side);
+	const better = (a: Eased, b: Eased) => {
+		const [hard, was] = [a.heart.hardToCut, b.heart.hardToCut], holds = a.weak <= b.weak && a.loose <= b.loose;
+		if (!hard && was) return true;
+		return hard ? !!was && hard.spacing >= was.spacing && a.tight < b.tight && holds : holds && a.weak + a.loose < b.weak + b.loose;
+	};
+	const ease = (room: number, most: number, enough: () => boolean) => {
+		let now = best;
+		for (let round = 0, idle = 0; round < most && idle < EASE_IDLE && !enough(); round++) {
+			const pushes = pushesFor(now.heart.design, eased(placed, now.rounds), room, mirrored);
+			if (!pushes.length) return;
+			let next: Eased | undefined;
+			// Where the whole pushes leave nothing that can be built, half of each.
+			for (const share of [1, .5]) {
+				const rounds = [...now.rounds, pushes.map(({ at, by }): Push => ({ at, by: [by[0] * share, by[1] * share] }))];
+				const heart = unlessRefused(() => stripsAt(request, scale, 'alone', curveFitter, place, rounds));
+				if (!heart) continue;
+				next = judged(heart, rounds);
+				break;
+			}
+			if (!next) return;
+			idle = next.tight < now.tight ? 0 : idle + 1;
+			now = next;
+			if (better(now, best)) [best, idle] = [now, 0];
+		}
+	};
+	if (best.heart.hardToCut) ease(room, EASE_ROUNDS, () => !best.heart.hardToCut);
+	if (!best.heart.hardToCut) ease(Math.max(room, EASE_PAPER), EASE_ROUNDS / 2, done);
+	return best.heart;
+}
+/** Rounds of easing at most, and those in a row that open nothing. */
+const EASE_ROUNDS = 6, EASE_IDLE = 3;
+/** Paper this wide between two cuts holds a piece, in hundredths of the square
+ * (`PAPER_NECK_MM` on an 80 mm heart, and a little). */
+const EASE_PAPER = 2.7;
+
+/** The figure in the checks at `scale` (see `generateStrips`), at the places
+ * `stripFigures` tries around the one its default size chose, its outline
+ * eased by `rounds` of pushes (see `eased`). */
+function stripsAt(request: GeneratorRequest, scale: number,
+	where: Parameters<typeof stripFigures>[5], curveFitter: ReturnType<typeof createExactCurveFitter>,
+	keep: number | undefined, rounds?: Push[][]): GeneratorResult {
 	const contours = request.contours!;
 	let shift: number | undefined;
 	const named = (result: GeneratorResult): GeneratorResult => ({
@@ -2949,7 +3012,7 @@ function stripsAt(request: GeneratorRequest, scale: number,
 	});
 	let rejected: Parameters<typeof hardToCutResult>[1] = [], places = 0;
 	let last: unknown = new ConstructionError('topology', NO_WHOLE_STRIPS);
-	for (const construction of stripFigures(contours, request.board ?? STRIPS, scale, 4000, keep, where, request.side ?? 0)) {
+	for (const construction of stripFigures(contours, request.board ?? STRIPS, scale, 4000, keep, where, request.side ?? 0, rounds)) {
 		if (construction.shift !== shift) {
 			// Nothing at the last place finished cleanly: as hard to cut, if it
 			// can be, before the next place.
