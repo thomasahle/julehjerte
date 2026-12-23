@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
-import { generate } from './generate';
+import { generate, generateDrawn } from './generate';
+import { slow } from './slow.test-helpers';
 import type { Point, Ring } from './geometry';
-import { eased } from './stripRoom';
+import { eased, placementOf } from './easeOutline';
+import pinCat from '../../../static/generator/motifs/pin-cat.json';
+import { rasterizeDesign } from '$lib/paint/rasterize';
 import tree from '../../../static/generator/motifs/tree.json';
 
 const apart = (p: Point, q: Point) => Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -40,3 +43,24 @@ it('eases the outline aside where a tree in the checks passes near the board\'s 
 	expect(heart.hardToCut).toBeUndefined();
 	expect(heart.scale).toBe(.8);
 });
+
+it('finds how a motif lies on the sheet, there and back', () => {
+	const motif: Ring[] = [[[0, 0], [1, 0], [1, 2]], [[-1, 0], [0, 3], [-2, 1], [-3, 0]]], turn = ([x, y]: Point): Point => [50 + 7 * (x - y), 40 + 7 * (x + y)];
+	const { to, back } = placementOf(motif, [[[0, 0], [9, 0], [9, 9], [0, 9]], ...motif.map(ring => ring.map(turn))])!;
+	for (const p of motif.flat()) {
+		expect(apart(to(p), turn(p))).toBeLessThan(1e-9);
+		expect(apart(back(to(p)), p)).toBeLessThan(1e-9);
+	}
+	expect(placementOf(motif, [[[0, 0], [9, 0], [9, 9], [0, 9]]])).toBeUndefined();
+});
+
+slow('eases a hard figure in a frame aside, the frame and its size as they were', () => {
+	// The cat's tail meets its body in a notch the double border leaves on one sheet.
+	const request = { mode: 'figure' as const, name: 'Cat', contours: pinCat.contours as Ring[], style: 'layers' as const, colors: { left: '#ffffff', right: '#b91313' }, scale: .7, gap: 3 };
+	const drawn = generateDrawn(request), heart = generate(request);
+	expect(drawn.hardToCut).toBeDefined();
+	expect(heart.hardToCut).toBeUndefined();
+	expect([heart.design.gridSize, heart.scale]).toEqual([drawn.design.gridSize, drawn.scale]);
+	const [a, b] = [drawn, heart].map(({ design }) => rasterizeDesign(design, 200).data);
+	expect(a.filter((cell, k) => cell !== b[k]).length / a.length).toBeLessThan(.005);
+}, 60000);

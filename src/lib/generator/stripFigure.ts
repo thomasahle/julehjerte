@@ -22,7 +22,7 @@ import {
 	type Ring
 } from './geometry';
 import { gridClearance } from '$lib/geometry/clearance';
-import { distanceTo, eased, type Push } from './stripRoom';
+import { distanceTo, eased, type Push } from './easeOutline';
 
 type Sheet = 'A' | 'B';
 /** A visible piece's sheet, or for a hidden piece whether it is cut in both

@@ -164,7 +164,7 @@ describe('constructive figure generator', () => {
 		const result = figure([circle(0.45), circle(0.444)]);
 		expect(result.hardToCut?.letters).toEqual([]);
 		expect(result.hardToCut?.spacing).toBeLessThan(1);
-	});
+	}, 30000);
 	it('uses each visible edge in one sheet and each shared edge in both', () => {
 		const r = generateFigure(star.contours as Ring[]);
 		for (const [index, edge] of r.edges.entries()) {

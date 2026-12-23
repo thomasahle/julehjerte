@@ -6451,6 +6451,43 @@ along with both pushes, and 428 of the 1,176 hearts stayed hard to cut where
 swan, the polar star), or hidden cuts that crowd a junction. Text in the
 checks is left as it was: its letters keep their shapes.
 
+## A hard figure in the other frames eased aside
+
+The same easing for a single figure in the other frames, where the heart is
+hard to cut: the whole heart is made again with the outline eased, in up to
+six rounds, three in a row that open nothing at most. Small motifs are
+left out, being crowded mostly by hidden cuts, and so are the equal squares,
+which were not measured. Only what may be
+kept is made: at the same size and on the same board, with no last resort but
+the one the hard heart needed. With all of them a swan in Strålekrans at 90%
+took 2.7 hours, without them a minute. A heart is kept only
+
+- with its frame as it was: at most 100 of 240 x 240 cells may change away
+  from the figure. Without this rule 68 hearts came free, but the bands about
+  a cow jumped and swapped colours, and the wedges about a wreath lost their
+  symmetry;
+- and with no more weak or loose pieces added than it opened tight spots (a
+  candy cane had eleven pieces under 2 mm for four).
+
+The 199 hard hearts of 49 list figures at 50, 70 and 90% (Cirkel · Lige store
+tern at more sizes, and on seven strips), before and after:
+
+| | Before | After |
+| --- | --- | --- |
+| Hard to cut | 199 | 149 |
+| Tight spots | 1175 | 883 |
+| Pieces hanging by under 2 mm | 647 | 586 |
+| Loose pieces | 62 | 39 |
+| Needles | 291 | 186 |
+| Sharp tips | 616 | 507 |
+| Hooked ends | 240 | 245 |
+| Median time | 3.9 s | 15.0 s |
+| Longest time | 148 s | 151 s |
+
+Of 104 hearts changed the picture differs by 0.2% at the median and 0.9% at
+most. A heart that was not hard to cut is made as before, in the same time.
+The hard heart can be taken while it is eased.
+
 ## Reproduce
 
 See [the harness instructions](README.md). Run `npm run test:generator:robustness` for the full matrix. Per-case results go to `tmp/generator/report.json`, with timings, failure reasons and strip counts. The ordinary test suite includes 35 focused generation/export regressions.

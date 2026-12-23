@@ -1,7 +1,7 @@
-/** Room for the cuts of a figure in the checks (see `stripFigures`): where the
- * motif's outline passes too near a junction or a line of the board, or two of
- * its own sides are too near each other, the outline is eased aside there, by
- * no more than anyone sees. */
+/** Room for a figure's cuts: where the motif's outline passes too near the
+ * lines beside it, or two of its own sides are too near each other, the
+ * outline is eased aside there, by no more than anyone sees (see
+ * `easedAside`). */
 import { inferOverlapRect } from '$lib/utils/overlapRect';
 import type { HeartDesign } from '$lib/types/heart';
 import { mix, type Point, type Ring } from './geometry';
@@ -120,3 +120,29 @@ export function eased(rings: Ring[], rounds: Push[][]): Ring[] {
 		}));
 	}, rings);
 }
+
+/** How the motif lies on the sheet: the turn, size and move that take one of
+ * its rings to a ring of the frame's picture, and back. None where no ring of
+ * the picture is the motif's. */
+export function placementOf(contours: Ring[], picture: Ring[]): { to(p: Point): Point; back(p: Point): Point } | undefined {
+	const middle = (ring: Ring): Point => [0, 1].map(axis => ring.reduce((sum, p) => sum + p[axis], 0) / ring.length) as Point;
+	const from = contours.reduce((most, ring) => ring.length > most.length ? ring : most, contours[0] ?? []), c = middle(from);
+	for (const ring of picture) {
+		if (!from.length || ring.length !== from.length) continue;
+		const d = middle(ring);
+		let re = 0, im = 0, all = 0;
+		for (const [k, p] of from.entries()) {
+			const x = p[0] - c[0], y = p[1] - c[1], u = ring[k][0] - d[0], v = ring[k][1] - d[1];
+			re += x * u + y * v;
+			im += x * v - y * u;
+			all += x * x + y * y;
+		}
+		const [a, b] = [re / all, im / all], size = a * a + b * b;
+		const to = ([x, y]: Point): Point => [a * (x - c[0]) - b * (y - c[1]) + d[0], b * (x - c[0]) + a * (y - c[1]) + d[1]];
+		if (!(size > 0) || from.some((p, k) => apart(to(p), ring[k]) > ON / 2)) continue;
+		return { to, back: ([x, y]) => [(a * (x - d[0]) + b * (y - d[1])) / size + c[0], (a * (y - d[1]) - b * (x - d[0])) / size + c[1]] };
+	}
+}
+
+/** Whether a point is farther from the outline than easing moves it. */
+export const awayFrom = (outline: Ring[], p: Point) => outline.every(ring => ring.every((a, k) => distanceTo(p, a, ring[(k + 1) % ring.length]) > MOST + 1));

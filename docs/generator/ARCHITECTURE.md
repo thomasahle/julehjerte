@@ -70,8 +70,9 @@ best of the first few (`bestOfFirst`).
 | `cellRecipes` | Stråler, Strålekrans, the retired check | `geometry.ts` (`generateFigure`, `generateFourPortFigure`), `panels.ts`, `components.ts`, `sunburst.ts` |
 
 Figur i ternene is built by `stripFigure.ts`. Where its cuts lack room,
-`stripRoom.ts` eases the motif's outline aside and it is built again
-(`stripsEased` in `generate.ts`).
+`easeOutline.ts` eases the motif's outline aside and it is built again
+(`stripsEased` in `generate.ts`). A single figure in the other frames is eased
+so too where its heart is hard to cut (`figureEased`), its frame kept as it was.
 
 The builders share `geometry.ts`: the motif's rings as a forest, the four
 gates a motif is entered by, and `fourPortMotif`, which routes the hidden cuts

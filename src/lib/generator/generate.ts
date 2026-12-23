@@ -7,7 +7,7 @@ import { generateFittedFigure, mirrorMean, mirrorSymmetric, type GateTies } from
 import { sunburstBorder as borderedSunburst } from './sunburst';
 import { generateTextGrid, roomOf, squareCellScale, type TextGridOptions } from './textGrid';
 import { NO_WHOLE_STRIPS, STRIPS, crowdedHiddenCutsSetAside, placeMotif, slidePlace, stripFigures, untouch, withCrowdedHiddenCuts } from './stripFigure';
-import { eased, pushesFor, tightSpots, type Push } from './stripRoom';
+import { awayFrom, eased, placementOf, pushesFor, tightSpots, type Push } from './easeOutline';
 import { BOARD_STRIPS, MOTIF, boardPlacement, boardRadius, boardScale, boardSetting, boardSteps, enclosedAlong, motifChoices, squareChoices, type BoardStyle } from './boardMotif';
 import { TEXT_LAST_STRIPS, TEXT_STRIPS, isTextFigure, textFigureRequest } from './textFigure';
 import { CIRCLE_STYLES, fillSquare, fitCircle, inOneField, withNarrowCrown, crowdsCrown } from './frameFit';
@@ -2213,7 +2213,50 @@ function freshTries() {
 }
 /** On while a heart is made that may not be kept: none found on its way is shown (see `straightOrTurned`). */
 const unheard = ambientSwitch();
+/** The heart for a request. A figure's that is hard to cut is made again with
+ * its outline eased aside where its cuts lack room (see `figureEased`). */
 export function generate(request: GeneratorRequest): GeneratorResult {
+	if (!making) resorted = undefined;
+	const made = generateDrawn(request);
+	return making || !made.hardToCut ? made : figureEased(request, made);
+}
+/** On while a hard heart is made again with its figure eased aside: only at its size and on its board, as that is
+ * all that would be kept, so without the smaller sizes and any last resort but the hard heart's own, which take the
+ * longest. */
+const easing = ambientSwitch();
+/** A hard-to-cut heart of one figure in a frame, its figure's outline eased
+ * aside (see `easedAside`) and the whole heart made again, on the same board
+ * and as large; the figure in the checks was eased while it was made. The
+ * hard heart can be taken meanwhile. */
+function figureEased(request: GeneratorRequest, made: GeneratorResult): GeneratorResult {
+	if (request.mode !== 'figure' || request.font || !request.contours || ['strips', ...BOARD_FRAMES].includes(request.style ?? '')) return made;
+	const known = knownOf(made, request.scale ?? .7), drawn = spurless(request), contours = normalizeContours(drawn.contours ?? []);
+	// A motif that needed a finer board than the frame's own lies where it would on that.
+	const rings = unlessRefused(() => picture(drawn, known) ?? picture(drawn, { ...known, board: undefined }))?.rings, placement = rings && placementOf(contours, rings);
+	if (!placement) return made;
+	const placed = contours.map(ring => ring.map(placement.to)), before = rasterizeDesign(made.design, FRAME_CELLS).data;
+	// The frame stays as it is: a frame fitted to the motif would else jump (the bands about a cow), or lose its
+	// symmetry (the wedges about a wreath).
+	const frameMoved = (heart: GeneratorResult) => {
+		const after = rasterizeDesign(heart.design, FRAME_CELLS).data, at = (k: number) => (k + .5) * 100 / FRAME_CELLS;
+		let moved = 0;
+		for (const [i, cell] of after.entries()) if (cell !== before[i] && awayFrom(placed, [at(i % FRAME_CELLS), at(Math.floor(i / FRAME_CELLS))])) moved++;
+		return moved;
+	};
+	// With the last resort the hard heart needed, from the start.
+	const resort = resorted, again = (build: () => GeneratorResult) => easing.during(() => unheard.during(() => resort === undefined ? build() : allowingLastResort(resort, build)));
+	const same = (heart: GeneratorResult) => heart.design.gridSize.x === made.design.gridSize.x && heart.scale === made.scale && !heart.enclosed === !made.enclosed && !heart.whole === !made.whole;
+	return easedAside(made, placed, mirroredMotif(contours), false, heart => { if (!unheard.on) progressListener?.(heart, true); }, rounds => {
+		const heart = again(() => generateDrawn({ ...request, contours: eased(placed, rounds).map(ring => ring.map(placement.back)) }));
+		if (!same(heart) || frameMoved(heart) > FRAME_MOVED) throw new ConstructionError('topology', 'Eased aside it takes another board, size or frame');
+		return heart;
+	});
+}
+/** The picture is compared on this many cells a side (see `figureEased`), and the frame has moved where more
+ * of them than this change away from the figure. */
+const FRAME_CELLS = 240, FRAME_MOVED = 100;
+/** The heart for a request, its figure's outline as drawn (see `figureEased`). */
+export function generateDrawn(request: GeneratorRequest): GeneratorResult {
 	// A picture solved once by the exact-outline search keeps the cuts found
 	// for it, where they cut cleanly at this size (see `recipes`); every other
 	// heart is built as below, and a topology's stored cuts drawn on it where
@@ -2428,7 +2471,7 @@ function generateMade(request: GeneratorRequest): GeneratorResult {
 	try {
 		return generateTrimmed(request);
 	} catch (error) {
-		if (remaking || making > 1 || !isRefusal(error) || request.mode !== 'figure') throw error;
+		if (remaking || easing.on || making > 1 || !isRefusal(error) || request.mode !== 'figure') throw error;
 		const contours = request.contours ?? [], pieces = forest(normalizeContours(contours));
 		const closed = closedAtContacts(contours, 1.25 / ((request.frameSize ?? 70) * (request.scale ?? .7)));
 		const again = [
@@ -2568,7 +2611,7 @@ function generateAsAsked(request: GeneratorRequest): GeneratorResult {
 		// for, at any size, shows it on the nearest that can (the finer of two),
 		// as the page then says.
 		const range = request.mode === 'figure' ? BOARD_STRIPS[request.style as BoardStyle] : undefined;
-		if (!range || !isRefusal(error)) throw error;
+		if (!range || easing.on || !isRefusal(error)) throw error;
 		const asked = request.board ?? range.initial, boards: number[] = [];
 		for (let n = range.min; n <= range.max; n += range.step) if (n !== asked) boards.push(n);
 		boards.sort((a, b) => Math.abs(a - asked) - Math.abs(b - asked) || b - a);
@@ -2600,7 +2643,7 @@ function generateAtSizeOrSmaller(request: GeneratorRequest): GeneratorResult {
 		refusal(error);
 		failure = error;
 	}
-	if (scale <= .7 || request.mode === 'figure' && request.style === 'board' || quickAgain || atSizeOnly) {
+	if (scale <= .7 || request.mode === 'figure' && request.style === 'board' || quickAgain || atSizeOnly || easing.on) {
 		if (drawnSmaller) return drawnSmaller;
 		throw failure;
 	}
@@ -2758,6 +2801,8 @@ const withPassingLanes = passingLanes.during;
 const LAST_RESORTS = [[withVisibleIslands, visibleIslandsSetAside], [withCrowdedHiddenCuts, crowdedHiddenCutsSetAside], [withEveryWay, everyWaySetAside], [withPassingLanes, passingLanesSetAside]] as const;
 /** The last resorts allowed while a heart is made (see `allowingLastResort`). */
 const allowed = LAST_RESORTS.map(() => false);
+/** The last resort the latest heart was made with, if any (see `figureEased`). */
+let resorted: number | undefined;
 function allowingLastResort<T>(k: number, build: () => T): T {
 	const before = allowed[k];
 	allowed[k] = true;
@@ -2799,11 +2844,13 @@ function generateAtSizeOrLastResort(request: GeneratorRequest): GeneratorResult 
 	try {
 		return generateAtSize(request);
 	} catch (error) {
-		if (!isRefusal(error) || quickAgain) throw error;
+		if (!isRefusal(error) || quickAgain || easing.on) throw error;
 		for (const [k, [, setAside]] of LAST_RESORTS.entries()) {
 			if (setAside() === before[k]) continue;
 			const made = unlessRefused(() => allowingLastResort(k, () => generateAtSize(request)));
-			if (made) return made;
+			if (!made) continue;
+			resorted = k;
+			return made;
 		}
 		throw error;
 	} finally {
@@ -2857,10 +2904,13 @@ function generateAtSize(request: GeneratorRequest): GeneratorResult {
 	};
 	const made = unlessRefused(() => preferred());
 	if (made) return made;
+	if (easing.on) throw last ?? new ConstructionError('topology', 'No alternative');
 	for (const k of LAST_RESORTS.keys()) {
 		if (![...setAsideBy.values()].some(aside => aside[k])) continue;
-		const resorted = unlessRefused(() => allowingLastResort(k, () => preferred(k)));
-		if (resorted) return resorted;
+		const made = unlessRefused(() => allowingLastResort(k, () => preferred(k)));
+		if (!made) continue;
+		resorted = k;
+		return made;
 	}
 	for (const [index, { request: alternative, lastResort }] of alternatives.entries()) {
 		if (!lastResort) continue;
@@ -2939,33 +2989,46 @@ function generateStrips(request: GeneratorRequest): GeneratorResult {
 }
 
 /** The figure in the checks (see `stripsAt`), its outline then eased aside
- * where the cuts lack room (see `pushesFor`): until the heart is no longer
- * hard to cut, then a little further where paper still hangs by less than
- * holds it. Each round judges the heart made with the last. The heart as made
- * without is shown meanwhile, and kept where nothing better comes of it. Of
- * 294 hearts (49 figures at six sizes) 219 were hard to cut, now 90. A text's letters
- * keep their shapes. */
+ * where the cuts lack room (see `easedAside`), and a little further where
+ * paper hangs by less than holds it. Of 294 hearts (49 figures at six sizes)
+ * 219 were hard to cut, now 90. A text's letters keep their shapes. */
 function stripsEased(request: GeneratorRequest, scale: number,
 	where: Parameters<typeof stripFigures>[5], curveFitter: ReturnType<typeof createExactCurveFitter>,
 	keep: number | undefined): GeneratorResult {
-	const made = stripsAt(request, scale, where, curveFitter, keep), place = made.place;
+	const made = stripsAt(request, scale, where, curveFitter, keep), { place } = made;
 	if (request.font || place === undefined) return made;
+	const contours = untouch(request.contours!), side = request.side ?? 0;
+	return easedAside(made, placeMotif(contours, scale, place, 0, side), !side && mirroredMotif(contours), true, progress,
+		rounds => stripsAt(request, scale, 'alone', curveFitter, place, rounds));
+}
+/** Whether the motif is its own mirror image across its own middle. */
+function mirroredMotif(contours: Ring[]): boolean {
+	const xs = contours.flat().map(p => p[0]), cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+	return mirrorSymmetric(contours.map(ring => ring.map(([x, y]): Point => [x - cx, y])));
+}
+
+/** A heart made again with its motif's outline, `placed` on the sheet, eased
+ * aside where its cuts lack room (see `pushesFor`), in rounds that each judge
+ * the heart made with the last: until it is no longer hard to cut, then, for
+ * `paper`, a little further where pieces still hang by less than holds them.
+ * The heart as it was is `shown` meanwhile, and kept where nothing better
+ * comes of it. */
+function easedAside(made: GeneratorResult, placed: Ring[], mirrored: boolean, paper: boolean,
+	shown: (heart: GeneratorResult) => void, make: (rounds: Push[][]) => GeneratorResult): GeneratorResult {
 	type Eased = { heart: GeneratorResult; rounds: Push[][]; tight: number; weak: number; loose: number };
-	const room = gridClearance(request.board ?? STRIPS), side = request.side ?? 0;
+	const { x, y } = made.design.gridSize, room = gridClearance(x, y);
 	const judged = (heart: GeneratorResult, rounds: Push[][]): Eased => {
 		const { weak, loose } = paperFaults(heart.design);
 		return { heart, rounds, tight: tightSpots(heart.design, room).length, weak, loose };
 	};
 	let best = judged(made, []);
-	const done = () => !best.heart.hardToCut && !best.weak && !best.loose;
+	const done = () => !best.heart.hardToCut && (!paper || !best.weak && !best.loose);
 	if (done()) return made;
-	progress(made);
-	const contours = untouch(request.contours!), xs = contours.flat().map(p => p[0]), cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-	const mirrored = !side && mirrorSymmetric(contours.map(ring => ring.map(([x, y]): Point => [x - cx, y])));
-	const placed = placeMotif(contours, scale, place, 0, side);
+	shown(made);
 	const better = (a: Eased, b: Eased) => {
 		const [hard, was] = [a.heart.hardToCut, b.heart.hardToCut], holds = a.weak <= b.weak && a.loose <= b.loose;
-		if (!hard && was) return true;
+		// Clean for hard, but not for more weak paper than the tight spots it opened (a candy cane had 11 for 4).
+		if (!hard && was) return paper || a.weak + a.loose <= b.weak + b.loose + b.tight;
 		return hard ? !!was && hard.spacing >= was.spacing && a.tight < b.tight && holds : holds && a.weak + a.loose < b.weak + b.loose;
 	};
 	const ease = (room: number, most: number, enough: () => boolean) => {
@@ -2977,7 +3040,7 @@ function stripsEased(request: GeneratorRequest, scale: number,
 			// Where the whole pushes leave nothing that can be built, half of each.
 			for (const share of [1, .5]) {
 				const rounds = [...now.rounds, pushes.map((push): Push => ({ ...push, by: [push.by[0] * share, push.by[1] * share] }))];
-				const heart = unlessRefused(() => stripsAt(request, scale, 'alone', curveFitter, place, rounds));
+				const heart = unlessRefused(() => make(rounds));
 				if (!heart) continue;
 				next = judged(heart, rounds);
 				break;
@@ -2989,7 +3052,7 @@ function stripsEased(request: GeneratorRequest, scale: number,
 		}
 	};
 	if (best.heart.hardToCut) ease(room, EASE_ROUNDS, () => !best.heart.hardToCut);
-	if (!best.heart.hardToCut) ease(Math.max(room, EASE_PAPER), EASE_ROUNDS / 2, done);
+	if (paper && !best.heart.hardToCut) ease(Math.max(room, EASE_PAPER), EASE_ROUNDS / 2, done);
 	return best.heart;
 }
 /** Rounds of easing at most, and those in a row that open nothing. */

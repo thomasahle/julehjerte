@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { linkOf } from './fixtures/link';
 import { slow } from './slow.test-helpers';
-import { generate, onProgress, fillSquare, fitCircle } from './generate';
+import { generate, generateDrawn, onProgress, fillSquare, fitCircle } from './generate';
 import { cutHooks, cutMeasures, cutTipCounts } from './cutQuality';
 import { generateFittedFigure, mirrorMean, mirrorSymmetric } from './fitted';
 import { generateLayeredFigure } from './layers';
@@ -192,7 +192,7 @@ describe('complete motif frames', () => {
  slow('bends a hard-to-cut figure at sharp tips where its narrowest paper keeps', () => {
   // The cat's tail meets its body in a notch the double border leaves on one
   // sheet (hard to cut); its connections' sharp tips bend as a clean heart's.
-  const result = generate({ mode: 'figure', name: 'Cat', contours: pinCat.contours as Ring[], colors, style: 'layers' });
+  const result = generateDrawn({ mode: 'figure', name: 'Cat', contours: pinCat.contours as Ring[], colors, style: 'layers' });
   expect(result.hardToCut).toBeDefined();
   expect(cutTipCounts(result.design)).toEqual([1, 1]);
  });
@@ -296,7 +296,7 @@ describe('complete motif frames', () => {
   // At 70% in the rays the wreath, hard to cut, kept two needles where its
   // bridges' indices had slipped; made again with exact ones and its
   // retries, it has none.
-  const { design, hardToCut } = generate({ mode: 'figure', name: 'Wreath', contours: wreath.contours as Ring[], colors, style: 'rays', scale: .7, gap: 3 });
+  const { design, hardToCut } = generateDrawn({ mode: 'figure', name: 'Wreath', contours: wreath.contours as Ring[], colors, style: 'rays', scale: .7, gap: 3 });
   expect(hardToCut).toBeDefined();
   expect(cutTipCounts(design)).toEqual([0, 1]);
   expect(paperFaults(design)).toEqual({ weak: 4, loose: 0 });
@@ -1055,7 +1055,7 @@ describe('frames from real hearts', () => {
  slow('reaches the elephant\'s pieces in the fitted frame another way where nothing else builds', () => {
   // The open frames refused it at every size; their last resort now goes
   // round the pieces in its way, as the rays' and the board circle's do.
-  const { design, hardToCut } = generate({ mode: 'figure', name: 'Elephant', contours: elephant.contours as Ring[], colors, style: 'fitted', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
+  const { design, hardToCut } = generateDrawn({ mode: 'figure', name: 'Elephant', contours: elephant.contours as Ring[], colors, style: 'fitted', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
   expect(design.fingers.length).toBeGreaterThan(0);
   expect(paperFaults(design).weak).toBe(0);
   expect(hardToCut).toBeDefined();
@@ -1393,7 +1393,7 @@ describe('frames from real hearts', () => {
  });
  slow('weaves islands too close for hidden chains along visible spokes, hard to cut rather than refused', () => {
   // The sun's rays route only along visible spokes; nothing else does.
-  const { design, hardToCut } = generate({ mode: 'figure', name: 'Sun', contours: sun.contours as Ring[], colors, style: 'board' });
+  const { design, hardToCut } = generateDrawn({ mode: 'figure', name: 'Sun', contours: sun.contours as Ring[], colors, style: 'board' });
   expect(design.gridSize).toEqual({ x: 5, y: 5 });
   expect(hardToCut).toBeDefined();
  });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { chooseRecipe, isTopology, recipeEdges, recipeOutline, ringCorners, type MotifRecipe, type RecipeChord, type RecipeFile } from './recipes';
 import { islandOn, motifFit, motifRings, nestingOf, topologyConstruction, topologyOf } from './topologyRecipes';
 import { boardOutline } from './boardOutline';
-import { constructionOf, fromTopology, generate, knownOf, spurless, storedHearts } from './generate';
+import { constructionOf, fromTopology, generate, generateDrawn, knownOf, spurless, storedHearts } from './generate';
 import { sharedCuts, withoutCut } from './cutMoves';
 import { betterCuts, cutHooks, cutMeasures } from './cutQuality';
 import { narrowestNecks, surelyBetter, templateScore } from './templateScore';
@@ -366,7 +366,7 @@ describe('stored recipes', () => {
 		// The cow on seven strips at 45%: no recipe of its pair finishes clean, the generator's heart is
 		// hard to cut with five places the paper may tear, a recipe's hard to cut as narrow with none.
 		const asked = { mode: 'figure' as const, name: 'Cow', contours: cow.contours as Ring[], colors: { left: '#ffffff', right: '#b91313' }, style: 'board' as const, board: 7, frame: 'circle' as const, frameSize: 70, scale: .45, gap: 3 };
-		const own = generate(asked), made = generate({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
+		const own = generateDrawn(asked), made = generateDrawn({ ...asked, recipes: (board as unknown as RecipeFile).recipes });
 		const rings = picture(spurless(asked), knownOf(own, .45))!.rings;
 		expect(own.hardToCut && made.hardToCut).toBeTruthy();
 		expect(cutMeasures(own.design, rings)[0]).toBe(5);
