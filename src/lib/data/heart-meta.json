@@ -400,7 +400,10 @@
       "sharedTemplate": true
     },
     "photo": null,
-    "film": null
+    "film": {
+      "v": "0ff278a2f1",
+      "bytes": 370372
+    }
   },
   "stjerne-ramme": {
     "name": "Stjerne Ramme",
@@ -1154,7 +1157,10 @@
       "sharedTemplate": true
     },
     "photo": null,
-    "film": null
+    "film": {
+      "v": "42bff85560",
+      "bytes": 385400
+    }
   },
   "circle": {
     "name": "Uret v2",
@@ -2182,7 +2188,10 @@
       "sharedTemplate": true
     },
     "photo": null,
-    "film": null
+    "film": {
+      "v": "2893b3a238",
+      "bytes": 464706
+    }
   },
   "balls": {
     "name": "Polka",
@@ -2865,7 +2874,10 @@
       "sharedTemplate": true
     },
     "photo": null,
-    "film": null
+    "film": {
+      "v": "13ac746cdb",
+      "bytes": 264588
+    }
   },
   "stjerneblomst": {
     "name": "Stjerneblomst",
