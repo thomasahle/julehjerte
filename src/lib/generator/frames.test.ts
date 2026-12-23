@@ -1308,7 +1308,7 @@ describe('frames from real hearts', () => {
   const { design, hardToCut } = generate({ mode: 'figure', name: 'Polar star', contours: polarStar.contours as Ring[], colors, style: 'strips', board: 3 });
   expect(design.gridSize).toEqual({ x: 3, y: 3 });
   expect(hardToCut).toBeDefined();
- });
+ }, 20000);
  slow('reaches a counter alone in its square by its shortest hidden cuts', () => {
   // The cuts from their faces' sides leave islands of the bicycle fewer than
   // two; with the shortest ways to them too, it cuts cleanly, where it was

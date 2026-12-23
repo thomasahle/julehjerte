@@ -6,8 +6,9 @@ import { inferOverlapRect } from '$lib/utils/overlapRect';
 import type { HeartDesign } from '$lib/types/heart';
 import { mix, type Point, type Ring } from './geometry';
 
-/** The outline moves by `by` at `at` (see `eased`). */
-export type Push = { at: Point; by: Point };
+/** The outline moves by `by` at `at` (see `eased`): away from another part of
+ * it, only what lies on this side of the middle `from` between the two. */
+export type Push = { at: Point; by: Point; from?: Point };
 /** How far a push is felt along the outline, in hundredths of the square. */
 const REACH = 11;
 /** The most any point of the outline moves, in hundredths of the square. */
@@ -69,18 +70,19 @@ export function tightSpots(design: HeartDesign, room: number): [Point, Point][] 
  * images too. */
 export function pushesFor(design: HeartDesign, outline: Ring[], room: number, mirrored: boolean): Push[] {
 	const pushes: Push[] = [], off = (p: Point) => Math.min(...outline.map(ring => Math.min(...ring.map((a, k) => distanceTo(p, a, ring[(k + 1) % ring.length])))));
-	const add = (at: Point, by: Point) => {
-		if (!pushes.some(push => apart(push.at, at) < 1 && apart(push.by, by) < .5)) pushes.push({ at, by });
+	const add = (at: Point, by: Point, from?: Point) => {
+		if (!pushes.some(push => apart(push.at, at) < 1 && apart(push.by, by) < .5)) pushes.push({ at, by, from });
 	};
 	for (const [p, q] of tightSpots(design, room)) {
 		const d = apart(p, q);
 		// Cuts that meet part by no push.
 		if (d < 1e-3) continue;
 		const [offP, offQ] = [off(p), off(q)], sides: [Point, Point][] = [...offP < ON ? [[p, q] as [Point, Point]] : [], ...offQ < ON ? [[q, p] as [Point, Point]] : []];
+		const middle = sides.length === 2 ? mix(p, q, .5) : undefined;
 		for (const [side, other] of sides) {
 			const f = (room * 1.08 - d) / d / sides.length, by: Point = [(side[0] - other[0]) * f, (side[1] - other[1]) * f];
-			add(side, by);
-			if (mirrored) add([side[1], side[0]], [by[1], by[0]]);
+			add(side, by, middle);
+			if (mirrored) add([side[1], side[0]], [by[1], by[0]], middle && [middle[1], middle[0]]);
 		}
 	}
 	return pushes;
@@ -101,10 +103,12 @@ export function eased(rings: Ring[], rounds: Push[][]): Ring[] {
 		});
 		return now.map((ring, r) => ring.map((p, k) => {
 			let total = 0, x = 0, y = 0, most = 0;
-			for (const [i, { at, by }] of pushes.entries()) {
+			for (const [i, { at, by, from }] of pushes.entries()) {
 				const [a, b] = sides[i], d = distanceTo(p, a, b) / REACH;
 				if (d >= 1) continue;
-				const w = (1 + Math.cos(Math.PI * d)) / 2, share = w / (1 + apart(p, at));
+				const beyond = from ? ((p[0] - from[0]) * by[0] + (p[1] - from[1]) * by[1]) / ((at[0] - from[0]) * by[0] + (at[1] - from[1]) * by[1]) : 1;
+				if (beyond <= 0) continue;
+				const w = Math.min(1, beyond) * (1 + Math.cos(Math.PI * d)) / 2, share = w / (1 + apart(p, at));
 				most = Math.max(most, w);
 				total += share;
 				x += by[0] * share;

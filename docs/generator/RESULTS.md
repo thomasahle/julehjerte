@@ -6435,15 +6435,19 @@ its own mirror image stays so. The figure keeps its place and size.
 
 | Strips | Hard to cut | Pieces hanging by under 2 mm | Loose pieces | Median time |
 | --- | --- | --- | --- | --- |
-| 3 | 186 → 99 | 606 → 510 | 67 → 27 | 0.5 → 1.4 s |
-| 4 | 219 → 115 | 1071 → 869 | 157 → 56 | 0.6 → 2.2 s |
-| 5 | 211 → 99 | 1609 → 1281 | 193 → 53 | 0.7 → 2.8 s |
-| 6 | 240 → 115 | 2505 → 1975 | 264 → 85 | 0.9 → 3.5 s |
+| 3 | 186 → 72 | 606 → 496 | 67 → 19 | 0.5 → 1.5 s |
+| 4 | 219 → 90 | 1071 → 865 | 157 → 64 | 0.6 → 2.1 s |
+| 5 | 211 → 74 | 1609 → 1269 | 193 → 57 | 0.7 → 2.8 s |
+| 6 | 240 → 91 | 2505 → 1949 | 264 → 53 | 0.9 → 4.2 s |
 
 No heart that was easy to cut became hard, and none changed its place or its
-size. The heart as made without is shown meanwhile. On four strips the
-pictures of the hearts freed differ by 0.4% of their area at the median, 2.7%
-at most (the snowflake at 90%). What is left is mostly crowded in itself (the
+size. The heart as made without is shown meanwhile. Twelve pictures on four
+strips laid over those before differ by at most 1.8% of their area; the star at
+100% on six strips, whose long sides move whole, by 3.3%. Where two
+parts of the outline are too near each other, each push moves only its own
+side of the middle between them; moving whatever lay near, both sides went
+along with both pushes, and 428 of the 1,176 hearts stayed hard to cut where
+327 do now. What is left is mostly crowded in itself (the
 swan, the polar star), or hidden cuts that crowd a junction. Text in the
 checks is left as it was: its letters keep their shapes.
 

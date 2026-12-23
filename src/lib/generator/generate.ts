@@ -2943,8 +2943,7 @@ function generateStrips(request: GeneratorRequest): GeneratorResult {
  * hard to cut, then a little further where paper still hangs by less than
  * holds it. Each round judges the heart made with the last. The heart as made
  * without is shown meanwhile, and kept where nothing better comes of it. Of
- * 294 hearts (49 figures at six sizes) 219 were hard to cut, now 115; the
- * pictures of those freed differ by 0.4% of their area at the median. A text's letters
+ * 294 hearts (49 figures at six sizes) 219 were hard to cut, now 90. A text's letters
  * keep their shapes. */
 function stripsEased(request: GeneratorRequest, scale: number,
 	where: Parameters<typeof stripFigures>[5], curveFitter: ReturnType<typeof createExactCurveFitter>,
@@ -2977,7 +2976,7 @@ function stripsEased(request: GeneratorRequest, scale: number,
 			let next: Eased | undefined;
 			// Where the whole pushes leave nothing that can be built, half of each.
 			for (const share of [1, .5]) {
-				const rounds = [...now.rounds, pushes.map(({ at, by }): Push => ({ at, by: [by[0] * share, by[1] * share] }))];
+				const rounds = [...now.rounds, pushes.map((push): Push => ({ ...push, by: [push.by[0] * share, push.by[1] * share] }))];
 				const heart = unlessRefused(() => stripsAt(request, scale, 'alone', curveFitter, place, rounds));
 				if (!heart) continue;
 				next = judged(heart, rounds);
