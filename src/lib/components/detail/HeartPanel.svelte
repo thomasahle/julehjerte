@@ -45,6 +45,8 @@
 		onDetails?: (details: { name: string; author: string; description: string }) => void;
 		/** Open the form as the heart arrives: it came from the editor under a name nobody typed. */
 		askDetails?: boolean;
+		/** Links to plain checks of more strips in Tegn, under the description (the classic 3 × 3). */
+		moreStrips?: { strips: number; href: string }[];
 		/** The small buttons beside the name, and the large ones at the card's foot; a phone has its own outside the card. */
 		corner?: Snippet;
 		foot?: Snippet;
@@ -60,6 +62,7 @@
 		isShared = false,
 		onDetails,
 		askDetails = false,
+		moreStrips = [],
 		corner,
 		foot
 	}: Props = $props();
@@ -137,6 +140,15 @@
 				{/each}
 			</p>
 		</div>
+	{/if}
+
+	{#if moreStrips.length}
+		<p class="more-strips">
+			{t('moreStripsHint', lang)}
+			{#each moreStrips as { strips, href } (strips)}
+				<a {href}>{strips} × {strips}</a>
+			{/each}
+		</p>
 	{/if}
 
 	{#if onDetails && editing}
@@ -304,6 +316,28 @@
 		color: var(--ink);
 	}
 
+	.more-strips {
+		margin: 0;
+		font-size: 17px;
+		line-height: 1.5;
+		color: var(--ink);
+	}
+
+	/* A little room round each, so a finger finds the right one. */
+	.more-strips a {
+		display: inline-block;
+		padding: 4px 6px;
+		margin: -4px 0;
+		color: var(--green);
+		white-space: nowrap;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.more-strips a:hover {
+		color: var(--red);
+	}
+
 	.edit-details {
 		display: inline-flex;
 		align-items: center;
@@ -451,7 +485,8 @@
 			display: contents;
 		}
 
-		.description {
+		.description,
+		.more-strips {
 			font-size: 16px;
 		}
 

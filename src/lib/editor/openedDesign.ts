@@ -7,6 +7,7 @@
 import type { Finger, GridSize, HeartDesign, HeartPattern } from '$lib/types/heart';
 import { t, type Language } from '$lib/i18n';
 import { heartName } from '$lib/utils/heartName';
+import { createStraightFingers } from './defaultCuts';
 
 export type OpenedDesign = {
 	/** The heart Tegn draws: its cuts, its grid, which strips weave on top, and the Escher tab's tile. */
@@ -39,6 +40,12 @@ export function blankOpened(lang: Language): OpenedDesign {
 		initial: null,
 		editMode: false
 	};
+}
+
+/** A plain check of `n` × `n` straight strips (`?strips=4`), to shape or to fetch as it is: a new heart, like the blank one. */
+export function stripsOpened(n: number, lang: Language): OpenedDesign {
+	const blank = blankOpened(lang);
+	return { ...blank, heart: { ...blank.heart, fingers: createStraightFingers(n), gridSize: { x: n, y: n } } };
 }
 
 /**

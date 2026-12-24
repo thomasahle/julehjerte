@@ -46,3 +46,14 @@ export function createDefaultFingers(sizeInput: GridSize): Finger[] {
 
 	return result;
 }
+
+/** The same cuts straight: the classic check, `n` strips in each half. */
+export function createStraightFingers(n: number): Finger[] {
+	return createDefaultFingers({ x: n, y: n }).map((finger) => ({
+		...finger,
+		segments: finger.segments.map(({ p0, p3 }) => {
+			const at = (t: number): Vec => ({ x: p0.x + (p3.x - p0.x) * t, y: p0.y + (p3.y - p0.y) * t });
+			return { p0, p1: at(1 / 3), p2: at(2 / 3), p3 };
+		})
+	}));
+}

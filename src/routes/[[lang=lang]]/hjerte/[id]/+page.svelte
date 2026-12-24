@@ -575,6 +575,7 @@
             {isShared}
             onDetails={isUserCreated ? keepDetails : undefined}
             askDetails={nameAsked}
+            moreStrips={heartId === 'classic-3x3' ? [4, 5].map((strips) => ({ strips, href: editorHref(lang, `?strips=${strips}`) })) : []}
           >
             {#snippet corner()}{@render actions('corner')}{/snippet}
             {#snippet foot()}{@render actions('card')}{/snippet}

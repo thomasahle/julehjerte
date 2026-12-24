@@ -24,6 +24,7 @@
   import { decodeDesignLink, encodeDesignLink } from '$lib/utils/shareDesign';
   import {
     blankOpened,
+    stripsOpened,
     draftOpened,
     galleryOpened,
     importOpened,
@@ -31,6 +32,7 @@
     sessionOpened,
     type OpenedDesign
   } from '$lib/editor/openedDesign';
+  import { MAX_GRID_SIZE, MIN_GRID_SIZE } from '$lib/constants';
   import { importSummary } from '$lib/utils/svgImportSummary';
   import { downloadHeartSvg } from '$lib/editor/svgDownloads';
   import { sanitizeHtml } from '$lib/utils';
@@ -106,6 +108,7 @@
   // The editor accepts these URL inputs:
   //   /editor/?from=<gallery-id>   loads /hearts/<id>.svg (like the detail page) and edits a copy
   //   /editor/?from=session        takes the heart Mal found out of the editor session (PAINT.md §3)
+  //   /editor/?strips=<n>          a plain n × n check with straight cuts, as a new heart
   //   /editor/#design=<payload>    user-created heart; payload = encodeDesignLink(d)
   //   /editor/?design=<payload>    legacy form of the same payload (kept so old links keep working)
   // edit=true is read from the query string (also accepted in the hash): the heart is one of "Mine
@@ -123,11 +126,12 @@
     design: HeartDesign | null;
     fromId: string | null;
     fromSession: boolean;
+    strips: number | null;
     isEditMode: boolean;
     escher: boolean;
   } {
     if (!browser) {
-      return { design: null, fromId: null, fromSession: false, isEditMode: false, escher: false };
+      return { design: null, fromId: null, fromSession: false, strips: null, isEditMode: false, escher: false };
     }
     const query = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -142,10 +146,12 @@
     // must not be looked up as an id.
     const fromSession = rawFrom === 'session';
     const fromId = !fromSession && rawFrom && /^[A-Za-z0-9_-]+$/.test(rawFrom) ? rawFrom : null;
+    const strips = design || rawFrom ? NaN : Number(get('strips') ?? NaN);
     return {
       design,
       fromId,
       fromSession,
+      strips: Number.isInteger(strips) && strips >= MIN_GRID_SIZE && strips <= MAX_GRID_SIZE ? strips : null,
       isEditMode: design !== null && get('edit') === 'true',
       // `/editor/escher/`, or an older link's `?tab=escher`, opens Tegn on that tab.
       escher: escherPage || get('tab') === 'escher'
@@ -157,6 +163,7 @@
     design: urlDesignFromLink,
     fromId: urlFromId,
     fromSession: urlFromSession,
+    strips: urlStrips,
     isEditMode: urlEditMode,
     escher: urlEscher
   } = getEditorUrlInput();
@@ -188,7 +195,9 @@
     ? sessionOpened(sessionDesign, openingLang)
     : urlDesignFromLink
       ? linkOpened(urlDesignFromLink, urlEditMode, openingLang)
-      : blankOpened(openingLang);
+      : urlStrips
+        ? stripsOpened(urlStrips, openingLang)
+        : blankOpened(openingLang);
 
   // The design that rides along into what is saved (see `openDesign`).
   let initialDesign = $state<HeartDesign | null>(opening.initial);

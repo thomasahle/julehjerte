@@ -1,3 +1,4 @@
+import { createStraightFingers } from '$lib/editor/defaultCuts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import boelgerSvg from '../../../static/hearts/boelger.svg?raw';
@@ -109,6 +110,21 @@ describe('the editor page', () => {
 		expect(page.unsaved()).toBe(false);
 		autosave();
 		expect(readDraft(storage)).toBeNull();
+	});
+
+	it('opens a plain check with straight cuts (?strips=), as a new heart with nothing to save', () => {
+		const page = render('/editor/?strips=5');
+		expect(page.name()).toBe('Mit hjerte');
+		// Five strips a half: six cuts and edges in each.
+		expect(page.cuts()).toBe(12);
+		expect(page.unsaved()).toBe(false);
+		autosave();
+		expect(readDraft(storage)).toBeNull();
+		for (const { segments: [s] } of createStraightFingers(5)) expect((s!.p1.x - s!.p0.x) * (s!.p3.y - s!.p0.y)).toBeCloseTo((s!.p1.y - s!.p0.y) * (s!.p3.x - s!.p0.x));
+	});
+
+	it.each(['1', '21', '4.5', 'x', ''])('opens blank for a number of strips it has not (?strips=%s)', (strips) => {
+		expect(render(`/editor/?strips=${strips}`).cuts()).toBe(8);
 	});
 
 	it('takes a drag as an edit once it is let go: the unsaved dot, then the draft with the cut where it was dragged', () => {
