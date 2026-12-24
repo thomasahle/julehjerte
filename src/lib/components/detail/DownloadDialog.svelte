@@ -17,9 +17,8 @@
   named by the count, and the laser lobe applies to every heart whose halves
   differ. One heart is exactly the single-heart dialog.
 
-  The printer PDF holds exactly one template set per heart — a template is
-  printed once and cut as often as wanted — so "Antal hjerter" is a laser
-  setting only (copies of each heart on the sheet), shown in laser mode only.
+  A template is on the sheet once, printed or cut: it is used as often as
+  wanted, so there is no count to set.
 -->
 <script lang="ts" module>
 	import type { TemplateLobe } from '$lib/utils/templateSvg';
@@ -43,10 +42,8 @@
 	} from '$lib/analytics';
 	import {
 		LASER_MIME,
-		MAX_HEARTS,
 		MAX_SHEET_MM,
 		MAX_WIDTH_MM,
-		MIN_HEARTS,
 		MIN_SHEET_MM,
 		MIN_WIDTH_MM,
 		WIDTH_STEP_MM,
@@ -71,6 +68,7 @@
 		templatePair,
 		templatePicturePixels,
 		templatePieces,
+		widestUnfolded,
 		widthForCount,
 		type PageCount,
 		type TemplatePagePlan,
@@ -138,11 +136,10 @@
 	const defaults = DEFAULT_DOWNLOAD_SETTINGS;
 	let mode = $state<DownloadMode>(defaults.mode);
 	let format = $state<LaserFormat>(defaults.format);
-	/** The printer's size: templates to a page, or the visitor's own width. */
+	/** The heart's size: by templates to a page, or the visitor's own width. */
 	let size = $state<SizeChoice>(defaults.size);
-	/** The width typed in the field: the laser's always, the printer's where `size` is its own. */
+	/** The width typed in the field, where `size` is the visitor's own. */
 	let ownWidthMm = $state(defaults.widthMm);
-	let hearts = $state(defaults.hearts);
 	let sheetKind = $state<SheetKind>('A4');
 	let customWidthMm = $state<number>(SHEETS.A4.widthMm);
 	let customHeightMm = $state<number>(SHEETS.A4.heightMm);
@@ -150,12 +147,19 @@
 	const sheet = $derived<SheetSize>(
 		sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : SHEETS[sheetKind]
 	);
-	/** The width each size gives on this sheet; null where the sheet is too small for so many. */
-	const widths = $derived(
-		new Map(PAGE_COUNTS.map((n) => [n, open ? widthForCount(designs, sheet, n, MIN_WIDTH_MM, MAX_WIDTH_MM) : null]))
-	);
-	const chosenWidth = $derived(mode === 'laser' || size === 'own' ? null : widths.get(size));
-	/** The width is typed: the laser's, the visitor's own, or on a sheet that has not room for the size chosen. */
+	/**
+	 * The width each size gives on this sheet; null where the sheet is too small for it. The laser's are the
+	 * printer's, so a heart is as large from either, but no wider than its opened-out piece has room for.
+	 */
+	const widths = $derived.by(() => {
+		const most = open && mode === 'laser' ? widestUnfolded(designs, sheet, MIN_WIDTH_MM, MAX_WIDTH_MM) : MAX_WIDTH_MM;
+		return new Map(PAGE_COUNTS.map((n) => {
+			const width = open && most !== null ? widthForCount(designs, sheet, n, MIN_WIDTH_MM, MAX_WIDTH_MM) : null;
+			return [n, width === null ? null : Math.min(width, most!)];
+		}));
+	});
+	const chosenWidth = $derived(size === 'own' ? null : widths.get(size));
+	/** The width is typed: the visitor's own, or on a sheet that has not room for the size chosen. */
 	const typedWidth = $derived(chosenWidth == null);
 	const widthMm = $derived(chosenWidth ?? ownWidthMm);
 	/** Whether every heart's paper holds at the width its templates come out
@@ -207,7 +211,7 @@
 	let fetched = $state(false);
 
 	// The number fields while they are edited; see "Inputs" below.
-	type NumberField = 'width' | 'hearts' | 'sheetWidth' | 'sheetHeight';
+	type NumberField = 'width' | 'sheetWidth' | 'sheetHeight';
 
 	/** What is typed into a field being edited, as the input reports it. */
 	let drafts = $state<Partial<Record<NumberField, string>>>({});
@@ -221,7 +225,6 @@
 
 	const invalid = $derived<Record<NumberField, boolean>>({
 		width: drafts.width !== undefined && parseField(drafts.width) === null,
-		hearts: drafts.hearts !== undefined && parseField(drafts.hearts) === null,
 		sheetWidth: drafts.sheetWidth !== undefined && parseField(drafts.sheetWidth) === null,
 		sheetHeight: drafts.sheetHeight !== undefined && parseField(drafts.sheetHeight) === null
 	});
@@ -237,7 +240,6 @@
 			format = settings.format;
 			ownWidthMm = settings.widthMm;
 			size = settings.size;
-			hearts = settings.hearts;
 			if (typeof settings.sheet === 'string') {
 				sheetKind = settings.sheet;
 			} else {
@@ -310,7 +312,7 @@
 	const laserPlan = $derived.by<LaserPlan | null>(() => {
 		if (!open || mode !== 'laser') return null;
 		try {
-			return planLaserSheet(designs, { widthMm, count: hearts, sheet, lobe });
+			return planLaserSheet(designs, { widthMm, count: 1, sheet, lobe });
 		} catch (err) {
 			console.error('Laying out the laser sheet failed', err);
 			return null;
@@ -320,23 +322,28 @@
 	// ---- What the settings give ------------------------------------------------
 
 	// Under the sizes: the template's width and the strips', against the
-	// visitor's scissors. The laser's line has the opened-out piece's height.
-	// Several hearts have several strip widths and heights.
+	// visitor's scissors or laser. Several hearts have several strip widths.
 	const derivedLine = $derived.by(() => {
-		if (mode === 'printer') {
-			const width = String(widthMm);
-			if (several) return t('printDerivedMany', lang, { width });
-			return t('printDerived', lang, { width, strip: formatMm(templatePair(design, widthMm)[0].stripWidthMm, lang) });
-		}
-		if (several || !laserPlan) return '';
-		const piece = laserPlan.pair[laserPlan.lobe === 'left' ? 0 : 1];
-		return t('pieceDerived', lang, { strip: formatMm(piece.stripWidthMm, lang), height: formatMm(piece.heightMm, lang) });
+		const width = String(widthMm);
+		if (several) return t('printDerivedMany', lang, { width });
+		return t('printDerived', lang, { width, strip: formatMm(templatePair(design, widthMm)[0].stripWidthMm, lang) });
 	});
 
-	/** The first page a width gives, for the size's icon. */
+	/** The first page or the laser's sheet as a width gives it, for the size's icon: each piece's box and its rounded ends' radius. */
 	const firstPage = (width: number) => {
+		if (mode === 'laser') {
+			try {
+				const plan = planLaserSheet(designs, { widthMm: width, count: 1, sheet, lobe });
+				return { sheet, pieces: plan.pieces.map(({ piece, x, y }) => ({ x, y, w: piece.widthMm, h: piece.heightMm })) };
+			} catch {
+				return { sheet, pieces: [] };
+			}
+		}
 		const pieces = templatePieces(designs, width, 1), plan = planTemplatePages(pieces, { sheet });
-		return { sheet: plan.sheet, templates: (plan.pages[0] ?? []).map(({ index, x, y }) => ({ x, y, piece: pieces[index]! })) };
+		return { sheet: plan.sheet, pieces: (plan.pages[0] ?? []).map(({ index, x, y }) => {
+			const { widthMm: w, heightMm: h } = pieces[index]!;
+			return { x, y: y + TEMPLATE_HEADER_MM, w, h };
+		}) };
 	};
 	const SIZE_NAMES = { 2: 'sizeLarge', 4: 'sizeMedium', 9: 'sizeSmall' } as const;
 	/** The woven heart at a width, in whole centimetres. */
@@ -359,7 +366,7 @@
 			if (several && laserPlan.heartsLeftOut.length && laserPlan.heartsOnSheet.length) {
 				const names = laserPlan.heartsLeftOut.map((h) => nameIn(h.design, lang)).join(', ');
 				// And how to get them all: A3 only when it would hold them.
-				const a3 = a3FitsAll(designs, { widthMm, count: hearts, sheet, lobe });
+				const a3 = a3FitsAll(designs, { widthMm, count: 1, sheet, lobe });
 				text += `. ${t('sheetLeftOut', lang, { names })}. ${t(a3 ? 'sheetLeftOutHintA3' : 'sheetLeftOutHint', lang)}`;
 			}
 			return { text, warn: true };
@@ -403,7 +410,7 @@
 		(!typedWidth || !invalid.width) &&
 			(mode === 'printer'
 				? printPlan !== null && printPlan.fits
-				: !invalid.hearts && laserPlan !== null && laserPlan.piecesFit > 0) &&
+				: laserPlan !== null && laserPlan.piecesFit > 0) &&
 			(sheetKind !== 'custom' || (!invalid.sheetWidth && !invalid.sheetHeight))
 	);
 
@@ -432,14 +439,12 @@
 
 	const LIMITS: Record<NumberField, [number, number]> = {
 		width: [MIN_WIDTH_MM, MAX_WIDTH_MM],
-		hearts: [MIN_HEARTS, MAX_HEARTS],
 		sheetWidth: [MIN_SHEET_MM, MAX_SHEET_MM],
 		sheetHeight: [MIN_SHEET_MM, MAX_SHEET_MM]
 	};
 
 	function current(field: NumberField): number {
 		if (field === 'width') return ownWidthMm;
-		if (field === 'hearts') return hearts;
 		return field === 'sheetWidth' ? customWidthMm : customHeightMm;
 	}
 
@@ -447,7 +452,6 @@
 		const [lo, hi] = LIMITS[field];
 		const next = Math.round(clamp(value, lo, hi));
 		if (field === 'width') ownWidthMm = next;
-		else if (field === 'hearts') hearts = next;
 		else if (field === 'sheetWidth') customWidthMm = next;
 		else customHeightMm = next;
 	}
@@ -482,7 +486,7 @@
 	function setOwnWidth(width: number): void {
 		delete drafts.width;
 		assign('width', width);
-		if (mode === 'printer') size = 'own';
+		size = 'own';
 	}
 
 	function chooseLobe(next: unknown): void {
@@ -566,7 +570,6 @@
 			mode,
 			widthMm,
 			size,
-			hearts,
 			sheet: sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : sheetKind,
 			format
 		});
@@ -603,13 +606,17 @@
 
 <!-- The page as it prints at that width, small. -->
 {#snippet pageIcon(width: number)}
-	{@const { sheet: page, templates } = firstPage(width)}
+	{@const { sheet: page, pieces } = firstPage(width)}
 	{@const k = 42 / Math.max(page.widthMm, page.heightMm)}
 	<svg class="page-icon" width={page.widthMm * k} height={page.heightMm * k} viewBox="0 0 {page.widthMm} {page.heightMm}" aria-hidden="true">
 		<rect width={page.widthMm} height={page.heightMm} rx="6" class="page" />
-		{#each templates as { x, y, piece }, i (i)}
-			{@const ear = piece.earRadiusMm}
-			<path class="ear" d="M {x} {y + TEMPLATE_HEADER_MM + piece.heightMm} v {ear - piece.heightMm} a {ear} {ear} 0 0 1 {2 * ear} 0 v {piece.heightMm - ear} z" />
+		{#each pieces as { x, y, w, h }, i (i)}
+			{@const ear = w / 2}
+			{#if mode === 'laser'}
+				<rect class="ear" {x} {y} width={w} height={h} rx={ear} />
+			{:else}
+				<path class="ear" d="M {x} {y + h} v {ear - h} a {ear} {ear} 0 0 1 {w} 0 v {h - ear} z" />
+			{/if}
 		{/each}
 	</svg>
 {/snippet}
@@ -651,40 +658,35 @@
 				</div>
 
 				<div class="field">
-					{#if mode === 'printer'}
-						<span class="label" id="download-size-label">{t(several ? 'heartsSizeLabel' : 'heartSizeLabel', lang)}</span>
-						<div class="sizes">
-							<ToggleGroup
-								type="single"
-								role="radiogroup"
-								aria-labelledby="download-size-label"
-								value={typedWidth ? 'own' : String(size)}
-								onValueChange={chooseSize}
-							>
-								{#each PAGE_COUNTS as n (n)}
-									{@const width = widths.get(n)}
-									<ToggleGroupItem value={String(n)} disabled={width == null} data-testid="download-size-{n}">
-										<span class="size-icon">{#if width != null}{@render pageIcon(width)}{/if}</span>
-										<span class="size-name">{t(SIZE_NAMES[n], lang)}</span>
-										<span class="size-cm">{width == null ? '–' : inCm(width)}</span>
-									</ToggleGroupItem>
-								{/each}
-								<ToggleGroupItem value="own" data-testid="download-size-own">
-									<span class="size-icon size-dots" aria-hidden="true">…</span>
-									<span class="size-name">{t('sizeOwn', lang)}</span>
-									<span class="size-cm">{typedWidth ? inCm(widthMm) : 'mm'}</span>
+					<span class="label" id="download-size-label">{t(several ? 'heartsSizeLabel' : 'heartSizeLabel', lang)}</span>
+					<div class="sizes">
+						<ToggleGroup
+							type="single"
+							role="radiogroup"
+							aria-labelledby="download-size-label"
+							value={typedWidth ? 'own' : String(size)}
+							onValueChange={chooseSize}
+						>
+							{#each PAGE_COUNTS as n (n)}
+								{@const width = widths.get(n)}
+								<ToggleGroupItem value={String(n)} disabled={width == null} data-testid="download-size-{n}">
+									<span class="size-icon">{#if width != null}{@render pageIcon(width)}{/if}</span>
+									<span class="size-name">{t(SIZE_NAMES[n], lang)}</span>
+									<span class="size-cm">{width == null ? '–' : inCm(width)}</span>
 								</ToggleGroupItem>
-							</ToggleGroup>
-						</div>
-						{#if typedWidth}
-							<label class="own-width">
-								<span class="label">{t('pieceWidth', lang)}</span>
-								{@render widthField()}
-							</label>
-						{/if}
-					{:else}
-						<label class="label" for="download-width">{t('pieceWidth', lang)}</label>
-						{@render widthField()}
+							{/each}
+							<ToggleGroupItem value="own" data-testid="download-size-own">
+								<span class="size-icon size-dots" aria-hidden="true">…</span>
+								<span class="size-name">{t('sizeOwn', lang)}</span>
+								<span class="size-cm">{typedWidth ? inCm(widthMm) : 'mm'}</span>
+							</ToggleGroupItem>
+						</ToggleGroup>
+					</div>
+					{#if typedWidth}
+						<label class="own-width">
+							<span class="label">{t('pieceWidth', lang)}</span>
+							{@render widthField()}
+						</label>
 					{/if}
 					{#if derivedLine}
 						<p class="hint" data-testid="download-derived">{derivedLine}</p>
@@ -700,25 +702,6 @@
 						</p>
 					{/if}
 				</div>
-
-				{#if mode === 'laser'}
-					<div class="field">
-						<label class="label" for="download-hearts">{t('heartsCount', lang)}</label>
-						<input
-							id="download-hearts"
-							class="number"
-							type="number"
-							min={MIN_HEARTS}
-							max={MAX_HEARTS}
-							step="1"
-							value={shown('hearts')}
-							aria-invalid={invalid.hearts}
-							oninput={(e) => setNumber('hearts', e.currentTarget.value)}
-							onblur={(e) => commitNumber('hearts', e.currentTarget)}
-						/>
-						<p class="hint">{several ? t('piecesEachNote', lang) : t('piecesNote', lang)}</p>
-					</div>
-				{/if}
 
 				<div class="field">
 					<label class="label" for="download-sheet">{t('sheet', lang)}</label>
@@ -771,42 +754,42 @@
 				</div>
 
 				{#if mode === 'laser'}
-					{#if sharedTemplate}
-						<p class="hint" data-testid="download-lobe-note">{t('laserSameNote', lang)}</p>
-					{:else}
-						<div class="field">
-							<span class="label" id="download-lobe-label">{t('laserPiece', lang)}</span>
-							<div class="segmented">
-								<ToggleGroup
-									type="single"
-									role="radiogroup"
-									aria-labelledby="download-lobe-label"
-									value={lobe}
-									onValueChange={chooseLobe}
-								>
-									<ToggleGroupItem value="left">{lobeName('left')}</ToggleGroupItem>
-									<ToggleGroupItem value="right">{lobeName('right')}</ToggleGroupItem>
-								</ToggleGroup>
-							</div>
-							<p class="hint" data-testid="download-lobe-note">{t('laserBothNote', lang)}</p>
-						</div>
-					{/if}
-
 					<div class="field">
-						<span class="label" id="download-format-label">{t('laserFormat', lang)}</span>
-						<div class="segmented">
-							<ToggleGroup
-								type="single"
-								role="radiogroup"
-								aria-labelledby="download-format-label"
-								value={format}
-								onValueChange={chooseFormat}
-							>
-								<ToggleGroupItem value="svg">SVG</ToggleGroupItem>
-								<ToggleGroupItem value="dxf">DXF</ToggleGroupItem>
-							</ToggleGroup>
+						<div class="choices">
+							{#if !sharedTemplate}
+								<div class="field">
+									<span class="label" id="download-lobe-label">{t('laserPiece', lang)}</span>
+									<div class="segmented">
+										<ToggleGroup
+											type="single"
+											role="radiogroup"
+											aria-labelledby="download-lobe-label"
+											value={lobe}
+											onValueChange={chooseLobe}
+										>
+											<ToggleGroupItem value="left">{lobeName('left')}</ToggleGroupItem>
+											<ToggleGroupItem value="right">{lobeName('right')}</ToggleGroupItem>
+										</ToggleGroup>
+									</div>
+								</div>
+							{/if}
+							<div class="field">
+								<span class="label" id="download-format-label">{t('laserFormat', lang)}</span>
+								<div class="segmented">
+									<ToggleGroup
+										type="single"
+										role="radiogroup"
+										aria-labelledby="download-format-label"
+										value={format}
+										onValueChange={chooseFormat}
+									>
+										<ToggleGroupItem value="svg">SVG</ToggleGroupItem>
+										<ToggleGroupItem value="dxf">DXF</ToggleGroupItem>
+									</ToggleGroup>
+								</div>
+							</div>
 						</div>
-						<p class="hint">{t('laserFormatHint', lang)}</p>
+						<p class="hint" data-testid="download-lobe-note">{t(sharedTemplate ? 'laserSameNote' : 'laserBothNote', lang)}</p>
 					</div>
 				{/if}
 			</div>
@@ -1090,6 +1073,14 @@
 
 	.size-cm {
 		white-space: nowrap;
+	}
+
+	/* The laser's piece and file format side by side. */
+	.choices {
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		gap: 12px;
 	}
 
 	.own-width {

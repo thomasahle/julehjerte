@@ -462,11 +462,6 @@ export const translations = {
     printDerived: 'Skabelonen er {width} mm bred, striberne {strip} mm',
     printDerivedMany: 'Skabelonerne er {width} mm brede',
     pieceWidth: 'Bredde (mm)',
-    /** {strip} = one strip's width in mm, {height} = the template's height in mm (folded for print, unfolded for laser) */
-    pieceDerived: 'Stribebredde {strip} mm · højde {height} mm',
-    heartsCount: 'Antal hjerter',
-    piecesNote: 'Et hjerte er to stykker.',
-    piecesEachNote: 'Af hvert hjerte. Et hjerte er to stykker.',
     sheet: 'Arkstørrelse',
     sheetCustom: 'Eget mål',
     sheetWidth: 'Arkets bredde (mm)',
@@ -490,7 +485,6 @@ export const translations = {
     laserSameNote: 'Halvdelene er ens: skær arket én gang i hver papirfarve, eller læg to ark oven på hinanden.',
     laserBothNote: 'Hent begge halvdele – én fil pr. papirfarve.',
     laserFormat: 'Filformat',
-    laserFormatHint: 'SVG læses af alle laserprogrammer. DXF til xTool, LightBurn og CAD.',
     laserFailed: 'Filen kunne ikke laves. Prøv en anden bredde, eller hent PDF-skabelonen.',
     laserLegend: 'Alle linjer skæres · 0,01 mm streg',
     /** {format} = PDF, SVG or DXF */
@@ -1768,11 +1762,6 @@ export const translations = {
     printDerived: 'The template is {width} mm wide, the strips {strip} mm',
     printDerivedMany: 'The templates are {width} mm wide',
     pieceWidth: 'Width (mm)',
-    /** {strip} = one strip's width in mm, {height} = the template's height in mm (folded for print, unfolded for laser) */
-    pieceDerived: 'Strip width {strip} mm · height {height} mm',
-    heartsCount: 'Number of hearts',
-    piecesNote: 'One heart is two pieces.',
-    piecesEachNote: 'Of each heart. One heart is two pieces.',
     sheet: 'Sheet size',
     sheetCustom: 'Custom size',
     sheetWidth: 'Sheet width (mm)',
@@ -1796,7 +1785,6 @@ export const translations = {
     laserSameNote: 'Both halves are the same: cut the sheet once in each paper colour, or stack two sheets.',
     laserBothNote: 'Download both halves, one file per paper colour.',
     laserFormat: 'File format',
-    laserFormatHint: 'SVG is read by every laser program. DXF for xTool, LightBurn and CAD.',
     laserFailed: 'The file could not be made. Try another width, or download the PDF template.',
     laserLegend: 'Every line is cut · 0.01 mm stroke',
     /** {format} = PDF, SVG or DXF */

@@ -38,8 +38,6 @@ export const MIN_WIDTH_MM = 40;
 export const MAX_WIDTH_MM = 200;
 export const WIDTH_STEP_MM = 1;
 export const DEFAULT_WIDTH_MM = 80;
-export const MIN_HEARTS = 1;
-export const MAX_HEARTS = 20;
 
 /** Smallest and largest custom sheet: a beer mat, and a big laser bed. */
 export const MIN_SHEET_MM = 50;

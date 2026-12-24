@@ -33,8 +33,12 @@ many templates can fit on a page".
 - Every page 160 mm wide or more has a 5 cm control line at its foot
   (`RULER_MM`), to hold a ruler against: printed fitted to the page it is short.
 - **Printer** and **Laserskærer** are two tabs at the top (the user the same
-  day: "I still want separate tabs for print and laser cutter"); under the
-  laser's the dialog is as before: width, count, sheet, piece, format.
+  day: "I still want separate tabs for print and laser cutter"); the
+  laser's is laid out like the printer's ("We should make the laser cutter
+  version more consistent with it"): the same sizes at the same widths, Stor
+  no wider than the opened-out piece has room for (`widestUnfolded`, 95 mm on
+  A4), the same papers, then piece and file format side by side. No count: a
+  sheet holds each piece once.
 
 Tegn, Mal, the design page and the PDF files the build writes still print one
 set at their stored or default width.

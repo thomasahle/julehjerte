@@ -7,7 +7,6 @@ describe('parseDownloadSettings', () => {
 			mode: 'laser',
 			widthMm: 120,
 			size: 9,
-			hearts: 4,
 			sheet: { widthMm: 300, heightMm: 200 },
 			format: 'dxf'
 		};
@@ -27,7 +26,7 @@ describe('parseDownloadSettings', () => {
 		const parsed = parseDownloadSettings(
 			JSON.stringify({ mode: 'fax', widthMm: 900, hearts: 2.6, sheet: 'B5', format: 'pdf', scoreFold: 'yes' })
 		);
-		expect(parsed).toEqual({ ...DEFAULT_DOWNLOAD_SETTINGS, widthMm: 200, size: 'own', hearts: 3 });
+		expect(parsed).toEqual({ ...DEFAULT_DOWNLOAD_SETTINGS, widthMm: 200, size: 'own' });
 		expect(parseDownloadSettings('not json')).toEqual(DEFAULT_DOWNLOAD_SETTINGS);
 		expect(parseDownloadSettings('42')).toEqual(DEFAULT_DOWNLOAD_SETTINGS);
 		expect(parseDownloadSettings(null)).toEqual(DEFAULT_DOWNLOAD_SETTINGS);

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHEETS, type SheetSize } from '$lib/laser/sheet';
 import { loadHeart } from '$lib/laser/testHearts.test-helpers';
-import { PAGE_COUNTS, heartSize, planTemplatePages, widthForCount, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
+import { PAGE_COUNTS, heartSize, planTemplatePages, widestUnfolded, widthForCount, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
 import { serializeTemplatePageSvg } from './preview';
 import { shownTemplateMarks } from '$lib/utils/orientationMarks';
 
@@ -77,6 +77,13 @@ describe('the sizes, by templates to a page', () => {
 			}
 		// No room for nine even at the narrowest.
 		expect(width(9, { widthMm: 100, heightMm: 150 })).toBeNull();
+	});
+
+	it('knows the widest opened-out piece a laser sheet takes', () => {
+		expect(widestUnfolded([classic], SHEETS.A4, 40, 200)).toBe(95);
+		expect(widestUnfolded([classic], { widthMm: 60, heightMm: 2000 }, 40, 200)).toBe(50);
+		expect(widestUnfolded([classic], SHEETS.A2, 40, 150)).toBe(150);
+		expect(widestUnfolded([classic], { widthMm: 100, heightMm: 100 }, 40, 200)).toBeNull();
 	});
 
 	it('turns the page on its side only where that saves pages', () => {

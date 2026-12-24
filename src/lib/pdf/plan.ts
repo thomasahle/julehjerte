@@ -259,6 +259,17 @@ export function widthForCount(designs: readonly HeartDesign[], sheet: SheetSize,
 }
 
 /**
+ * The widest whole millimetre, to `maxMm`, at which every template of
+ * `designs`, opened out (twice its folded height), goes on the laser's sheet
+ * upright inside its 5 mm margin. Null where not even `minMm` does.
+ */
+export function widestUnfolded(designs: readonly HeartDesign[], sheet: SheetSize, minMm: number, maxMm: number): number | null {
+	const { widthMm, heightMm } = largestTemplate(designs, 100);
+	const width = Math.floor(100 * Math.min((sheet.widthMm - 10) / widthMm, (sheet.heightMm - 10) / (2 * heightMm)) + 1e-9);
+	return width < minMm ? null : Math.min(width, maxMm);
+}
+
+/**
  * The woven heart's size, laid flat with its point down: a woven rectangle of
  * the two templates' widths standing on its corner, with half a disc on each
  * of its upper sides.
