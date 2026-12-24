@@ -132,8 +132,7 @@ function buildSteps(hd){
   if(f){SQ=f.SQ;RAD=f.RAD;ZI=f.ZI;ZM=f.ZM;f.cutsA.forEach(function(p){cuts.push(prepCut(p,true));});nA=cuts.length;f.cutsB.forEach(function(p){cuts.push(prepCut(p,false));});
     var KK=cuts.length,ws=cuts.map(function(c){return 0.5+0.28*c.L;}),ts=0;ws.forEach(function(w){ts+=w;});cumCut=[0];ws.forEach(function(w){cumCut.push(cumCut[cumCut.length-1]+w/ts);});cumCut[KK]=1;
     var NAs=nA+1,NBs=KK-nA+1,cnt=NAs===NBs?WORDS[NAs]||String(NAs):((WORDS[NAs]||NAs)+' and '+(WORDS[NBs]||NBs)),tm=Math.max(1.3,0.3*ts),t0=1.15+tm,tA1=t0+ts*cumCut[nA];
-    list.push({id:'strips',t:'Cut two strips',d:2.6,x:'Cut one strip 3 × 9 in (7.5 × 23 cm) from each colour. Thin paper weaves best: wrapping paper or letter-weight craft paper.',tw:[]});
-    list.push({id:'fold',t:'Fold each strip in half',d:3.6,x:'Fold crosswise, short end to short end, so each piece is 3 × 4½ in with a fold at one end and an open end at the other.',tw:[['fold',0,.3,2.8]]});
+    list.push({id:'fold',t:'Fold each strip in half',d:3.3,x:'Cut one strip 3 × 9 in (7.5 × 23 cm) from each colour; thin paper weaves best. Fold crosswise, short end to short end, so each piece is 3 × 4½ in with a fold at one end and an open end at the other.',tw:[['fold',0,-.2,2.5]]});
     list.push({id:'round',t:'Round the open end',d:7.8,x:'Trace a 3 in half circle on the open end (a biscuit cutter works) and cut along the curve through both layers. Leave the folded end alone.',
       tw:[['arcOp',1,.1,.3],['pen',1,0,.4],['arc',1,.45,2.45,1],['pen',0,2.45,2.85],['upA',1,2.45,3.0],['sci',1,2.7,3.05],['trim',1,3.1,7.1,1],['upA',0,4.75,5.2],['upB',1,4.5,5.05],['upB',0,6.75,7.3],['sci',0,6.7,7.0],['arcOp',0,6.9,7.4]]});
     list.push({id:'cut',n:[NAs,NBs],straight:!!f.straight,t:'Cut '+cnt+' strips from the fold',d:t0+ts+.8,

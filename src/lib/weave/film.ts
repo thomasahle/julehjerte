@@ -15,7 +15,7 @@ import type { SketchFilm } from './sketch';
 
 /** One step of a film, as the player reports it. `id` or `tag` says which step it is ($lib/weave/words). */
 export interface WeaveStep {
-	/** A step outside the weaving: 'strips', 'fold', 'round', 'cut', 'lay', 'handle' or 'hang'. */
+	/** A step outside the weaving: 'fold', 'round', 'cut', 'lay', 'handle' or 'hang'. */
 	id: string;
 	/** A weaving step: 'start', 'row,K', 'N,M,R' or 'N,M,W' (strips counted from 0). */
 	tag: string;
@@ -86,7 +86,7 @@ export interface WeaveFilmEntry {
 }
 
 // Bumped when film.js or three.js changes, so a browser never pairs an old player with a new page.
-const PLAYER_VERSION = '7';
+const PLAYER_VERSION = '8';
 
 /** Whether this browser can unpack a recording at all. */
 export function canPlayWeaveFilm(recorded = true): boolean {

@@ -364,10 +364,8 @@ export const translations = {
     weaveCounts: ['to', 'tre', 'fire', 'fem', 'seks', 'syv', 'otte', 'ni', 'ti', 'elleve', 'tolv'],
     // What a paper is called by its colour, as in "den røde strimmel", in the order of $lib/weave/papers PAPER_NAMES
     weavePaperNames: ['røde', 'lyserøde', 'orange', 'brune', 'gule', 'grønne', 'blå', 'lilla', 'hvide', 'sorte', 'grå', 'lyse', 'mørke'],
-    weaveStripsTitle: 'Klip to stykker papir',
-    weaveStripsText: 'Klip ét stykke i hver farve, tre gange så langt som det er bredt, fx 7,5 × 23 cm. Tyndt papir er lettest at flette: glanspapir eller almindeligt farvet papir.',
     weaveFoldTitle: 'Fold hvert stykke på midten',
-    weaveFoldText: 'Fold på tværs, kort ende mod kort ende, så hver halvdel har en fold i den ene ende og en åben ende i den anden.',
+    weaveFoldText: 'Klip ét stykke i hver farve, tre gange så langt som det er bredt, fx 7,5 × 23 cm; tyndt papir er lettest at flette. Fold på tværs, kort ende mod kort ende, så hver halvdel har en fold i den ene ende og en åben ende i den anden.',
     weaveRoundTitle: 'Rund den åbne ende',
     weaveRoundText: 'Tegn en halvcirkel på den åbne ende, og klip langs buen gennem begge lag. Lad den foldede ende være.',
     /** {n} = the number of strips in words ("tre") */
@@ -1667,10 +1665,8 @@ export const translations = {
     weaveOrdinals: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'],
     weaveCounts: ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],
     weavePaperNames: ['red', 'pink', 'orange', 'brown', 'yellow', 'green', 'blue', 'purple', 'white', 'black', 'grey', 'light', 'dark'],
-    weaveStripsTitle: 'Cut two pieces of paper',
-    weaveStripsText: 'Cut one piece from each colour, three times as long as it is wide, for example 7.5 × 23 cm. Thin paper weaves best: glazed paper or ordinary coloured paper.',
     weaveFoldTitle: 'Fold each piece in half',
-    weaveFoldText: 'Fold crosswise, short end to short end, so each half has a fold at one end and an open end at the other.',
+    weaveFoldText: 'Cut one piece from each colour, three times as long as it is wide, for example 7.5 × 23 cm; thin paper weaves best. Fold crosswise, short end to short end, so each half has a fold at one end and an open end at the other.',
     weaveRoundTitle: 'Round the open end',
     weaveRoundText: 'Draw a half circle on the open end and cut along the curve through both layers. Leave the folded end alone.',
     /** {n} = the number of strips in words ("three") */

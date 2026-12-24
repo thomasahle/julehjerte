@@ -30,8 +30,6 @@ function count(n: number, lang: Language): string {
 
 function fixedStep(step: WeaveStep, lang: Language, papers: PaperWords): StepWords | null {
 	switch (step.id) {
-		case 'strips':
-			return { title: t('weaveStripsTitle', lang), text: t('weaveStripsText', lang) };
 		case 'fold':
 			return { title: t('weaveFoldTitle', lang), text: t('weaveFoldText', lang) };
 		case 'round':
