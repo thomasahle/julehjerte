@@ -8,8 +8,9 @@
 import { describe, expect, it } from 'vitest';
 import { SHEETS, type SheetSize } from '$lib/laser/sheet';
 import { loadHeart } from '$lib/laser/testHearts.test-helpers';
-import { planTemplatePages, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
+import { PAGE_COUNTS, heartSize, heartsPerPage, planTemplatePages, widthForCount, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
 import { serializeTemplatePageSvg } from './preview';
+import { shownTemplateMarks } from '$lib/utils/orientationMarks';
 
 const classic = loadHeart('classic-3x3');
 
@@ -48,15 +49,51 @@ function expectClean({ plan: p, pieces }: { plan: TemplatePagePlan; pieces: { wi
 }
 
 describe('templatePieces', () => {
-	it('prints a template both halves share once, where its two copies would be the same', () => {
+	it('prints a template both halves share once, with the marks of both uses on it', () => {
 		// The classic: both pieces cut from one template, which has no marks.
 		expect(templatePieces([classic], 80, 1)).toEqual([templatePair(classic, 80)[0]]);
 		expect(templatePieces([classic], 80, 3)).toHaveLength(3);
-		// The angel's two copies carry ⊗ and × (orientation marks): both are printed.
+		// The angel's halves differ in their orientation marks alone: one template, marked as its page shows it.
 		const angel = loadHeart('angel'), [left, right] = templatePair(angel, 80);
 		expect(left.shared).toBe(true);
 		expect(left.marks.map((m) => m.kind)).toEqual(['circled']);
-		expect(templatePieces([angel], 80, 1)).toEqual([left, right]);
+		expect(right.marks.map((m) => m.kind)).toEqual(['plain']);
+		expect(templatePieces([angel], 80, 1)).toEqual([{ ...left, marks: shownTemplateMarks(angel, 'right', left.scale) }]);
+		expect(templatePieces([loadHeart('tulipan')], 80, 1)).toHaveLength(1);
+		// Jul's halves differ: two.
+		expect(templatePieces([loadHeart('jul')], 80, 1).map((p) => p.lobe)).toEqual(['left', 'right']);
+	});
+});
+
+describe('the sizes, by templates to a page', () => {
+	it('gives the widest template so many of which the plan puts on one page', () => {
+		const width = (n: number, sheet: SheetSize = SHEETS.A4) => widthForCount([classic], sheet, n, 40, 200);
+		expect(PAGE_COUNTS.map((n) => width(n))).toEqual([124, 86, 54]);
+		for (const sheet of [SHEETS.A4, SHEETS.A3])
+			for (const n of PAGE_COUNTS) {
+				const pages = (w: number) => planTemplatePages(templatePieces([classic], w, n), { sheet }).pages.map((p) => p.length);
+				expect(pages(width(n, sheet)!)).toEqual([n]);
+				expect(pages(width(n, sheet)! + 1).length).not.toBe(1);
+				expect(heartsPerPage(classic, sheet, width(n, sheet)!)).toBe(n);
+			}
+		// Four pairs of a heart whose halves differ, not four and a half; and never none.
+		expect(heartsPerPage(loadHeart('jul'), SHEETS.A4, 54)).toBe(4);
+		expect(heartsPerPage(classic, SHEETS.A4, 200)).toBe(1);
+		// No room for nine even at the narrowest.
+		expect(width(9, { widthMm: 100, heightMm: 150 })).toBeNull();
+	});
+
+	it('turns the page on its side only where that saves pages', () => {
+		const plan = (w: number, n: number) => planTemplatePages(templatePieces([classic], w, n), { sheet: SHEETS.A4 }).sheet;
+		expect(plan(124, 2)).toEqual({ widthMm: 297, heightMm: 210 });
+		expect(plan(124, 1)).toEqual(SHEETS.A4);
+		expect(plan(86, 4)).toEqual(SHEETS.A4);
+	});
+
+	it('knows the size of the woven heart', () => {
+		const { widthMm, heightMm } = heartSize(classic, 80);
+		expect(widthMm).toBeCloseTo(136.6, 1);
+		expect(heightMm).toBeCloseTo(124.9, 1);
 	});
 });
 
@@ -231,7 +268,7 @@ describe('serializeTemplatePageSvg', () => {
 		const addresses = [...doc.querySelectorAll('text.address')];
 		// The page's four templates: a name and an address each, and the footer.
 		expect(labels.map((t) => t.textContent)).toEqual(Array(4).fill('Klassisk 3×3'));
-		expect(addresses.map((t) => t.textContent)).toEqual([...Array(4).fill('juleflet.dk/hjerte/classic-3x3'), 'juleflet.dk']);
+		expect(addresses.map((t) => t.textContent)).toEqual([...Array(4).fill('juleflet.dk/hjerte/classic-3x3'), 'juleflet.dk', '5 cm']);
 		// The first box at (5, 5): the name 4 mm down, at 8 pt, centred over the
 		// ear and clear of its top at 5 + 9 = 14.
 		const name = labels[0]!;
@@ -276,7 +313,8 @@ describe('serializeTemplatePageSvg', () => {
 		expect([...doc.querySelectorAll('text.address')].map((t) => t.textContent)).toEqual([
 			'juleflet.dk/hjerte/jul',
 			'juleflet.dk/hjerte/jul',
-			'juleflet.dk'
+			'juleflet.dk',
+			'5 cm'
 		]);
 	});
 });

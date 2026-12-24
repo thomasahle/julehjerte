@@ -5,6 +5,34 @@ the template out of the site, replacing the "Download PDF-skabelon ▾" split
 button and the separate laser dialog (docs/redesign/LASER.md, whose geometry,
 writers and sheet layout stay as they are). Owner's direction, 2026-10-17.
 
+## Sizes by templates to a page (2026-12-24; replaces "The dialog" where they differ)
+
+The user chose layout B of three, "For the 1-3 sizes, let's base them on how
+many templates can fit on a page".
+
+- The preview stands on a panel of its own to the left (on a phone between the
+  settings and the button); the button runs the settings' full width and says
+  how many pages come out. No "Annuller": ✕ closes.
+- **Hvor stort skal hjertet være?** Stor, Mellem and Lille are the widest
+  templates of which 2, 4 and 9 go on the sheet (`PAGE_COUNTS`,
+  `widthForCount`): 124, 86 and 54 mm on A4 for a square heart, each with the
+  *woven* heart's size in cm (`heartSize`), which "Bredde 80" never told.
+  Mellem is the default. "Egen" opens the width field (40-200 mm) at the width
+  shown until then. A sheet with no room for a size disables it. The choice is
+  stored (`size`), so on A3 the same size is wider; a width stored before the
+  sizes is the visitor's own unless it is 80.
+- **Fyld arket med skabeloner** (`fill`, on by default): as many whole sets of
+  the one heart's templates as go on the page (`heartsPerPage`). Not for
+  several hearts, which print once each.
+- The page turns on its side where that takes fewer pages (`planTemplatePages`).
+- Every page 160 mm wide or more has a 5 cm control line at its foot
+  (`RULER_MM`), to hold a ruler against: printed fitted to the page it is short.
+- The laser cutter is a link under the button ("Til laserskærer"), and there the
+  dialog is as before: width, count, sheet, piece, format.
+
+Tegn, Mal, the design page and the PDF files the build writes still print one
+set at their stored or default width.
+
 ## Entry
 
 `HeartActions.svelte`: the primary button is `btn btn-primary` with the
@@ -353,11 +381,10 @@ of each other. Juleflet does the same (`$lib/utils/orientationMarks`).
   one (lobes mirrored across the diagonal) or the printed one turned over
   (the right lobe is the left turned 90°: `permo-kroge`, `hvirvel`,
   `origami`, `plus`, `plus3`, `sun`); then that lobe's mark is on the right side, `(W, R)`.
-  The PDF prints the shared template twice, the first copy with ⊗ and the
-  second with ×, and once where it needs no marks (`printsOneTemplate`: both
-  copies would be the same, as for the classic and 25 more of the gallery's
-  61 shared templates; the user, 23 Oct 2026: "They are the same, so we only
-  need one"; the design page's note then reads `generatorPaperHintOne`); a template shown once (heart page, tracing mode) carries
+  The PDF prints the shared template once (`printedTemplates`; the user,
+  24 Dec 2026, of the tulip: "why is the tullip showing two pieces in the
+  print, when it's symmetric?" Until then a marked one printed two copies,
+  alike but for the marks). It, like a template shown once (heart page, tracing mode) carries
   both, or one ⊗ when they fall on the same corner; a laser piece carries
   its own lobe's mark above the fold and the other lobe's mirrored below it,
   which folding lays on the same corner.

@@ -22,6 +22,7 @@ import {
 	type LaserFormat
 } from '$lib/laser/export';
 import type { SheetSize } from '$lib/laser/sheet';
+import { PAGE_COUNTS, type PageCount } from '$lib/pdf/plan';
 import { clamp } from '$lib/utils/math';
 import { readStorage, writeStorage } from '$lib/utils/safeStorage';
 
@@ -32,9 +33,16 @@ export type DownloadMode = 'printer' | 'laser';
 /** A standard sheet by name, or a custom one by its size. */
 export type SheetChoice = 'A4' | 'A3' | SheetSize;
 
+/** The printer's size: so many templates to a page (`widthForCount`), or the visitor's own width. */
+export type SizeChoice = PageCount | 'own';
+
 export interface DownloadSettings {
 	mode: DownloadMode;
+	/** The width of the last download, whichever way it was chosen. */
 	widthMm: number;
+	size: SizeChoice;
+	/** Fill the printer's page with copies of the one heart's templates. */
+	fill: boolean;
 	hearts: number;
 	sheet: SheetChoice;
 	format: LaserFormat;
@@ -44,6 +52,8 @@ export interface DownloadSettings {
 export const DEFAULT_DOWNLOAD_SETTINGS: DownloadSettings = {
 	mode: 'printer',
 	widthMm: DEFAULT_WIDTH_MM,
+	size: 4,
+	fill: true,
 	hearts: 1,
 	sheet: 'A4',
 	format: 'svg',
@@ -79,6 +89,10 @@ export function parseDownloadSettings(raw: string | null): DownloadSettings {
 	}
 	if (value.mode === 'printer' || value.mode === 'laser') settings.mode = value.mode;
 	if (isNumber(value.widthMm)) settings.widthMm = clamp(value.widthMm, MIN_WIDTH_MM, MAX_WIDTH_MM);
+	// A width saved before the sizes (2026-12-24) is the visitor's own, unless it is the one everybody began with.
+	if (value.size === 'own' || PAGE_COUNTS.includes(value.size as PageCount)) settings.size = value.size as SizeChoice;
+	else if (settings.widthMm !== DEFAULT_WIDTH_MM) settings.size = 'own';
+	if (typeof value.fill === 'boolean') settings.fill = value.fill;
 	if (isNumber(value.hearts)) settings.hearts = Math.round(clamp(value.hearts, MIN_HEARTS, MAX_HEARTS));
 	settings.sheet = parseSheet(value.sheet) ?? settings.sheet;
 	if (LASER_FORMATS.includes(value.format as LaserFormat)) settings.format = value.format as LaserFormat;
@@ -97,7 +111,7 @@ export function loadDownloadSettings(): DownloadSettings {
 	const legacy = readStorage(LASER_STORAGE_KEY);
 	if (legacy === null) return { ...DEFAULT_DOWNLOAD_SETTINGS };
 	const { format, widthMm } = parseLaserSettings(legacy);
-	return { ...DEFAULT_DOWNLOAD_SETTINGS, format, widthMm };
+	return { ...DEFAULT_DOWNLOAD_SETTINGS, format, widthMm, size: widthMm === DEFAULT_WIDTH_MM ? DEFAULT_DOWNLOAD_SETTINGS.size : 'own' };
 }
 
 export function saveDownloadSettings(settings: DownloadSettings): void {

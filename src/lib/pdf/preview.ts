@@ -18,7 +18,11 @@ import { getTemplateData } from '$lib/utils/templateSvg';
 import { coord } from '$lib/laser/format';
 import { PT_MM } from './earLayout';
 import {
+	RULER_MM,
+	RULER_UP_MM,
+	RULER_X_MM,
 	TEMPLATE_HEADER_MM,
+	hasRuler,
 	TEMPLATE_LABEL_BASELINE_MM,
 	TEMPLATE_LABEL_PT,
 	templateEar,
@@ -115,6 +119,11 @@ export function serializeTemplatePageSvg(
 	lines.push(
 		`  <text class="address" x="${coord(W / 2)}" y="${coord(H - 3)}" font-size="2.5" text-anchor="middle">${SITE_DOMAIN}</text>`
 	);
+	if (hasRuler(plan.sheet)) {
+		const [x, y] = [RULER_X_MM, H - RULER_UP_MM];
+		lines.push(`  <path class="ruler" d="M ${x} ${coord(y)} h ${RULER_MM} M ${x} ${coord(y - 1)} v 2 M ${x + RULER_MM} ${coord(y - 1)} v 2" ${stroke} fill="none" />`);
+		lines.push(`  <text class="address" x="${x + RULER_MM + 2}" y="${coord(y + 0.8)}" font-size="2.5">${RULER_MM / 10} cm</text>`);
+	}
 	lines.push('</svg>');
 	return lines.join('\n');
 }

@@ -64,10 +64,15 @@
 	import { SHEETS, type SheetSize } from '$lib/laser/sheet';
 	import { serializeLaserSvg } from '$lib/laser/svg';
 	import {
+		PAGE_COUNTS,
+		heartSize,
+		heartsPerPage,
 		planTemplatePages,
 		templatePair,
 		templatePicturePixels,
 		templatePieces,
+		widthForCount,
+		type PageCount,
 		type TemplatePagePlan,
 		type TemplatePiece
 	} from '$lib/pdf/plan';
@@ -79,7 +84,8 @@
 		DEFAULT_DOWNLOAD_SETTINGS,
 		loadDownloadSettings,
 		saveDownloadSettings,
-		type DownloadMode
+		type DownloadMode,
+		type SizeChoice
 	} from '$lib/download/settings';
 	import { parseNumberInput, parseWholeNumber, typeDecimalPoint } from '$lib/download/numberInput';
 
@@ -132,12 +138,28 @@
 	const defaults = DEFAULT_DOWNLOAD_SETTINGS;
 	let mode = $state<DownloadMode>(defaults.mode);
 	let format = $state<LaserFormat>(defaults.format);
-	let widthMm = $state(defaults.widthMm);
+	/** The printer's size: templates to a page, or the visitor's own width. */
+	let size = $state<SizeChoice>(defaults.size);
+	/** The width typed in the field: the laser's always, the printer's where `size` is its own. */
+	let ownWidthMm = $state(defaults.widthMm);
+	let fill = $state(defaults.fill);
 	let hearts = $state(defaults.hearts);
 	let sheetKind = $state<SheetKind>('A4');
 	let customWidthMm = $state<number>(SHEETS.A4.widthMm);
 	let customHeightMm = $state<number>(SHEETS.A4.heightMm);
 	let previewImage = $state(defaults.previewImage);
+
+	const sheet = $derived<SheetSize>(
+		sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : SHEETS[sheetKind]
+	);
+	/** The width each size gives on this sheet; null where the sheet is too small for so many. */
+	const widths = $derived(
+		new Map(PAGE_COUNTS.map((n) => [n, open ? widthForCount(designs, sheet, n, MIN_WIDTH_MM, MAX_WIDTH_MM) : null]))
+	);
+	const chosenWidth = $derived(mode === 'laser' || size === 'own' ? null : widths.get(size));
+	/** The width is typed: the laser's, the visitor's own, or on a sheet that has not room for the size chosen. */
+	const typedWidth = $derived(chosenWidth == null);
+	const widthMm = $derived(chosenWidth ?? ownWidthMm);
 	/** Whether every heart's paper holds at the width its templates come out
 	 * ($lib/geometry/paperNecks), as the design page says of its heart: in a
 	 * worker once the width has settled, and the narrowest width where all would. */
@@ -215,7 +237,9 @@
 			const settings = loadDownloadSettings();
 			mode = settings.mode;
 			format = settings.format;
-			widthMm = settings.widthMm;
+			ownWidthMm = settings.widthMm;
+			size = settings.size;
+			fill = settings.fill;
 			hearts = settings.hearts;
 			if (typeof settings.sheet === 'string') {
 				sheetKind = settings.sheet;
@@ -231,16 +255,14 @@
 		});
 	});
 
-	const sheet = $derived<SheetSize>(
-		sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : SHEETS[sheetKind]
-	);
-
 	// ---- Printer: the folded templates, page by page ---------------------------
+
+	/** Sets of each heart's templates: as many as the page holds, or one; one of each of several hearts. */
+	const copies = $derived(open && mode === 'printer' && fill && !several ? heartsPerPage(design, sheet, widthMm) : 1);
 
 	const printPieces = $derived.by<TemplatePiece[]>(() => {
 		if (!open || mode !== 'printer') return [];
-		// One set per heart: the count is the laser's.
-		return templatePieces(designs, widthMm, 1);
+		return templatePieces(designs, widthMm, copies);
 	});
 
 	const printPlan = $derived.by<TemplatePagePlan | null>(() =>
@@ -303,36 +325,33 @@
 
 	// ---- What the settings give ------------------------------------------------
 
-	// The strips against the visitor's scissors or laser, and the height: the
-	// folded template's for print, the opened-out piece's for the laser.
-	// Several hearts have several strip widths and heights, so the line is the
-	// single heart's only.
+	// Under the sizes: the template's width and the strips', against the
+	// visitor's scissors. The laser's line has the opened-out piece's height.
+	// Several hearts have several strip widths and heights.
 	const derivedLine = $derived.by(() => {
-		if (several) return '';
-		let strip: number;
-		let height: number;
 		if (mode === 'printer') {
-			const [left, right] = templatePair(design, widthMm);
-			strip = left.stripWidthMm;
-			height = Math.max(left.heightMm, right.heightMm);
-		} else if (laserPlan) {
-			const piece = laserPlan.pair[laserPlan.lobe === 'left' ? 0 : 1];
-			strip = piece.stripWidthMm;
-			height = piece.heightMm;
-		} else {
-			return '';
+			const width = String(widthMm);
+			if (several) return t('printDerivedMany', lang, { width });
+			return t('printDerived', lang, { width, strip: formatMm(templatePair(design, widthMm)[0].stripWidthMm, lang) });
 		}
-		return t('pieceDerived', lang, { strip: formatMm(strip, lang), height: formatMm(height, lang) });
+		if (several || !laserPlan) return '';
+		const piece = laserPlan.pair[laserPlan.lobe === 'left' ? 0 : 1];
+		return t('pieceDerived', lang, { strip: formatMm(piece.stripWidthMm, lang), height: formatMm(piece.heightMm, lang) });
 	});
+
+	/** Templates a size really prints on a page: whole pairs of a heart whose halves differ, so eight of nine. */
+	const printedOf = (n: PageCount) => (several || sharedTemplate ? n : n - (n % 2));
+	const SIZE_NAMES = { 2: 'sizeLarge', 4: 'sizeMedium', 9: 'sizeSmall' } as const;
+	/** The woven heart at a width, in whole centimetres. */
+	const inCm = (width: number) => {
+		const woven = heartSize(design, width);
+		return t('sizeCm', lang, { width: Math.round(woven.widthMm / 10), height: Math.round(woven.heightMm / 10) });
+	};
 
 	const sheetNote = $derived.by<{ text: string; warn: boolean } | null>(() => {
 		if (mode === 'printer') {
 			if (!printPlan) return null;
-			if (!printPlan.fits) return { text: t('pdfTooLarge', lang), warn: true };
-			return {
-				text: pageCount === 1 ? t('pdfOnePage', lang) : t('pdfPages', lang, { n: pageCount }),
-				warn: false
-			};
+			return printPlan.fits ? null : { text: t('pdfTooLarge', lang), warn: true };
 		}
 		// No piece at all fits: "room for 0 of 1" says nothing useful; say what
 		// the printer says, and what to do about it.
@@ -384,7 +403,7 @@
 	});
 
 	const canDownload = $derived(
-		!invalid.width &&
+		(!typedWidth || !invalid.width) &&
 			(mode === 'printer'
 				? printPlan !== null && printPlan.fits
 				: !invalid.hearts && laserPlan !== null && laserPlan.piecesFit > 0) &&
@@ -397,6 +416,10 @@
 	});
 
 	const fileFormat = $derived(mode === 'printer' ? 'PDF' : format.toUpperCase());
+	/** On the button: how many pages will come out of the printer. */
+	const pagesLine = $derived(
+		mode !== 'printer' || !pageCount ? '' : pageCount === 1 ? t('pdfOnePage', lang) : t('pdfPages', lang, { n: pageCount })
+	);
 
 	// ---- Inputs ---------------------------------------------------------------
 	// A number field follows what is typed at once, clamped to its range and
@@ -418,7 +441,7 @@
 	};
 
 	function current(field: NumberField): number {
-		if (field === 'width') return widthMm;
+		if (field === 'width') return ownWidthMm;
 		if (field === 'hearts') return hearts;
 		return field === 'sheetWidth' ? customWidthMm : customHeightMm;
 	}
@@ -426,7 +449,7 @@
 	function assign(field: NumberField, value: number): void {
 		const [lo, hi] = LIMITS[field];
 		const next = Math.round(clamp(value, lo, hi));
-		if (field === 'width') widthMm = next;
+		if (field === 'width') ownWidthMm = next;
 		else if (field === 'hearts') hearts = next;
 		else if (field === 'sheetWidth') customWidthMm = next;
 		else customHeightMm = next;
@@ -449,8 +472,16 @@
 
 	// A single-choice ToggleGroup lets a second click clear it; none of the
 	// choices here has an "off", so an empty answer keeps what was there.
-	function chooseMode(next: unknown): void {
-		if (next === 'printer' || next === 'laser') mode = next;
+	function chooseSize(next: unknown): void {
+		// The field begins at the width shown until then.
+		if (next === 'own' && size !== 'own') setOwnWidth(widthMm);
+		else if (PAGE_COUNTS.some((n) => String(n) === next)) size = Number(next) as PageCount;
+	}
+
+	function setOwnWidth(width: number): void {
+		delete drafts.width;
+		assign('width', width);
+		if (mode === 'printer') size = 'own';
 	}
 
 	function chooseLobe(next: unknown): void {
@@ -481,7 +512,7 @@
 			const { downloadTemplatesPDF } = await import('$lib/pdf/template');
 			await downloadTemplatesPDF([...designs], {
 				widthMm,
-				hearts: 1,
+				hearts: copies,
 				sheet,
 				lang,
 				previewImage,
@@ -538,6 +569,8 @@
 		saveDownloadSettings({
 			mode,
 			widthMm,
+			size,
+			fill,
 			hearts,
 			sheet: sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : sheetKind,
 			format,
@@ -558,7 +591,39 @@
 	}
 </script>
 
-<Modal {open} labelledBy="download-dialog-title" width="min(860px, 100%)" {onClose}>
+{#snippet widthField()}
+	<input
+		id="download-width"
+		class="number"
+		type="number"
+		min={MIN_WIDTH_MM}
+		max={MAX_WIDTH_MM}
+		step={WIDTH_STEP_MM}
+		value={shown('width')}
+		aria-invalid={invalid.width}
+		oninput={(e) => setNumber('width', e.currentTarget.value)}
+		onblur={(e) => commitNumber('width', e.currentTarget)}
+		onkeydown={typeDecimalPoint}
+	/>
+{/snippet}
+
+<!-- A page with that many templates on it. -->
+{#snippet pageIcon(n: PageCount, drawn: number)}
+	{@const [across, down] = n === 2 ? [2, 1] : n === 4 ? [2, 2] : [3, 3]}
+	{@const [w, h] = n === 2 ? [42, 30] : [30, 42]}
+	{@const [cw, ch] = [(w - 4) / across, (h - 4) / down]}
+	{@const tw = Math.min(cw - 2, (ch - 2) / 1.5)}
+	<svg class="page-icon" width={w} height={h} viewBox="0 0 {w} {h}" aria-hidden="true">
+		<rect x="0.6" y="0.6" width={w - 1.2} height={h - 1.2} rx="1.5" class="page" />
+		{#each { length: drawn } as _, k (k)}
+			{@const x = 2 + ((k % across) + 0.5) * cw - tw / 2}
+			{@const y = 2 + (Math.floor(k / across) + 0.5) * ch - tw * 0.75}
+			<path class="ear" d="M {x} {y + tw * 1.5} v {-tw} a {tw / 2} {tw / 2} 0 0 1 {tw} 0 v {tw} z" />
+		{/each}
+	</svg>
+{/snippet}
+
+<Modal {open} labelledBy="download-dialog-title" width="min(880px, 100%)" {onClose}>
 	<div class="download">
 		<div class="head">
 			<h2 id="download-dialog-title" class="title">
@@ -569,8 +634,6 @@
 					{t('getTemplateTitle', lang)}
 				{/if}
 			</h2>
-			<!-- At every width: on a phone "Annuller" sits below the fold of a
-			     scrolling dialog, and the scrim around it is a thin strip. -->
 			<button
 				class="btn btn-ghost btn-icon close"
 				type="button"
@@ -582,42 +645,44 @@
 			</button>
 		</div>
 
-		<div class="body">
 			<div class="controls">
 				<div class="field">
-					<span class="label" id="download-mode-label">{t('downloadMode', lang)}</span>
-					<div class="segmented">
-						<ToggleGroup
-							type="single"
-							role="radiogroup"
-							aria-labelledby="download-mode-label"
-							value={mode}
-							onValueChange={chooseMode}
-						>
-							<ToggleGroupItem value="printer">{t('modePrinter', lang)}</ToggleGroupItem>
-							<ToggleGroupItem value="laser">{t('modeLaser', lang)}</ToggleGroupItem>
-						</ToggleGroup>
-					</div>
-					<p class="hint">
-						{mode === 'printer' ? t('modePrinterHint', lang) : t('laserFormatHint', lang)}
-					</p>
-				</div>
-
-				<div class="field">
-					<label class="label" for="download-width">{t('pieceWidth', lang)}</label>
-					<input
-						id="download-width"
-						class="number"
-						type="number"
-						min={MIN_WIDTH_MM}
-						max={MAX_WIDTH_MM}
-						step={WIDTH_STEP_MM}
-						value={shown('width')}
-						aria-invalid={invalid.width}
-						oninput={(e) => setNumber('width', e.currentTarget.value)}
-						onblur={(e) => commitNumber('width', e.currentTarget)}
-						onkeydown={typeDecimalPoint}
-					/>
+					{#if mode === 'printer'}
+						<span class="label" id="download-size-label">{t(several ? 'heartsSizeLabel' : 'heartSizeLabel', lang)}</span>
+						<div class="sizes">
+							<ToggleGroup
+								type="single"
+								role="radiogroup"
+								aria-labelledby="download-size-label"
+								value={typedWidth ? 'own' : String(size)}
+								onValueChange={chooseSize}
+							>
+								{#each PAGE_COUNTS as n (n)}
+									{@const width = widths.get(n)}
+									<ToggleGroupItem value={String(n)} disabled={width == null} data-testid="download-size-{n}">
+										{@render pageIcon(n, printedOf(n))}
+										<span class="size-name">{t(SIZE_NAMES[n], lang)}</span>
+										<span class="size-cm">{width == null ? '–' : inCm(width)}</span>
+										<span class="size-count">{t('sizePerPage', lang, { n: printedOf(n) })}</span>
+									</ToggleGroupItem>
+								{/each}
+								<ToggleGroupItem value="own" data-testid="download-size-own">
+									<span class="size-dots" aria-hidden="true">…</span>
+									<span class="size-name">{t('sizeOwn', lang)}</span>
+									<span class="size-cm">{typedWidth ? inCm(widthMm) : 'mm'}</span>
+								</ToggleGroupItem>
+							</ToggleGroup>
+						</div>
+						{#if typedWidth}
+							<label class="own-width">
+								<span class="label">{t('pieceWidth', lang)}</span>
+								{@render widthField()}
+							</label>
+						{/if}
+					{:else}
+						<label class="label" for="download-width">{t('pieceWidth', lang)}</label>
+						{@render widthField()}
+					{/if}
 					{#if derivedLine}
 						<p class="hint" data-testid="download-derived">{derivedLine}</p>
 					{/if}
@@ -627,10 +692,7 @@
 							{#if paperFault.holdsMm}{@const width = paperFault.holdsMm}<button
 									type="button"
 									class="paper-wider"
-									onclick={() => {
-										delete drafts.width;
-										assign('width', width);
-									}}>{t('downloadPaperWider', lang, { width: String(width) })}</button
+									onclick={() => setOwnWidth(width)}>{t('downloadPaperWider', lang, { width: String(width) })}</button
 								>{/if}
 						</p>
 					{/if}
@@ -747,9 +809,16 @@
 								<ToggleGroupItem value="dxf">DXF</ToggleGroupItem>
 							</ToggleGroup>
 						</div>
+						<p class="hint">{t('laserFormatHint', lang)}</p>
 					</div>
 				{:else}
 					<div class="field">
+						{#if !several}
+							<label class="checkbox">
+								<input type="checkbox" data-testid="download-fill" bind:checked={fill} />
+								<span>{t('pdfFillPage', lang)}</span>
+							</label>
+						{/if}
 						<label class="checkbox">
 							<input type="checkbox" data-testid="download-preview-image" bind:checked={previewImage} />
 							<span>{t('pdfShowPreviewImage', lang)}</span>
@@ -773,18 +842,15 @@
 					</figcaption>
 				{/if}
 			</figure>
-		</div>
 
-		{#if errorText}
-			<p class="error" role="alert">{errorText}</p>
-		{/if}
-
-		<div class="buttons">
-			<button type="button" class="btn btn-ghost" onclick={onClose}>{t('cancel', lang)}</button>
+		<div class="foot">
+			{#if errorText}
+				<p class="error" role="alert">{errorText}</p>
+			{/if}
 			<button
 				bind:this={downloadButton}
 				type="button"
-				class="btn btn-primary"
+				class="btn btn-primary get"
 				onclick={download}
 				disabled={!canDownload || busy}
 				aria-busy={busy && !fetched}
@@ -800,20 +866,34 @@
 				{:else}
 					<DownloadIcon size={18} />
 					{t('downloadFile', lang, { format: fileFormat })}
+					{#if pagesLine}<span class="pages" data-testid="download-pages">· {pagesLine}</span>{/if}
 				{/if}
 			</button>
+			<div class="under">
+				<p class="hint">{mode === 'printer' ? t('modePrinterHint', lang) : ''}</p>
+				<button type="button" class="other-mode" onclick={() => (mode = mode === 'printer' ? 'laser' : 'printer')}>
+					{t(mode === 'printer' ? 'toLaser' : 'toPrinter', lang)}
+				</button>
+			</div>
 		</div>
 	</div>
 </Modal>
 
 <style>
+	/* The sheet on a panel of its own to the left, out to the card's edges
+	   (Modal's 24px padding); stacked below 900px, the preview under the
+	   settings it follows from. */
 	.download {
-		display: flex;
-		flex-direction: column;
-		gap: 18px;
+		display: grid;
+		grid-template-columns: 360px minmax(0, 1fr);
+		grid-template-rows: auto 1fr auto;
+		grid-template-areas: 'preview head' 'preview controls' 'preview foot';
+		gap: 16px 28px;
+		min-height: 480px;
 	}
 
 	.head {
+		grid-area: head;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -823,7 +903,8 @@
 	/* Pulled into the card's padding so its glyph sits near the edge. */
 	.close {
 		flex: none;
-		margin-right: -10px;
+		margin: -10px -10px 0 0;
+		border-color: transparent;
 	}
 
 	.title {
@@ -845,16 +926,9 @@
 		font-weight: 600;
 	}
 
-	/* Settings on the left, the sheet on the right; stacked below 900px, with
-	   the preview under the settings it follows from. */
-	.body {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 24px;
-		align-items: start;
-	}
-
 	.controls {
+		grid-area: controls;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
@@ -933,18 +1007,113 @@
 		color: var(--muted);
 	}
 
-	.preview {
-		margin: 0;
+	.sizes :global([data-slot='toggle-group']) {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 8px;
+		padding: 0;
+		background: none;
+	}
+
+	.sizes :global([data-slot='toggle-group-item']) {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
+		justify-content: flex-start;
+		gap: 1px;
+		padding: 10px 2px 8px;
+		border: 1.5px solid var(--line);
+		border-radius: 10px;
+		background: var(--white);
+		color: var(--muted);
+		font-family: inherit;
+		font-size: 12px;
+		font-weight: 400;
+		line-height: 1.4;
+		cursor: pointer;
 	}
 
-	/* The sheet keeps its proportions inside a box at most 320px tall. */
+	.sizes :global([data-slot='toggle-group-item']:hover:not(:disabled)) {
+		background: var(--cream2);
+		color: var(--muted);
+	}
+
+	/* A shadow for the second half-pixel of the ring, so the card keeps its size. */
+	.sizes :global([data-slot='toggle-group-item'][data-state='on']) {
+		border-color: var(--green);
+		box-shadow: 0 0 0 1px var(--green);
+	}
+
+	.sizes :global([data-slot='toggle-group-item']:focus-visible) {
+		outline: 3px solid var(--blue);
+		outline-offset: 2px;
+	}
+
+	.sizes :global([data-slot='toggle-group-item']:disabled) {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.page-icon,
+	.size-dots {
+		flex: none;
+		margin-bottom: 6px;
+	}
+
+	/* The turned page stands on the line the upright ones do. */
+	.page-icon[height='30'] {
+		margin-top: 12px;
+	}
+
+	.size-dots {
+		height: 42px;
+		line-height: 30px;
+		font-size: 26px;
+	}
+
+	.page {
+		fill: var(--white);
+		stroke: var(--sage-dark);
+		stroke-width: 1.2;
+	}
+
+	.ear {
+		fill: var(--sage);
+	}
+
+	.size-name {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--green);
+	}
+
+	.size-cm {
+		white-space: nowrap;
+	}
+
+	.own-width {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 4px;
+	}
+
+	.preview {
+		grid-area: preview;
+		margin: -24px 0 -24px -24px;
+		padding: 28px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		background: var(--cream2);
+	}
+
+	/* The sheet keeps its proportions inside this box. */
 	.preview-sheet {
 		width: 100%;
-		height: 320px;
+		height: 430px;
 		color: var(--muted);
 	}
 
@@ -1000,6 +1169,11 @@
 		font-family: Helvetica, Arial, sans-serif;
 	}
 
+	.preview-sheet :global(.ruler) {
+		stroke: var(--muted);
+		stroke-width: 0.6px;
+	}
+
 	.legend {
 		font-size: 12px;
 		color: var(--muted);
@@ -1045,16 +1219,56 @@
 		}
 	}
 
-	.buttons {
+	.foot {
+		grid-area: foot;
 		display: flex;
-		justify-content: flex-end;
-		flex-wrap: wrap;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.get {
+		width: 100%;
+		justify-content: center;
+	}
+
+	.pages {
+		font-weight: 400;
+	}
+
+	.under {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 		gap: 12px;
 	}
 
+	/* The laser cutter, and back: for the few, so a link under the button. */
+	.other-mode {
+		flex: none;
+		min-height: 44px;
+		margin: -8px 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--green);
+		font: inherit;
+		font-size: 13px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+
 	@media (max-width: 899px) {
-		.body {
+		.download {
 			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+			grid-template-areas: 'head' 'controls' 'preview' 'foot';
+			min-height: 0;
+		}
+
+		.preview {
+			margin: 0 -24px;
+			padding: 16px;
 		}
 
 		.preview-sheet {

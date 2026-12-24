@@ -80,8 +80,8 @@ describe('generateTemplatesPDF', () => {
 			expect(picture.y).toBeGreaterThan(top);
 			expect(inside[0]!.y).toBeGreaterThan(picture.y + picture.size);
 		}
-		// A name, an address and the footer.
-		expect(texts).toHaveLength(3);
+		// A name, an address, the footer and the control line's.
+		expect(texts).toHaveLength(4);
 	});
 
 	it('moves the address up when the picture is off', async () => {
@@ -105,7 +105,7 @@ describe('generateTemplatesPDF', () => {
 		const jul = loadHeart('jul');
 		const pdf = await generateTemplatesPDF([jul], { widthMm: 80, hearts: 1, sheet: SHEETS.A4, lang: 'da', compress: false });
 		const { texts } = readPage(pdf, 297);
-		expect(texts).toHaveLength(5);
+		expect(texts).toHaveLength(6);
 		const labels = texts.filter((t) => t.text.startsWith(jul.name));
 		expect(labels.map((t) => t.text)).toEqual([`${jul.name} (Venstre)`, expect.stringMatching(/\(H.+jre\)$/)]);
 		expect(texts.filter((t) => t.text === 'juleflet.dk/hjerte/jul')).toHaveLength(2);

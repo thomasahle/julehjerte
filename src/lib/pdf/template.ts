@@ -11,6 +11,10 @@ import { t, type Language } from '$lib/i18n';
 import { SHEETS, type SheetSize } from '$lib/laser/sheet';
 import { designPrintSettings, sheetSize } from './designPrint';
 import {
+  RULER_MM,
+  RULER_UP_MM,
+  RULER_X_MM,
+  hasRuler,
   planTemplatePages,
   templateEar,
   templateLabel,
@@ -273,6 +277,9 @@ function pageFormat(sheet: SheetSize): { format: string | [number, number]; orie
   const same = (a: SheetSize) => a.widthMm === sheet.widthMm && a.heightMm === sheet.heightMm;
   if (same(SHEETS.A4)) return { format: 'a4', orientation: 'portrait' };
   if (same(SHEETS.A3)) return { format: 'a3', orientation: 'portrait' };
+  const { A4, A3 } = SHEETS;
+  if (same({ widthMm: A4.heightMm, heightMm: A4.widthMm })) return { format: 'a4', orientation: 'landscape' };
+  if (same({ widthMm: A3.heightMm, heightMm: A3.widthMm })) return { format: 'a3', orientation: 'landscape' };
   // jsPDF turns [w, h] to match the orientation it is given, so it has to be
   // the one the sheet already has.
   return {
@@ -294,7 +301,7 @@ export async function generateTemplatesPDF(designs: HeartDesign[], options: Temp
   const plan = planTemplatePages(pieces, { sheet: options.sheet });
   if (!plan.fits) throw new Error('A template is larger than the page.');
 
-  const { format, orientation } = pageFormat(options.sheet);
+  const { format, orientation } = pageFormat(plan.sheet);
   // Three decimals of a point are a third of a micrometre: no number in the file needs sixteen.
   const pdf = new jsPDF({ orientation, unit: 'mm', format, compress: options.compress ?? true, floatPrecision: 3 });
 
@@ -341,7 +348,17 @@ export async function generateTemplatesPDF(designs: HeartDesign[], options: Temp
 
     pdf.setFontSize(7);
     pdf.setTextColor(128);
-    pdf.text(SITE_DOMAIN, options.sheet.widthMm / 2, options.sheet.heightMm - 3, { align: 'center' });
+    const { widthMm: pageWidth, heightMm: pageHeight } = plan.sheet;
+    pdf.text(SITE_DOMAIN, pageWidth / 2, pageHeight - 3, { align: 'center' });
+    // Five centimetres to hold a ruler against: a print fitted to the page comes out smaller.
+    if (hasRuler(plan.sheet)) {
+      const [x, y] = [RULER_X_MM, pageHeight - RULER_UP_MM];
+      pdf.setDrawColor(128);
+      pdf.setLineWidth(0.25);
+      pdf.line(x, y, x + RULER_MM, y);
+      for (const end of [x, x + RULER_MM]) pdf.line(end, y - 1, end, y + 1);
+      pdf.text(`${RULER_MM / 10} cm`, x + RULER_MM + 2, y + 0.8);
+    }
   }
 
   return pdf;

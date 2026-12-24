@@ -16,7 +16,7 @@ import { heartScale } from '$lib/laser/unfold';
 import { layoutSheet, type Placement, type SheetSize } from '$lib/laser/sheet';
 import { lobesShareTemplate, SHARED_TEMPLATE_LOBE } from '$lib/utils/symmetry';
 import { getTemplateData, type TemplateLobe } from '$lib/utils/templateSvg';
-import { printsOneTemplate, templateMarks, type PlacedMark } from '$lib/utils/orientationMarks';
+import { dedupeMarks, templateMarks, type PlacedMark } from '$lib/utils/orientationMarks';
 import { layoutEar, picturePixels, type EarLayout, type MeasureText } from './earLayout';
 
 /**
@@ -96,15 +96,22 @@ export function templatePair(design: HeartDesign, widthMm: number): [TemplatePie
 }
 
 /**
- * Every template the PDF prints: two per heart (a heart is two pieces), so
- * `hearts` copies of each design's pair, design by design; one where both
- * pieces are cut from the same template (`printsOneTemplate`).
+ * The templates one heart prints: its two, or one where both pieces are cut
+ * from the same template, with the marks of both uses on it as the heart's
+ * page shows it (`shownTemplateMarks`; until 2026-12-24 such a heart printed
+ * two copies that differed in their marks alone, though the site says
+ * "én skabelon til begge sider").
  */
+export function printedTemplates(design: HeartDesign, widthMm: number): TemplatePiece[] {
+	const pair = templatePair(design, widthMm), [first] = pair;
+	return first.shared ? [{ ...first, marks: dedupeMarks(templateMarks(design, first.lobe, ['left', 'right'], first.scale)) }] : pair;
+}
+
+/** Every template the PDF prints: `hearts` sets of each design's own (`printedTemplates`), design by design. */
 export function templatePieces(designs: readonly HeartDesign[], widthMm: number, hearts: number): TemplatePiece[] {
 	const pieces: TemplatePiece[] = [];
 	for (const design of designs) {
-		const pair = templatePair(design, widthMm);
-		const printed = printsOneTemplate(design) ? [pair[0]] : pair;
+		const printed = printedTemplates(design, widthMm);
 		for (let i = 0; i < hearts; i++) pieces.push(...printed);
 	}
 	return pieces;
@@ -172,6 +179,7 @@ export interface TemplatePageOptions {
 }
 
 export interface TemplatePagePlan {
+	/** The page as it is printed: the sheet asked for, or that turned on its side. */
 	sheet: SheetSize;
 	/**
 	 * Per page, where each piece's box goes: `index` into the pieces asked
@@ -187,9 +195,22 @@ export interface TemplatePagePlan {
 /**
  * The pieces in order, on as many pages as they need: each page is the laser
  * sheet's row layout (`layoutSheet`, 5 mm gap and margin) over what is left,
- * on the page less its footer.
+ * on the page less its footer. The sheet is turned on its side where that
+ * takes fewer pages: two templates 124 mm wide lie side by side on an A4.
  */
 export function planTemplatePages(
+	pieces: ReadonlyArray<{ widthMm: number; heightMm: number }>,
+	options: TemplatePageOptions
+): TemplatePagePlan {
+	const upright = planUpright(pieces, options);
+	if (upright.fits && upright.pages.length < 2) return upright;
+	const onSide = planUpright(pieces, { ...options, sheet: turned(options.sheet) });
+	return onSide.fits && (!upright.fits || onSide.pages.length < upright.pages.length) ? onSide : upright;
+}
+
+const turned = ({ widthMm, heightMm }: SheetSize): SheetSize => ({ widthMm: heightMm, heightMm: widthMm });
+
+function planUpright(
 	pieces: ReadonlyArray<{ widthMm: number; heightMm: number }>,
 	{ sheet, gapMm = 5, marginMm = 5, headerMm = TEMPLATE_HEADER_MM, footerMm = PAGE_FOOTER_MM }: TemplatePageOptions
 ): TemplatePagePlan {
@@ -206,3 +227,57 @@ export function planTemplatePages(
 	}
 	return { sheet, pages, fits: true };
 }
+
+/** The dialog's sizes, as templates to a page: Stor, Mellem and Lille. */
+export const PAGE_COUNTS = [2, 4, 9] as const;
+export type PageCount = (typeof PAGE_COUNTS)[number];
+
+/** The largest template of `designs` at a heart width of `widthMm`. */
+function largestTemplate(designs: readonly HeartDesign[], widthMm: number): { widthMm: number; heightMm: number } {
+	const pieces = templatePieces(designs, widthMm, 1);
+	return { widthMm: Math.max(...pieces.map((p) => p.widthMm)), heightMm: Math.max(...pieces.map((p) => p.heightMm)) };
+}
+
+/** How many such templates go on one page, whichever way round the sheet is. */
+function pageRoom({ widthMm, heightMm }: { widthMm: number; heightMm: number }, sheet: SheetSize): number {
+	const along = (room: number, piece: number) => Math.max(0, Math.floor((room - 10 + 5 + 1e-9) / (piece + 5)));
+	const on = (s: SheetSize) => along(s.widthMm, widthMm) * along(s.heightMm - PAGE_FOOTER_MM, heightMm + TEMPLATE_HEADER_MM);
+	return Math.max(on(sheet), on(turned(sheet)));
+}
+
+/**
+ * The widest whole millimetre from `minMm` to `maxMm` at which `count`
+ * templates go on one page: on an A4 of a square heart 124 mm for two (the
+ * page on its side), 86 for four and 54 for nine. Null where not even
+ * `minMm` does.
+ */
+export function widthForCount(designs: readonly HeartDesign[], sheet: SheetSize, count: number, minMm: number, maxMm: number): number | null {
+	const { widthMm, heightMm } = largestTemplate(designs, 100);
+	for (let width = maxMm; width >= minMm; width--)
+		if (pageRoom({ widthMm: (widthMm * width) / 100, heightMm: (heightMm * width) / 100 }, sheet) >= count) return width;
+	return null;
+}
+
+/** How many whole sets of a heart's templates fill one page; at least one. */
+export function heartsPerPage(design: HeartDesign, sheet: SheetSize, widthMm: number): number {
+	return Math.max(1, Math.floor(pageRoom(largestTemplate([design], widthMm), sheet) / printedTemplates(design, widthMm).length));
+}
+
+/**
+ * The woven heart's size, laid flat with its point down: a woven rectangle of
+ * the two templates' widths standing on its corner, with half a disc on each
+ * of its upper sides.
+ */
+export function heartSize(design: HeartDesign, widthMm: number): { widthMm: number; heightMm: number } {
+	const [a, b] = templatePair(design, widthMm).map((p) => p.widthMm) as [number, number];
+	const rise = Math.SQRT1_2;
+	return { widthMm: ((a + b) * (1 + rise)) / 2, heightMm: (a + b) * rise + (Math.max(a, b) * (1 - rise)) / 2 };
+}
+
+/** The control line at the foot of every page: its length, to hold a ruler against, and its place. */
+export const RULER_MM = 50;
+export const RULER_X_MM = 10;
+/** The line, above the page's foot. */
+export const RULER_UP_MM = 5;
+/** Whether the page has room for it beside the site's name. */
+export const hasRuler = (sheet: SheetSize): boolean => sheet.widthMm >= 160;
