@@ -46,7 +46,6 @@ export interface DownloadSettings {
 	hearts: number;
 	sheet: SheetChoice;
 	format: LaserFormat;
-	previewImage: boolean;
 }
 
 export const DEFAULT_DOWNLOAD_SETTINGS: DownloadSettings = {
@@ -56,8 +55,7 @@ export const DEFAULT_DOWNLOAD_SETTINGS: DownloadSettings = {
 	fill: true,
 	hearts: 1,
 	sheet: 'A4',
-	format: 'svg',
-	previewImage: true
+	format: 'svg'
 };
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -98,7 +96,6 @@ export function parseDownloadSettings(raw: string | null): DownloadSettings {
 	if (LASER_FORMATS.includes(value.format as LaserFormat)) settings.format = value.format as LaserFormat;
 	// `scoreFold`, stored before the laser file lost its fold line (DOWNLOAD.md,
 	// round 2), is simply not read: nothing copies unknown fields across.
-	if (typeof value.previewImage === 'boolean') settings.previewImage = value.previewImage;
 	return settings;
 }
 

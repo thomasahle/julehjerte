@@ -147,7 +147,6 @@
 	let sheetKind = $state<SheetKind>('A4');
 	let customWidthMm = $state<number>(SHEETS.A4.widthMm);
 	let customHeightMm = $state<number>(SHEETS.A4.heightMm);
-	let previewImage = $state(defaults.previewImage);
 
 	const sheet = $derived<SheetSize>(
 		sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : SHEETS[sheetKind]
@@ -248,7 +247,6 @@
 				customWidthMm = settings.sheet.widthMm;
 				customHeightMm = settings.sheet.heightMm;
 			}
-			previewImage = settings.previewImage;
 			drafts = {};
 			failure = null;
 			fetched = false;
@@ -282,7 +280,7 @@
 	const designsKey = $derived(designs.map((d) => d.id).join(' '));
 
 	$effect(() => {
-		if (!open || mode !== 'printer' || !previewImage || !picturePixels) return;
+		if (!open || mode !== 'printer' || !picturePixels) return;
 		const wanted = { designs, key: designsKey, pixels: picturePixels };
 		const have = untrack(() => pictures);
 		if (have && have.designId === wanted.key && have.pixels === wanted.pixels) return;
@@ -387,7 +385,7 @@
 				? serializeTemplatePageSvg(printPlan, printPieces, {
 						page: 0,
 						lang,
-						previewImage,
+						previewImage: true,
 						images: previewImages,
 						title: heartName
 					})
@@ -472,6 +470,10 @@
 
 	// A single-choice ToggleGroup lets a second click clear it; none of the
 	// choices here has an "off", so an empty answer keeps what was there.
+	function chooseMode(next: unknown): void {
+		if (next === 'printer' || next === 'laser') mode = next;
+	}
+
 	function chooseSize(next: unknown): void {
 		// The field begins at the width shown until then.
 		if (next === 'own' && size !== 'own') setOwnWidth(widthMm);
@@ -515,7 +517,6 @@
 				hearts: copies,
 				sheet,
 				lang,
-				previewImage,
 				fileStem: several ? undefined : stemProp
 			});
 			failure = null;
@@ -573,8 +574,7 @@
 			fill,
 			hearts,
 			sheet: sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : sheetKind,
-			format,
-			previewImage
+			format
 		});
 		try {
 			if (mode === 'printer') await downloadPdf();
@@ -646,6 +646,19 @@
 		</div>
 
 			<div class="controls">
+				<div class="segmented">
+					<ToggleGroup
+						type="single"
+						role="radiogroup"
+						aria-label={t('downloadMode', lang)}
+						value={mode}
+						onValueChange={chooseMode}
+					>
+						<ToggleGroupItem value="printer">{t('modePrinter', lang)}</ToggleGroupItem>
+						<ToggleGroupItem value="laser">{t('modeLaser', lang)}</ToggleGroupItem>
+					</ToggleGroup>
+				</div>
+
 				<div class="field">
 					{#if mode === 'printer'}
 						<span class="label" id="download-size-label">{t(several ? 'heartsSizeLabel' : 'heartSizeLabel', lang)}</span>
@@ -811,19 +824,11 @@
 						</div>
 						<p class="hint">{t('laserFormatHint', lang)}</p>
 					</div>
-				{:else}
-					<div class="field">
-						{#if !several}
-							<label class="checkbox">
-								<input type="checkbox" data-testid="download-fill" bind:checked={fill} />
-								<span>{t('pdfFillPage', lang)}</span>
-							</label>
-						{/if}
-						<label class="checkbox">
-							<input type="checkbox" data-testid="download-preview-image" bind:checked={previewImage} />
-							<span>{t('pdfShowPreviewImage', lang)}</span>
-						</label>
-					</div>
+				{:else if !several}
+					<label class="checkbox">
+						<input type="checkbox" data-testid="download-fill" bind:checked={fill} />
+						<span>{t('pdfFillPage', lang)}</span>
+					</label>
 				{/if}
 			</div>
 
@@ -869,12 +874,9 @@
 					{#if pagesLine}<span class="pages" data-testid="download-pages">· {pagesLine}</span>{/if}
 				{/if}
 			</button>
-			<div class="under">
-				<p class="hint">{mode === 'printer' ? t('modePrinterHint', lang) : ''}</p>
-				<button type="button" class="other-mode" onclick={() => (mode = mode === 'printer' ? 'laser' : 'printer')}>
-					{t(mode === 'printer' ? 'toLaser' : 'toPrinter', lang)}
-				</button>
-			</div>
+			{#if mode === 'printer'}
+				<p class="hint under">{t('modePrinterHint', lang)}</p>
+			{/if}
 		</div>
 	</div>
 </Modal>
@@ -1236,26 +1238,7 @@
 	}
 
 	.under {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	/* The laser cutter, and back: for the few, so a link under the button. */
-	.other-mode {
-		flex: none;
-		min-height: 44px;
-		margin: -8px 0;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--green);
-		font: inherit;
-		font-size: 13px;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		cursor: pointer;
+		text-align: center;
 	}
 
 	@media (max-width: 899px) {

@@ -122,7 +122,7 @@ async function render(
 		[...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.replace(/·.*$/s, '').trim() === label);
 	const switchTo = async (mode: string) => {
 		if (q('.preview')!.getAttribute('data-mode') === mode) return;
-		q<HTMLButtonElement>('.other-mode')!.click();
+		[...target.querySelectorAll<HTMLButtonElement>('.segmented button')].find((b) => (mode === 'laser' ? /^Laser/ : /^Printer$/).test(b.textContent!.trim()))!.click();
 		await settle();
 	};
 	return {
@@ -181,8 +181,7 @@ describe('DownloadDialog', () => {
 		expect(view.q('#download-width')).toBeNull();
 		// A printed template is cut as often as wanted: the count is the laser's.
 		expect(view.q('#download-hearts')).toBeNull();
-		expect(view.q<HTMLInputElement>('[data-testid="download-preview-image"]')!.checked).toBe(true);
-		expect(view.q('.under .hint')!.textContent).toBe('Print i 100 %, ikke “tilpas til siden”.');
+		expect(view.q('.under')!.textContent).toBe('Print i 100 %, ikke “tilpas til siden”.');
 		expect(view.pages()).toBe('1 side');
 		expect(view.button('Hent PDF')).toBeDefined();
 		// The page full of the classic's one folded template, which both pieces are cut from.
@@ -245,15 +244,6 @@ describe('DownloadDialog', () => {
 		expect(prerenderHeartImages).toHaveBeenCalledWith([design], 356);
 		expect(sheet().querySelector('image')!.getAttribute('href')).toBe(PICTURE);
 		expect(sheet().querySelectorAll('use.picture')).toHaveLength(4);
-
-		// Turned off: no picture in the preview either, and no new rendering.
-		view.q<HTMLInputElement>('[data-testid="download-preview-image"]')!.click();
-		await settle();
-		expect(sheet().querySelectorAll('image, use')).toHaveLength(0);
-		view.q<HTMLInputElement>('[data-testid="download-preview-image"]')!.click();
-		await settle();
-		expect(sheet().querySelectorAll('use.picture')).toHaveLength(4);
-		expect(prerenderHeartImages).toHaveBeenCalledTimes(1);
 	});
 
 	it('says how wide the template is for print, and how long the opened-out piece for the laser', async () => {
@@ -312,7 +302,8 @@ describe('DownloadDialog', () => {
 		await view.toLaser();
 		expect(view.button('SVG')!.getAttribute('data-state')).toBe('on');
 		expect(view.button('DXF')).toBeDefined();
-		expect(view.q('[data-testid="download-preview-image"]')).toBeNull();
+		// Nor the heart's picture, which only the printed template carries.
+		expect(view.q('.preview-sheet')!.querySelectorAll('image, use')).toHaveLength(0);
 		// No fold scoring: nothing to switch on, and every line in the preview a cut.
 		expect(view.q('input[type="checkbox"]')).toBeNull();
 		expect(view.q('.legend')!.textContent!.trim()).toBe('Alle linjer skæres · 0,01 mm streg');
@@ -344,7 +335,7 @@ describe('DownloadDialog', () => {
 		expect(view.button('Hent PDF')!.disabled).toBe(true);
 	});
 
-	it('hands the PDF generator the chosen width, sheet and picture setting, a page full or one set', async () => {
+	it('hands the PDF generator the chosen width and sheet, a page full or one set', async () => {
 		const design = loadHeart('classic-3x3');
 		const view = await render(design);
 		await view.width('60');
@@ -360,8 +351,7 @@ describe('DownloadDialog', () => {
 			widthMm: 60,
 			hearts: 6,
 			sheet: { widthMm: 210, heightMm: 297 },
-			lang: 'da',
-			previewImage: true
+			lang: 'da'
 		});
 		expect(trackHeartDownload).toHaveBeenCalledTimes(1);
 		expect(trackHeartDownload).toHaveBeenCalledWith('classic-3x3', 'Klassisk');
@@ -372,7 +362,6 @@ describe('DownloadDialog', () => {
 		await view.choose('Eget mål');
 		await view.type('.sheet-size label:first-child input', '300');
 		await view.type('.sheet-size label:last-child input', '200');
-		view.q<HTMLInputElement>('[data-testid="download-preview-image"]')!.click();
 		view.q<HTMLInputElement>('[data-testid="download-fill"]')!.click();
 		await settle();
 		view.button('Hent PDF')!.click();
@@ -382,8 +371,7 @@ describe('DownloadDialog', () => {
 			widthMm: 60,
 			hearts: 1,
 			sheet: { widthMm: 300, heightMm: 200 },
-			lang: 'da',
-			previewImage: false
+			lang: 'da'
 		});
 	});
 
@@ -597,8 +585,7 @@ describe('DownloadDialog', () => {
 			fill: true,
 			hearts: 2,
 			sheet: 'A3',
-			format: 'dxf',
-			previewImage: true
+			format: 'dxf'
 		});
 		first.dispose();
 

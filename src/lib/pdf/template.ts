@@ -411,7 +411,6 @@ export function designPDFOptions(design: HeartDesign, lang: Language = 'da', wid
     hearts: 1,
     sheet: sheetSize(settings.sheet),
     lang,
-    previewImage: settings.previewImage,
     fileStem: slugify(design.name) || undefined
   };
 }

@@ -24,11 +24,14 @@ many templates can fit on a page".
 - **Fyld arket med skabeloner** (`fill`, on by default): as many whole sets of
   the one heart's templates as go on the page (`heartsPerPage`). Not for
   several hearts, which print once each.
+- The heart's picture is always on a printed template and never in a laser file:
+  no checkbox, nothing stored (the user, the same day).
 - The page turns on its side where that takes fewer pages (`planTemplatePages`).
 - Every page 160 mm wide or more has a 5 cm control line at its foot
   (`RULER_MM`), to hold a ruler against: printed fitted to the page it is short.
-- The laser cutter is a link under the button ("Til laserskærer"), and there the
-  dialog is as before: width, count, sheet, piece, format.
+- **Printer** and **Laserskærer** are two tabs at the top (the user the same
+  day: "I still want separate tabs for print and laser cutter"); under the
+  laser's the dialog is as before: width, count, sheet, piece, format.
 
 Tegn, Mal, the design page and the PDF files the build writes still print one
 set at their stored or default width.
