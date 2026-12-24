@@ -8,8 +8,9 @@
 import { describe, expect, it } from 'vitest';
 import { SHEETS, type SheetSize } from '$lib/laser/sheet';
 import { loadHeart } from '$lib/laser/testHearts.test-helpers';
-import { PAGE_COUNTS, heartSize, planTemplatePages, widestUnfolded, widthForCount, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
+import { templateGrid, heartSize, planTemplatePages, widthForCount, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
 import { serializeTemplatePageSvg } from './preview';
+import { planLaserSheet } from '$lib/laser/export';
 import { shownTemplateMarks } from '$lib/utils/orientationMarks';
 
 const classic = loadHeart('classic-3x3');
@@ -68,9 +69,9 @@ describe('templatePieces', () => {
 describe('the sizes, by templates to a page', () => {
 	it('gives the widest template so many of which the plan puts on one page', () => {
 		const width = (n: number, sheet: SheetSize = SHEETS.A4) => widthForCount([classic], sheet, n, 40, 200);
-		expect(PAGE_COUNTS.map((n) => width(n))).toEqual([124, 86, 54]);
+		expect([2, 4, 9].map((n) => width(n))).toEqual([124, 86, 54]);
 		for (const sheet of [SHEETS.A4, SHEETS.A3])
-			for (const n of PAGE_COUNTS) {
+			for (const n of [2, 4, 9]) {
 				const pages = (w: number) => planTemplatePages(templatePieces([classic], w, n), { sheet }).pages.map((p) => p.length);
 				expect(pages(width(n, sheet)!)).toEqual([n]);
 				expect(pages(width(n, sheet)! + 1).length).not.toBe(1);
@@ -79,11 +80,21 @@ describe('the sizes, by templates to a page', () => {
 		expect(width(9, { widthMm: 100, heightMm: 150 })).toBeNull();
 	});
 
-	it('knows the widest opened-out piece a laser sheet takes', () => {
-		expect(widestUnfolded([classic], SHEETS.A4, 40, 200)).toBe(95);
-		expect(widestUnfolded([classic], { widthMm: 60, heightMm: 2000 }, 40, 200)).toBe(50);
-		expect(widestUnfolded([classic], SHEETS.A2, 40, 150)).toBe(150);
-		expect(widestUnfolded([classic], { widthMm: 100, heightMm: 100 }, 40, 200)).toBeNull();
+	it('does the same for the laser\'s opened-out pieces, which the laser\'s own layout puts on the sheet', () => {
+		const width = (n: number) => widthForCount([classic], SHEETS.A4, n, 40, 200, 'laser')!;
+		expect([2, 3, 8].map(width)).toEqual([95, 63, 46]);
+		for (const count of [2, 3, 8]) {
+			expect(planLaserSheet(classic, { widthMm: width(count), count, sheet: SHEETS.A4, lobe: 'left' }).piecesFit).toBe(count);
+			expect(planLaserSheet(classic, { widthMm: width(count) + 1, count, sheet: SHEETS.A4, lobe: 'left' }).piecesFit).toBeLessThan(count);
+		}
+	});
+
+	it('places them as the plan does', () => {
+		const { places, sheet } = templateGrid([classic], SHEETS.A4, 54, 'printer');
+		const [page] = planTemplatePages(templatePieces([classic], 54, 9), { sheet: SHEETS.A4 }).pages;
+		expect(sheet).toEqual(SHEETS.A4);
+		expect(places.map(({ x, y }) => [x, y - 9])).toEqual(page!.map(({ x, y }) => [expect.closeTo(x), expect.closeTo(y)]));
+		expect(templateGrid([classic], SHEETS.A4, 124, 'printer').sheet).toEqual({ widthMm: 297, heightMm: 210 });
 	});
 
 	it('turns the page on its side only where that saves pages', () => {

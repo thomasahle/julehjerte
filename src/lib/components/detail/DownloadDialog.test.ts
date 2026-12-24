@@ -17,6 +17,7 @@ import {
 } from '$lib/analytics';
 import { downloadTemplatesPDF } from '$lib/pdf/template';
 import { prerenderHeartImages } from '$lib/pdf/heartRenderer';
+import type { Size } from '$lib/pdf/plan';
 import { loadHeart } from '$lib/laser/testHearts.test-helpers';
 
 vi.mock('$lib/analytics', () => ({
@@ -135,8 +136,8 @@ async function render(
 		mode: () => q('.preview')!.getAttribute('data-mode'),
 		toLaser: () => switchTo('laser'),
 		toPrinter: () => switchTo('printer'),
-		/** One of the sizes: 2, 4 or 9 to a page, or the visitor's own. */
-		async size(which: 2 | 4 | 9 | 'own') {
+		/** One of the sizes, or the visitor's own. */
+		async size(which: Size | 'own') {
 			q<HTMLButtonElement>(`[data-testid="download-size-${which}"]`)!.click();
 			await settle();
 		},
@@ -181,8 +182,8 @@ describe('DownloadDialog', () => {
 		const view = await render();
 		expect(view.q('#download-dialog-title')!.textContent!.trim()).toBe('Hent skabelon');
 		expect(view.mode()).toBe('printer');
-		expect(view.q('[data-testid="download-size-4"]')!.getAttribute('data-state')).toBe('on');
-		expect(view.q('[data-testid="download-size-4"]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Mellem 15 × 13 cm');
+		expect(view.q('[data-testid="download-size-medium"]')!.getAttribute('data-state')).toBe('on');
+		expect(view.q('[data-testid="download-size-medium"]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Mellem 15 × 13 cm');
 		expect(view.q<HTMLSelectElement>('#download-sheet')!.value).toBe('A4');
 		expect(view.q('#download-width')).toBeNull();
 		expect(view.pages()).toBe('1 side');
@@ -191,7 +192,7 @@ describe('DownloadDialog', () => {
 		expect(view.q('.preview-sheet svg')!.getAttribute('viewBox')).toBe('0 0 210 297');
 		expect(view.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(1);
 		await view.toLaser();
-		expect(view.q('[data-testid="download-size-4"]')!.getAttribute('data-state')).toBe('on');
+		expect(view.q('[data-testid="download-size-medium"]')!.getAttribute('data-state')).toBe('on');
 	});
 
 	it('closes from a 44 px ✕ in its header, named Luk / Close', async () => {
@@ -258,12 +259,13 @@ describe('DownloadDialog', () => {
 	it('offers sizes by how many templates would go on the sheet, prints each once, and the visitor\'s own', async () => {
 		const view = await render(loadHeart('tulipan'));
 		const cuts = () => view.q('.preview-sheet')!.querySelectorAll('g.cut').length;
-		for (const [size, width] of [[2, 124], [4, 86], [9, 54]] as const) {
+		for (const [size, width, room] of [['large', 124, 2], ['medium', 86, 4], ['small', 54, 9]] as const) {
 			await view.size(size);
 			expect(view.derived()).toContain(`${width} mm`);
 			// Both halves are cut from the one template, whatever the size.
 			expect([cuts(), view.pages()]).toEqual([1, '1 side']);
-			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('path.ear')).toHaveLength(1);
+			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('path.ear')).toHaveLength(room);
+			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('path.held')).toHaveLength(1);
 		}
 		// The same size is wider on a larger sheet.
 		await view.paper('A3');
@@ -276,23 +278,24 @@ describe('DownloadDialog', () => {
 
 		// Jul's halves differ: two, side by side with the page on its side at the largest.
 		const jul = await render(loadHeart('jul'));
-		await jul.size(2);
+		await jul.size('large');
 		expect(jul.q('.preview-sheet svg')!.getAttribute('viewBox')).toBe('0 0 297 210');
 		expect(jul.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(2);
 		expect(jul.pages()).toBe('1 side');
 	});
 
-	it('gives the laser the printer\'s sizes, the largest no wider than its opened-out piece has room for', async () => {
+	it('gives the laser sizes by how many opened-out pieces go on the sheet', async () => {
 		const view = await render();
-		await view.size(2);
+		await view.size('large');
 		expect(view.derived()).toContain('124 mm');
 		await view.toLaser();
-		for (const [size, width] of [[2, 95], [4, 86], [9, 54]] as const) {
+		for (const [size, width, room] of [['large', 95, 2], ['medium', 63, 3], ['small', 46, 8]] as const) {
 			await view.size(size);
 			expect(view.derived()).toContain(`${width} mm`);
 			expect(view.note()).toBeUndefined();
 			expect(view.button('Hent SVG')!.disabled).toBe(false);
-			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('rect.ear')).toHaveLength(1);
+			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('rect.ear')).toHaveLength(room);
+			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('rect.held')).toHaveLength(1);
 		}
 	});
 
@@ -314,11 +317,11 @@ describe('DownloadDialog', () => {
 
 	it('asks for a width on a sheet with no room for the size', async () => {
 		const view = await render();
-		await view.size(9);
+		await view.size('small');
 		await view.paper('custom');
 		await view.type('.sheet-size label:first-child input', '100');
 		await view.type('.sheet-size label:last-child input', '150');
-		expect(view.q<HTMLButtonElement>('[data-testid="download-size-9"]')!.disabled).toBe(true);
+		expect(view.q<HTMLButtonElement>('[data-testid="download-size-small"]')!.disabled).toBe(true);
 		expect(view.q<HTMLInputElement>('#download-width')!.value).toBe('80');
 		expect(view.button('Hent PDF')!.disabled).toBe(false);
 	});
@@ -420,9 +423,9 @@ describe('DownloadDialog', () => {
 		expect(blobs).toHaveLength(1);
 		expect(blobs[0]!.type).toBe('image/svg+xml');
 		expect(await blobs[0]!.text()).toContain('width="210mm"');
-		expect(downloads).toEqual([{ name: 'classic-3x3-laser-86mm.svg', href: 'blob:test/1' }]);
+		expect(downloads).toEqual([{ name: 'classic-3x3-laser-63mm.svg', href: 'blob:test/1' }]);
 		expect(trackLaserDownload).toHaveBeenCalledTimes(1);
-		expect(trackLaserDownload).toHaveBeenCalledWith('classic-3x3', 'Klassisk', 'svg', 86);
+		expect(trackLaserDownload).toHaveBeenCalledWith('classic-3x3', 'Klassisk', 'svg', 63);
 		expect(trackHeartDownload).not.toHaveBeenCalled();
 		expect(downloadTemplatesPDF).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(1000);
@@ -444,8 +447,8 @@ describe('DownloadDialog', () => {
 		await view.toLaser();
 		view.button('Hent SVG')!.click();
 		await settle();
-		expect(downloads.map((d) => d.name)).toEqual(['mit-hjerte-laser-86mm.svg']);
-		expect(trackLaserDownload).toHaveBeenCalledWith('delt', 'Mit hjerte', 'svg', 86);
+		expect(downloads.map((d) => d.name)).toEqual(['mit-hjerte-laser-63mm.svg']);
+		expect(trackLaserDownload).toHaveBeenCalledWith('delt', 'Mit hjerte', 'svg', 63);
 	});
 
 	it('downloads a DXF once DXF is chosen', async () => {
@@ -554,7 +557,7 @@ describe('DownloadDialog', () => {
 		expect(view.q('[data-testid="download-lobe-note"]')!.textContent).toContain('Halvdelene er ens');
 		view.button('Hent SVG')!.click();
 		await settle();
-		expect(downloads[0]!.name).toBe('classic-3x3-laser-86mm.svg');
+		expect(downloads[0]!.name).toBe('classic-3x3-laser-63mm.svg');
 	});
 
 	it('puts one lobe of an asymmetric heart on the sheet, and names it in the file', async () => {
@@ -566,14 +569,14 @@ describe('DownloadDialog', () => {
 		const leftPreview = view.q('.preview-sheet')!.innerHTML;
 		view.button('Hent SVG')!.click();
 		await settle();
-		expect(downloads[0]!.name).toBe('jul-laser-86mm-venstre.svg');
+		expect(downloads[0]!.name).toBe('jul-laser-63mm-venstre.svg');
 		await release();
 
 		await view.choose('Højre');
 		expect(view.q('.preview-sheet')!.innerHTML).not.toBe(leftPreview);
 		view.button('Hent SVG')!.click();
 		await settle();
-		expect(downloads[1]!.name).toBe('jul-laser-86mm-hoejre.svg');
+		expect(downloads[1]!.name).toBe('jul-laser-63mm-hoejre.svg');
 		// The lobe is for this visit, not for storage.
 		expect(window.localStorage.getItem('juleflet:download')).not.toContain('right');
 		view.dispose();
@@ -630,7 +633,7 @@ describe('DownloadDialog', () => {
 			expect(window.localStorage.getItem('juleflet:download')).toBeNull();
 			const again = await render();
 			expect(again.mode()).toBe('printer');
-			expect(again.q('[data-testid="download-size-4"]')!.getAttribute('data-state')).toBe('on');
+			expect(again.q('[data-testid="download-size-medium"]')!.getAttribute('data-state')).toBe('on');
 			again.dispose();
 		}
 	});
@@ -828,7 +831,7 @@ describe('DownloadDialog', () => {
 			expect(view.q('.preview-sheet')!.querySelectorAll('g.cut path').length).toBeGreaterThan(0);
 			view.button('Hent SVG')!.click();
 			await settle();
-			expect(downloads[0]!.name).toBe('julehjerter-2-laser-86mm-venstre.svg');
+			expect(downloads[0]!.name).toBe('julehjerter-2-laser-63mm-venstre.svg');
 			const svg = await blobs[0]!.text();
 			expect(svg).toContain('<title>Klassisk 3×3, JUL</title>');
 			expect(trackMultiLaserDownload).toHaveBeenCalledWith(
@@ -837,25 +840,26 @@ describe('DownloadDialog', () => {
 					{ id: 'jul', name: 'JUL' }
 				],
 				'svg',
-				86
+				63
 			);
 			expect(trackLaserDownload).not.toHaveBeenCalled();
 		});
 
 		describe('when the sheet holds only some of them', () => {
-			// At 86 mm on A4 there is room for two pieces: Classic's and Jul's, not Weave 1's.
+			// In the large size, 95 mm, on A4 there is room for two pieces: Classic's and Jul's, not Weave 1's.
 			const three = () => [loadHeart('classic-3x3'), loadHeart('jul'), loadHeart('amy-weave-1')];
 
 			it('names the heart left out, and the file holds and is named for the hearts on it', async () => {
 				const designs = three();
 				const view = await render(designs);
 				await view.toLaser();
+				await view.size('large');
 				expect(view.note()).toBe(
 					'Der er kun plads til 2 af 3 stykker på arket. Ikke med: Flet 1. Vælg A3 eller en mindre bredde, eller hent arket igen for de resterende.'
 				);
 				view.button('Hent SVG')!.click();
 				await settle();
-				expect(downloads[0]!.name).toBe('julehjerter-2-laser-86mm-venstre.svg');
+				expect(downloads[0]!.name).toBe('julehjerter-2-laser-95mm-venstre.svg');
 				// The title counts the hearts ticked; only the file counts the sheet.
 				expect(view.q('[data-testid="download-count"]')!.textContent).toBe('3');
 				const svg = await blobs[0]!.text();
@@ -869,7 +873,7 @@ describe('DownloadDialog', () => {
 						{ id: 'jul', name: 'JUL' }
 					],
 					'svg',
-					86
+					95
 				);
 			});
 
@@ -884,12 +888,13 @@ describe('DownloadDialog', () => {
 			it('says the same in English', async () => {
 				const view = await render(three(), 'en');
 				await view.toLaser();
+				await view.size('large');
 				expect(view.note()).toBe(
 					'There is only room for 2 of 3 pieces on the sheet. Left out: Weave 1. Choose A3 or a smaller width, or download another sheet for the rest.'
 				);
 				view.button('Download SVG')!.click();
 				await settle();
-				expect(downloads[0]!.name).toBe('christmas-hearts-2-laser-86mm-left.svg');
+				expect(downloads[0]!.name).toBe('christmas-hearts-2-laser-95mm-left.svg');
 				// The English names, in the file as in the note.
 				const svg = await blobs[0]!.text();
 				expect(svg).toContain('<title>Classic 3×3, JUL</title>');
@@ -903,7 +908,7 @@ describe('DownloadDialog', () => {
 			expect(view.button('Venstre')).toBeUndefined();
 			view.button('Hent SVG')!.click();
 			await settle();
-			expect(downloads[0]!.name).toBe('julehjerter-2-laser-86mm.svg');
+			expect(downloads[0]!.name).toBe('julehjerter-2-laser-63mm.svg');
 		});
 	});
 });

@@ -228,45 +228,58 @@ function planUpright(
 	return { sheet, pages, fits: true };
 }
 
-/** The dialog's sizes, Stor, Mellem and Lille: the widest templates of which so many would go on a page (each prints once). */
-export const PAGE_COUNTS = [2, 4, 9] as const;
-export type PageCount = (typeof PAGE_COUNTS)[number];
+/** The dialog's sizes: Stor, Mellem and Lille. */
+export const SIZES = ['large', 'medium', 'small'] as const;
+export type Size = (typeof SIZES)[number];
+/**
+ * Each size is the widest template of which so many would go on the sheet
+ * (each prints once): folded for the printer, opened out, twice as long, for
+ * the laser, whose sheet is not turned.
+ */
+export const SIZE_COUNTS: Record<'printer' | 'laser', Record<Size, number>> = {
+	printer: { large: 2, medium: 4, small: 9 },
+	laser: { large: 2, medium: 3, small: 8 }
+};
 
-/** The largest template of `designs` at a heart width of `widthMm`. */
-function largestTemplate(designs: readonly HeartDesign[], widthMm: number): { widthMm: number; heightMm: number } {
-	const pieces = templatePieces(designs, widthMm, 1);
-	return { widthMm: Math.max(...pieces.map((p) => p.widthMm)), heightMm: Math.max(...pieces.map((p) => p.heightMm)) };
+/** Places for one template on a sheet, in rows from the top left; `heightMm` without the header above each. */
+export interface TemplateGrid {
+	sheet: SheetSize;
+	places: { x: number; y: number }[];
+	widthMm: number;
+	heightMm: number;
 }
 
-/** How many such templates go on one page, whichever way round the sheet is. */
-function pageRoom({ widthMm, heightMm }: { widthMm: number; heightMm: number }, sheet: SheetSize): number {
+/** As many places as a sheet has for the largest template of `designs` at a heart width of `widthMm`. */
+export function templateGrid(designs: readonly HeartDesign[], sheet: SheetSize, widthMm: number, mode: 'printer' | 'laser'): TemplateGrid {
+	const pieces = templatePieces(designs, widthMm, 1), printer = mode === 'printer';
+	const w = Math.max(...pieces.map((p) => p.widthMm)), h = Math.max(...pieces.map((p) => p.heightMm)) * (printer ? 1 : 2);
+	const header = printer ? TEMPLATE_HEADER_MM : 0, footer = printer ? PAGE_FOOTER_MM : 0;
 	const along = (room: number, piece: number) => Math.max(0, Math.floor((room - 10 + 5 + 1e-9) / (piece + 5)));
-	const on = (s: SheetSize) => along(s.widthMm, widthMm) * along(s.heightMm - PAGE_FOOTER_MM, heightMm + TEMPLATE_HEADER_MM);
-	return Math.max(on(sheet), on(turned(sheet)));
+	const on = (s: SheetSize): TemplateGrid => {
+		const across = along(s.widthMm, w), down = along(s.heightMm - footer, h + header);
+		const places = Array.from({ length: across * down }, (_, i) => ({
+			x: 5 + (i % across) * (w + 5),
+			y: 5 + header + Math.floor(i / across) * (h + header + 5)
+		}));
+		return { sheet: s, places, widthMm: w, heightMm: h };
+	};
+	const upright = on(sheet);
+	if (!printer) return upright;
+	const onSide = on(turned(sheet));
+	return onSide.places.length > upright.places.length ? onSide : upright;
 }
 
 /**
  * The widest whole millimetre from `minMm` to `maxMm` at which `count`
- * templates go on one page: on an A4 of a square heart 124 mm for two (the
- * page on its side), 86 for four and 54 for nine. Null where not even
- * `minMm` does.
+ * templates go on one sheet: on an A4 of a square heart 124 mm for two folded
+ * ones (the page on its side), 86 for four and 54 for nine; opened out 95 for
+ * two, 63 for three and 46 for eight. Null where not even `minMm` does.
  */
-export function widthForCount(designs: readonly HeartDesign[], sheet: SheetSize, count: number, minMm: number, maxMm: number): number | null {
-	const { widthMm, heightMm } = largestTemplate(designs, 100);
+export function widthForCount(designs: readonly HeartDesign[], sheet: SheetSize, count: number, minMm: number, maxMm: number,
+	mode: 'printer' | 'laser' = 'printer'): number | null {
 	for (let width = maxMm; width >= minMm; width--)
-		if (pageRoom({ widthMm: (widthMm * width) / 100, heightMm: (heightMm * width) / 100 }, sheet) >= count) return width;
+		if (templateGrid(designs, sheet, width, mode).places.length >= count) return width;
 	return null;
-}
-
-/**
- * The widest whole millimetre, to `maxMm`, at which every template of
- * `designs`, opened out (twice its folded height), goes on the laser's sheet
- * upright inside its 5 mm margin. Null where not even `minMm` does.
- */
-export function widestUnfolded(designs: readonly HeartDesign[], sheet: SheetSize, minMm: number, maxMm: number): number | null {
-	const { widthMm, heightMm } = largestTemplate(designs, 100);
-	const width = Math.floor(100 * Math.min((sheet.widthMm - 10) / widthMm, (sheet.heightMm - 10) / (2 * heightMm)) + 1e-9);
-	return width < minMm ? null : Math.min(width, maxMm);
 }
 
 /**

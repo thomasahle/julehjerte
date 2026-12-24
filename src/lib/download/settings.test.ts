@@ -6,7 +6,7 @@ describe('parseDownloadSettings', () => {
 		const saved = {
 			mode: 'laser',
 			widthMm: 120,
-			size: 9,
+			size: 'small',
 			sheet: { widthMm: 300, heightMm: 200 },
 			format: 'dxf'
 		};
@@ -18,8 +18,8 @@ describe('parseDownloadSettings', () => {
 
 	it('takes a width saved before the sizes as the visitor\'s own, but not the 80 mm everybody began with', () => {
 		expect(parseDownloadSettings(JSON.stringify({ widthMm: 95 })).size).toBe('own');
-		expect(parseDownloadSettings(JSON.stringify({ widthMm: 80 })).size).toBe(4);
-		expect(parseDownloadSettings(JSON.stringify({ widthMm: 80, size: 3 })).size).toBe(4);
+		expect(parseDownloadSettings(JSON.stringify({ widthMm: 80 })).size).toBe('medium');
+		expect(parseDownloadSettings(JSON.stringify({ widthMm: 80, size: 3 })).size).toBe('medium');
 	});
 
 	it('drops what it does not offer, field by field', () => {

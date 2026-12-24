@@ -14,7 +14,7 @@ many templates can fit on a page".
   settings and the button); the button runs the settings' full width and says
   how many pages come out. No "Annuller": ✕ closes.
 - **Hvor stort skal hjertet være?** Stor, Mellem and Lille are the widest
-  templates of which 2, 4 and 9 go on the sheet (`PAGE_COUNTS`,
+  templates of which 2, 4 and 9 go on the sheet (`SIZE_COUNTS`,
   `widthForCount`): 124, 86 and 54 mm on A4 for a square heart, each with the
   *woven* heart's size in cm (`heartSize`), which "Bredde 80" never told.
   Mellem is the default. "Egen" opens the width field (40-200 mm) at the width
@@ -23,7 +23,8 @@ many templates can fit on a page".
   sizes is the visitor's own unless it is 80.
 - Every template prints once, whatever the size, with no way to ask for more
   (the user: "We never want more than one copy of a template"). Each size's
-  icon is the page as it prints.
+  icon is the sheet with all it has room for, those in the file filled, the rest outlined ("show
+  how the smaller cuts make room for more hearts").
 - **Arkstørrelse** is a dropdown (`SHEETS`): A5, A4, A3, A2, Letter, Legal,
   Tabloid and Eget mål, for the laser too. No line about printing at 100 %
   (the user took it out); the control line is what tells a print that shrank.
@@ -35,8 +36,8 @@ many templates can fit on a page".
 - **Printer** and **Laserskærer** are two tabs at the top (the user the same
   day: "I still want separate tabs for print and laser cutter"); the
   laser's is laid out like the printer's ("We should make the laser cutter
-  version more consistent with it"): the same sizes at the same widths, Stor
-  no wider than the opened-out piece has room for (`widestUnfolded`, 95 mm on
+  version more consistent with it"): sizes by the same
+  rule for the opened-out piece, 2, 3 and 8 to the sheet (95, 63 and 46 mm on
   A4), the same papers, then piece and file format side by side. No count: a
   sheet holds each piece once.
 

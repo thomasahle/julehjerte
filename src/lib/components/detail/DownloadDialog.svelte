@@ -61,16 +61,16 @@
 	import { SHEETS, SHEET_NAMES, type SheetName, type SheetSize } from '$lib/laser/sheet';
 	import { serializeLaserSvg } from '$lib/laser/svg';
 	import {
-		PAGE_COUNTS,
-		TEMPLATE_HEADER_MM,
+		SIZES,
+		SIZE_COUNTS,
 		heartSize,
 		planTemplatePages,
+		templateGrid,
 		templatePair,
 		templatePicturePixels,
 		templatePieces,
-		widestUnfolded,
 		widthForCount,
-		type PageCount,
+		type Size,
 		type TemplatePagePlan,
 		type TemplatePiece
 	} from '$lib/pdf/plan';
@@ -147,17 +147,13 @@
 	const sheet = $derived<SheetSize>(
 		sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : SHEETS[sheetKind]
 	);
-	/**
-	 * The width each size gives on this sheet; null where the sheet is too small for it. The laser's are the
-	 * printer's, so a heart is as large from either, but no wider than its opened-out piece has room for.
-	 */
-	const widths = $derived.by(() => {
-		const most = open && mode === 'laser' ? widestUnfolded(designs, sheet, MIN_WIDTH_MM, MAX_WIDTH_MM) : MAX_WIDTH_MM;
-		return new Map(PAGE_COUNTS.map((n) => {
-			const width = open && most !== null ? widthForCount(designs, sheet, n, MIN_WIDTH_MM, MAX_WIDTH_MM) : null;
-			return [n, width === null ? null : Math.min(width, most!)];
-		}));
-	});
+	/** The width each size gives on this sheet; null where the sheet is too small for it. */
+	const widths = $derived(
+		new Map(SIZES.map((name) => [
+			name,
+			open ? widthForCount(designs, sheet, SIZE_COUNTS[mode][name], MIN_WIDTH_MM, MAX_WIDTH_MM, mode) : null
+		]))
+	);
 	const chosenWidth = $derived(size === 'own' ? null : widths.get(size));
 	/** The width is typed: the visitor's own, or on a sheet that has not room for the size chosen. */
 	const typedWidth = $derived(chosenWidth == null);
@@ -329,23 +325,9 @@
 		return t('printDerived', lang, { width, strip: formatMm(templatePair(design, widthMm)[0].stripWidthMm, lang) });
 	});
 
-	/** The first page or the laser's sheet as a width gives it, for the size's icon: each piece's box and its rounded ends' radius. */
-	const firstPage = (width: number) => {
-		if (mode === 'laser') {
-			try {
-				const plan = planLaserSheet(designs, { widthMm: width, count: 1, sheet, lobe });
-				return { sheet, pieces: plan.pieces.map(({ piece, x, y }) => ({ x, y, w: piece.widthMm, h: piece.heightMm })) };
-			} catch {
-				return { sheet, pieces: [] };
-			}
-		}
-		const pieces = templatePieces(designs, width, 1), plan = planTemplatePages(pieces, { sheet });
-		return { sheet: plan.sheet, pieces: (plan.pages[0] ?? []).map(({ index, x, y }) => {
-			const { widthMm: w, heightMm: h } = pieces[index]!;
-			return { x, y: y + TEMPLATE_HEADER_MM, w, h };
-		}) };
-	};
-	const SIZE_NAMES = { 2: 'sizeLarge', 4: 'sizeMedium', 9: 'sizeSmall' } as const;
+	/** Templates in the file: each once, the laser's one lobe at a time. */
+	const heldPieces = $derived(mode === 'laser' ? designs.length : templatePieces(designs, 100, 1).length);
+	const SIZE_NAMES = { large: 'sizeLarge', medium: 'sizeMedium', small: 'sizeSmall' } as const;
 	/** The woven heart at a width, in whole centimetres. */
 	const inCm = (width: number) => {
 		const woven = heartSize(design, width);
@@ -480,7 +462,7 @@
 	function chooseSize(next: unknown): void {
 		// The field begins at the width shown until then.
 		if (next === 'own' && size !== 'own') setOwnWidth(widthMm);
-		else if (PAGE_COUNTS.some((n) => String(n) === next)) size = Number(next) as PageCount;
+		else if (SIZES.includes(next as Size)) size = next as Size;
 	}
 
 	function setOwnWidth(width: number): void {
@@ -604,18 +586,24 @@
 	/>
 {/snippet}
 
-<!-- The page as it prints at that width, small. -->
+<!-- The sheet with all the templates it has room for at that width; those this file holds filled, the rest in outline. -->
 {#snippet pageIcon(width: number)}
-	{@const { sheet: page, pieces } = firstPage(width)}
+	{@const { sheet: page, places, widthMm, heightMm } = templateGrid(designs, sheet, width, mode)}
 	{@const k = 42 / Math.max(page.widthMm, page.heightMm)}
+	<!-- Drawn 0.6 px smaller all round, so that neighbours stay apart. -->
+	{@const inset = 0.6 / k}
+	{@const w = widthMm - 2 * inset}
+	{@const h = heightMm - 2 * inset}
+	{@const ear = w / 2}
 	<svg class="page-icon" width={page.widthMm * k} height={page.heightMm * k} viewBox="0 0 {page.widthMm} {page.heightMm}" aria-hidden="true">
 		<rect width={page.widthMm} height={page.heightMm} rx="6" class="page" />
-		{#each pieces as { x, y, w, h }, i (i)}
-			{@const ear = w / 2}
+		{#each places as place, i (i)}
+			{@const x = place.x + inset}
+			{@const y = place.y + inset}
 			{#if mode === 'laser'}
-				<rect class="ear" {x} {y} width={w} height={h} rx={ear} />
+				<rect class="ear" class:held={i < heldPieces} {x} {y} width={w} height={h} rx={ear} />
 			{:else}
-				<path class="ear" d="M {x} {y + h} v {ear - h} a {ear} {ear} 0 0 1 {w} 0 v {h - ear} z" />
+				<path class="ear" class:held={i < heldPieces} d="M {x} {y + h} v {ear - h} a {ear} {ear} 0 0 1 {w} 0 v {h - ear} z" />
 			{/if}
 		{/each}
 	</svg>
@@ -664,12 +652,12 @@
 							type="single"
 							role="radiogroup"
 							aria-labelledby="download-size-label"
-							value={typedWidth ? 'own' : String(size)}
+							value={typedWidth ? 'own' : size}
 							onValueChange={chooseSize}
 						>
-							{#each PAGE_COUNTS as n (n)}
+							{#each SIZES as n (n)}
 								{@const width = widths.get(n)}
-								<ToggleGroupItem value={String(n)} disabled={width == null} data-testid="download-size-{n}">
+								<ToggleGroupItem value={n} disabled={width == null} data-testid="download-size-{n}">
 									<span class="size-icon">{#if width != null}{@render pageIcon(width)}{/if}</span>
 									<span class="size-name">{t(SIZE_NAMES[n], lang)}</span>
 									<span class="size-cm">{width == null ? '–' : inCm(width)}</span>
@@ -1061,7 +1049,15 @@
 		vector-effect: non-scaling-stroke;
 	}
 
+	/* Room for one more: an outline. What the file holds is filled. */
 	.ear {
+		fill: none;
+		stroke: var(--sage-dark);
+		stroke-width: 0.8px;
+		vector-effect: non-scaling-stroke;
+	}
+
+	.ear.held {
 		fill: var(--sage-dark);
 	}
 
