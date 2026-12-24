@@ -8,7 +8,7 @@ import { templateSegments } from '$lib/utils/templateSvg';
 import { markStrokes, type PlacedMark } from '$lib/utils/orientationMarks';
 import { heartFileStem, slugify } from '$lib/utils/slug';
 import { t, type Language } from '$lib/i18n';
-import { SHEETS, type SheetSize } from '$lib/laser/sheet';
+import { SHEETS, SHEET_NAMES, type SheetSize } from '$lib/laser/sheet';
 import { designPrintSettings, sheetSize } from './designPrint';
 import {
   RULER_MM,
@@ -272,14 +272,13 @@ export interface TemplatesPDFOptions {
   compress?: boolean;
 }
 
-/** jsPDF's own names for the two standard sheets, so a printer sees "A4", not 210 × 297 mm. */
+/** jsPDF's own names for the papers we name, so a printer sees "A4", not 210 × 297 mm. */
 function pageFormat(sheet: SheetSize): { format: string | [number, number]; orientation: 'portrait' | 'landscape' } {
-  const same = (a: SheetSize) => a.widthMm === sheet.widthMm && a.heightMm === sheet.heightMm;
-  if (same(SHEETS.A4)) return { format: 'a4', orientation: 'portrait' };
-  if (same(SHEETS.A3)) return { format: 'a3', orientation: 'portrait' };
-  const { A4, A3 } = SHEETS;
-  if (same({ widthMm: A4.heightMm, heightMm: A4.widthMm })) return { format: 'a4', orientation: 'landscape' };
-  if (same({ widthMm: A3.heightMm, heightMm: A3.widthMm })) return { format: 'a3', orientation: 'landscape' };
+  for (const name of SHEET_NAMES) {
+    const { widthMm, heightMm } = SHEETS[name], format = name.toLowerCase();
+    if (sheet.widthMm === widthMm && sheet.heightMm === heightMm) return { format, orientation: 'portrait' };
+    if (sheet.widthMm === heightMm && sheet.heightMm === widthMm) return { format, orientation: 'landscape' };
+  }
   // jsPDF turns [w, h] to match the orientation it is given, so it has to be
   // the one the sheet already has.
   return {

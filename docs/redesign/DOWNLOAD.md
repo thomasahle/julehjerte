@@ -24,6 +24,9 @@ many templates can fit on a page".
 - Every template prints once, whatever the size, with no way to ask for more
   (the user: "We never want more than one copy of a template"). Each size's
   icon is the page as it prints.
+- **Arkstørrelse** is a dropdown (`SHEETS`): A5, A4, A3, A2, Letter, Legal,
+  Tabloid and Eget mål, for the laser too. No line about printing at 100 %
+  (the user took it out); the control line is what tells a print that shrank.
 - The heart's picture is always on a printed template and never in a laser file:
   no checkbox, nothing stored (the user, the same day).
 - The page turns on its side where that takes fewer pages (`planTemplatePages`).

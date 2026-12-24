@@ -438,7 +438,7 @@ When the columns stack below 1100 the buttons follow the panel down.
 Hent skabelon: the primary button opens one dialog (`DownloadDialog.svelte`, docs/redesign/DOWNLOAD.md) for
 every way of getting the template out of the site. The heart's size is chosen by how many templates the
 sheet would hold (2, 4 or 9, or a width in mm) and shown in cm of woven heart; the preview on the left shows the sheet
-(A4, A3 or a custom size) as it will come out. Two tabs at the top choose **Printer** or **Laserskærer**.
+(a dropdown of papers, or a custom size) as it will come out. Two tabs at the top choose **Printer** or **Laserskærer**.
 The printer gets a PDF of the *folded* templates at true size, two per heart or one where both halves are cut
 from it, never a second copy, laid out by `$lib/pdf/plan` on as many pages of the sheet as they need ("{n} sider", "Side 1 af
 {n}" under the preview). Each template carries its picture and address inside its rounded end, the one part no

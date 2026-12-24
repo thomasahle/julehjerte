@@ -145,6 +145,12 @@ async function render(
 			if (!q('#download-width')) await this.size('own');
 			await this.type('#download-width', value);
 		},
+		async paper(name: string) {
+			const select = q<HTMLSelectElement>('#download-sheet')!;
+			select.value = name;
+			select.dispatchEvent(new Event('change', { bubbles: true }));
+			await settle();
+		},
 		async choose(label: string) {
 			button(label)!.click();
 			await settle();
@@ -177,11 +183,10 @@ describe('DownloadDialog', () => {
 		expect(view.mode()).toBe('printer');
 		expect(view.q('[data-testid="download-size-4"]')!.getAttribute('data-state')).toBe('on');
 		expect(view.q('[data-testid="download-size-4"]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Mellem 15 × 13 cm');
-		expect(view.button('A4')!.getAttribute('data-state')).toBe('on');
+		expect(view.q<HTMLSelectElement>('#download-sheet')!.value).toBe('A4');
 		expect(view.q('#download-width')).toBeNull();
 		// A printed template is cut as often as wanted: the count is the laser's.
 		expect(view.q('#download-hearts')).toBeNull();
-		expect(view.q('.under')!.textContent).toBe('Print i 100 %, ikke “tilpas til siden”.');
 		expect(view.pages()).toBe('1 side');
 		expect(view.button('Hent PDF')).toBeDefined();
 		// The first page: the classic's one folded template, both pieces cut from it.
@@ -263,9 +268,9 @@ describe('DownloadDialog', () => {
 			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('path.ear')).toHaveLength(1);
 		}
 		// The same size is wider on a larger sheet.
-		await view.choose('A3');
+		await view.paper('A3');
 		expect(view.derived()).toContain('81 mm');
-		await view.choose('A4');
+		await view.paper('A4');
 		// Own begins at the width shown until then.
 		await view.size('own');
 		expect(view.q<HTMLInputElement>('#download-width')!.value).toBe('54');
@@ -279,10 +284,26 @@ describe('DownloadDialog', () => {
 		expect(jul.pages()).toBe('1 side');
 	});
 
+	it('lists the papers by name and size, and prints on the one chosen', async () => {
+		const view = await render();
+		const names = [...view.q('#download-sheet')!.querySelectorAll('option')].map((o) => o.textContent!.trim());
+		expect(names).toEqual([
+			'A5 (148 × 210 mm)', 'A4 (210 × 297 mm)', 'A3 (297 × 420 mm)', 'A2 (420 × 594 mm)',
+			'Letter (215,9 × 279,4 mm)', 'Legal (215,9 × 355,6 mm)', 'Tabloid (279,4 × 431,8 mm)', 'Eget mål'
+		]);
+		await view.paper('Letter');
+		expect(view.q('.preview-sheet svg')!.getAttribute('viewBox')).toBe('0 0 215.9 279.4');
+		view.button('Hent PDF')!.click();
+		await vi.dynamicImportSettled();
+		await settle();
+		expect(vi.mocked(downloadTemplatesPDF).mock.calls[0]![1].sheet).toEqual({ widthMm: 215.9, heightMm: 279.4 });
+		expect(JSON.parse(window.localStorage.getItem('juleflet:download')!).sheet).toBe('Letter');
+	});
+
 	it('asks for a width on a sheet with no room for the size', async () => {
 		const view = await render();
 		await view.size(9);
-		await view.choose('Eget mål');
+		await view.paper('custom');
 		await view.type('.sheet-size label:first-child input', '100');
 		await view.type('.sheet-size label:last-child input', '150');
 		expect(view.q<HTMLButtonElement>('[data-testid="download-size-9"]')!.disabled).toBe(true);
@@ -325,9 +346,9 @@ describe('DownloadDialog', () => {
 		expect(view.q('[data-testid="download-preview-page"]')!.textContent!.trim()).toBe('Side 1 af 2');
 		expect(view.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(4);
 		await view.width('86');
-		await view.choose('A3');
+		await view.paper('A3');
 		expect(view.pages()).toBe('1 side');
-		await view.choose('A4');
+		await view.paper('A4');
 		await view.width('200');
 		expect(view.note()).toContain('Skabelonen er for stor til arket');
 		expect(view.button('Hent PDF')!.disabled).toBe(true);
@@ -357,7 +378,7 @@ describe('DownloadDialog', () => {
 		expect(blobs).toHaveLength(0);
 		await release();
 
-		await view.choose('Eget mål');
+		await view.paper('custom');
 		await view.type('.sheet-size label:first-child input', '300');
 		await view.type('.sheet-size label:last-child input', '200');
 		await settle();
@@ -571,7 +592,7 @@ describe('DownloadDialog', () => {
 		await first.choose('DXF');
 		await first.type('#download-width', '70');
 		await first.type('#download-hearts', '2');
-		await first.choose('A3');
+		await first.paper('A3');
 		expect(window.localStorage.getItem('juleflet:download')).toBeNull();
 		first.button('Hent DXF')!.click();
 		await settle();
@@ -588,7 +609,7 @@ describe('DownloadDialog', () => {
 		const again = await render();
 		expect(again.mode()).toBe('laser');
 		expect(again.button('DXF')!.getAttribute('data-state')).toBe('on');
-		expect(again.button('A3')!.getAttribute('data-state')).toBe('on');
+		expect(again.q<HTMLSelectElement>('#download-sheet')!.value).toBe('A3');
 		expect(again.q<HTMLInputElement>('#download-width')!.value).toBe('70');
 		expect(again.q<HTMLInputElement>('#download-hearts')!.value).toBe('2');
 	});
@@ -605,7 +626,7 @@ describe('DownloadDialog', () => {
 			const view = await render();
 			await view.toLaser();
 			await view.type('#download-width', '120');
-			await view.choose('A3');
+			await view.paper('A3');
 			if (leave === 'Escape') {
 				document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 			} else {
@@ -631,25 +652,25 @@ describe('DownloadDialog', () => {
 		expect(JSON.parse(stored!).widthMm).toBe(60);
 		await release();
 		await first.type('#download-width', '150');
-		await first.choose('A3');
+		await first.paper('A3');
 		first.q<HTMLButtonElement>('[data-testid="download-close"]')!.click();
 		first.dispose();
 		expect(window.localStorage.getItem('juleflet:download')).toBe(stored);
 		const again = await render();
 		expect(again.q<HTMLInputElement>('#download-width')!.value).toBe('60');
-		expect(again.button('A4')!.getAttribute('data-state')).toBe('on');
+		expect(again.q<HTMLSelectElement>('#download-sheet')!.value).toBe('A4');
 	});
 
 	it('remembers a custom sheet by its size', async () => {
 		const first = await render();
-		await first.choose('Eget mål');
+		await first.paper('custom');
 		await first.type('.sheet-size label:first-child input', '250');
 		first.button('Hent PDF')!.click();
 		await vi.dynamicImportSettled();
 		await settle();
 		first.dispose();
 		const again = await render();
-		expect(again.button('Eget mål')!.getAttribute('data-state')).toBe('on');
+		expect(again.q<HTMLSelectElement>('#download-sheet')!.value).toBe('custom');
 		expect(again.q<HTMLInputElement>('.sheet-size label:first-child input')!.value).toBe('250');
 		expect(again.q<HTMLInputElement>('.sheet-size label:last-child input')!.value).toBe('297');
 	});
@@ -755,7 +776,7 @@ describe('DownloadDialog', () => {
 
 		it('does the same for a custom sheet, clamped to 50–2000 mm', async () => {
 			const view = await render();
-			await view.choose('Eget mål');
+			await view.paper('custom');
 			const width = '.sheet-size label:first-child input';
 			await view.typeLive(width, '30');
 			// A 50 mm wide page has no room for the 80 mm template it falls back to.
@@ -882,7 +903,7 @@ describe('DownloadDialog', () => {
 			it('suggests A3 only when A3 would hold them all', async () => {
 				const view = await render(three());
 				await view.toLaser();
-				await view.choose('A3');
+				await view.paper('A3');
 				await view.type('#download-width', '120');
 				expect(view.note()).toMatch(/Ikke med: .*\. Vælg en mindre bredde, eller hent arket igen for de resterende\.$/);
 			});

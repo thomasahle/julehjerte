@@ -61,7 +61,7 @@
 	import { formatMm } from '$lib/laser/format';
 	import { clamp } from '$lib/utils/math';
 	import { downloadBlob } from '$lib/utils/download';
-	import { SHEETS, type SheetSize } from '$lib/laser/sheet';
+	import { SHEETS, SHEET_NAMES, type SheetName, type SheetSize } from '$lib/laser/sheet';
 	import { serializeLaserSvg } from '$lib/laser/svg';
 	import {
 		PAGE_COUNTS,
@@ -133,7 +133,7 @@
 		sessionLobe = lobe;
 	});
 
-	type SheetKind = 'A4' | 'A3' | 'custom';
+	type SheetKind = SheetName | 'custom';
 
 	const defaults = DEFAULT_DOWNLOAD_SETTINGS;
 	let mode = $state<DownloadMode>(defaults.mode);
@@ -495,10 +495,6 @@
 		if (next === 'svg' || next === 'dxf') format = next;
 	}
 
-	function chooseSheet(next: unknown): void {
-		if (next === 'A4' || next === 'A3' || next === 'custom') sheetKind = next;
-	}
-
 	// ---- Download -------------------------------------------------------------
 
 	/** How long the button stays busy after the file has gone to the browser. */
@@ -725,20 +721,14 @@
 				{/if}
 
 				<div class="field">
-					<span class="label" id="download-sheet-label">{t('sheet', lang)}</span>
-					<div class="segmented">
-						<ToggleGroup
-							type="single"
-							role="radiogroup"
-							aria-labelledby="download-sheet-label"
-							value={sheetKind}
-							onValueChange={chooseSheet}
-						>
-							<ToggleGroupItem value="A4">A4</ToggleGroupItem>
-							<ToggleGroupItem value="A3">A3</ToggleGroupItem>
-							<ToggleGroupItem value="custom">{t('sheetCustom', lang)}</ToggleGroupItem>
-						</ToggleGroup>
-					</div>
+					<label class="label" for="download-sheet">{t('sheet', lang)}</label>
+					<select id="download-sheet" class="select" bind:value={sheetKind}>
+						{#each SHEET_NAMES as name (name)}
+							{@const { widthMm: w, heightMm: h } = SHEETS[name]}
+							<option value={name}>{name} ({formatMm(w, lang)} × {formatMm(h, lang)} mm)</option>
+						{/each}
+						<option value="custom">{t('sheetCustom', lang)}</option>
+					</select>
 					{#if sheetKind === 'custom'}
 						<div class="sheet-size">
 							<label class="small-label">
@@ -863,9 +853,6 @@
 					{#if pagesLine}<span class="pages" data-testid="download-pages">· {pagesLine}</span>{/if}
 				{/if}
 			</button>
-			{#if mode === 'printer'}
-				<p class="hint under">{t('modePrinterHint', lang)}</p>
-			{/if}
 		</div>
 	</div>
 </Modal>
@@ -974,6 +961,26 @@
 		color: var(--ink);
 	}
 
+	/* The browser's own list, in the fields' box with a chevron of ours. */
+	.select {
+		width: 100%;
+		height: 40px;
+		padding: 4px 36px 4px 12px;
+		border: 1.5px solid var(--line);
+		border-radius: 8px;
+		appearance: none;
+		-webkit-appearance: none;
+		background: var(--white)
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%232e5041' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")
+			no-repeat right 13px center;
+		box-sizing: border-box;
+		font-family: inherit;
+		font-size: 14px;
+		color: var(--ink);
+		cursor: pointer;
+	}
+
+	.select:focus,
 	.number:focus {
 		border-color: var(--green);
 	}
@@ -1227,10 +1234,6 @@
 
 	.pages {
 		font-weight: 400;
-	}
-
-	.under {
-		text-align: center;
 	}
 
 	@media (max-width: 899px) {

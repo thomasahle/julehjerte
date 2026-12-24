@@ -21,7 +21,7 @@ import {
 	parseLaserSettings,
 	type LaserFormat
 } from '$lib/laser/export';
-import type { SheetSize } from '$lib/laser/sheet';
+import { SHEET_NAMES, type SheetName, type SheetSize } from '$lib/laser/sheet';
 import { PAGE_COUNTS, type PageCount } from '$lib/pdf/plan';
 import { clamp } from '$lib/utils/math';
 import { readStorage, writeStorage } from '$lib/utils/safeStorage';
@@ -31,7 +31,7 @@ const DOWNLOAD_STORAGE_KEY = 'juleflet:download';
 export type DownloadMode = 'printer' | 'laser';
 
 /** A standard sheet by name, or a custom one by its size. */
-export type SheetChoice = 'A4' | 'A3' | SheetSize;
+export type SheetChoice = SheetName | SheetSize;
 
 /** The printer's size: the widest of which so many go on a page (`widthForCount`), or the visitor's own width. */
 export type SizeChoice = PageCount | 'own';
@@ -58,7 +58,7 @@ export const DEFAULT_DOWNLOAD_SETTINGS: DownloadSettings = {
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 function parseSheet(value: unknown): SheetChoice | undefined {
-	if (value === 'A4' || value === 'A3') return value;
+	if (SHEET_NAMES.includes(value as SheetName)) return value as SheetName;
 	if (value && typeof value === 'object') {
 		const { widthMm, heightMm } = value as Partial<SheetSize>;
 		if (isNumber(widthMm) && isNumber(heightMm)) {
