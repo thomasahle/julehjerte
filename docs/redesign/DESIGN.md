@@ -613,6 +613,10 @@ Handlinger. A **"Skjul panel"** control collapses the panel so the canvas fills 
 right edge ("Vis panel") brings it back; remember the choice in localStorage. Add a "Snap til modsat side"
 checkbox and a one-line hint above the canvas. The mobile editor keeps its existing stacked panels.
 
+**The maths page** (/matematikken/, 2026-12-24) goes from what anyone can follow to what is hard: the one rule (the colour
+changes at every cut), shared cuts and why they cannot be seen, three hearts that use them, whether every picture can be
+woven, how many shared cuts the smallest heart's pictures need, and last why the fewest is hard to find.
+
 **Færdig** (2026-12-24; was "Videre til skabelonen") stands in the top bar and in the Handlinger box, one word that fits
 a phone too. In the bar a page's own buttons stand beside the logo; the paper colours and the language, which belong to the
 whole site, stand alone at the right. Eight places on the canvas were drawn first and turned down. "Start forfra" is as quiet as the rows beside it, since it clears the drawing.

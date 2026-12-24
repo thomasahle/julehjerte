@@ -44,8 +44,8 @@
 	.story {
 		display: flex;
 		flex-direction: column;
-		gap: 22px;
-		max-width: 720px;
+		gap: 16px;
+		max-width: 940px;
 	}
 
 	h1 {

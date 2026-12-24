@@ -3,13 +3,17 @@
 	 * The mathematics behind the cuts, the second half of the maths page
 	 * ($lib/pages/MathsPage) on how a motif becomes a weave: that every picture can be woven
 	 * once shared cuts are allowed (in three drawings of the argument), that
-	 * finding the fewest is hard (a network of roads made into a heart), and
-	 * how many the pictures of the smallest heart need. The full argument is
-	 * in docs/weaving-paper.
+	 * how many the pictures of the smallest heart need, and that finding the
+	 * fewest is hard (a network of roads made into a heart). The full argument
+	 * is in docs/weaving-paper, which the page ends by pointing to.
 	 */
 	import { t, type Language } from '$lib/i18n';
+	import { href } from '$lib/i18n/routes';
 	import { PICTURES_BY_SHARED_CUTS, SIMPLEST_PICTURES } from '$lib/about/sharedCutPictures';
 	let { lang }: { lang: Language } = $props();
+
+	const PAPER_URL = 'https://github.com/thomasahle/julehjerte/blob/main/docs/weaving-paper/weaving.pdf';
+	let paper = $derived(t('mathsPaper', lang).split('{link}'));
 
 	const steps = ['aboutMathsStep1', 'aboutMathsStep2', 'aboutMathsStep3'] as const;
 	const hard = ['aboutMathsHard1', 'aboutMathsHard2', 'aboutMathsHard3'] as const;
@@ -93,6 +97,29 @@
 	</ol>
 	<p>{t('aboutMathsEveryRule', lang)}</p>
 
+	<h2>{t('aboutMathsCountTitle', lang)}</h2>
+	<p>{t('aboutMathsCountText', lang, { total })}</p>
+	<ul class="counts">
+		{#each SIMPLEST_PICTURES as pictures, cuts (cuts)}
+			<li>
+				<p>
+					<strong>{t(cuts === 0 ? 'aboutMathsCutsNone' : cuts === 1 ? 'aboutMathsCutsOne' : 'aboutMathsCuts', lang, { cuts })}</strong>
+					{t('aboutMathsPictures', lang, { count: PICTURES_BY_SHARED_CUTS[cuts] })}
+				</p>
+				<div class="pictures">
+					{#each pictures as picture (picture)}
+						<svg viewBox="-2 -2 124 124" aria-hidden="true">
+							<rect width="120" height="120" class="paper" />
+							<path d={picture} class="colour" fill-rule="evenodd" />
+							<rect width="120" height="120" class="edge" />
+						</svg>
+					{/each}
+				</div>
+			</li>
+		{/each}
+	</ul>
+	<p>{t('aboutMathsCountRest', lang, { list: rest.join(', ') })}</p>
+
 	<h2>{t('aboutMathsHardTitle', lang)}</h2>
 	<p>{t('aboutMathsHardText', lang)}</p>
 	<ol class="steps">
@@ -128,39 +155,22 @@
 		{/each}
 	</ol>
 
-	<h2>{t('aboutMathsCountTitle', lang)}</h2>
-	<p>{t('aboutMathsCountText', lang, { total })}</p>
-	<ul class="counts">
-		{#each SIMPLEST_PICTURES as pictures, cuts (cuts)}
-			<li>
-				<p>
-					<strong>{t(cuts === 0 ? 'aboutMathsCutsNone' : cuts === 1 ? 'aboutMathsCutsOne' : 'aboutMathsCuts', lang, { cuts })}</strong>
-					{t('aboutMathsPictures', lang, { count: PICTURES_BY_SHARED_CUTS[cuts] })}
-				</p>
-				<div class="pictures">
-					{#each pictures as picture (picture)}
-						<svg viewBox="-2 -2 124 124" aria-hidden="true">
-							<rect width="120" height="120" class="paper" />
-							<path d={picture} class="colour" fill-rule="evenodd" />
-							<rect width="120" height="120" class="edge" />
-						</svg>
-					{/each}
-				</div>
-			</li>
-		{/each}
-	</ul>
-	<p>{t('aboutMathsCountRest', lang, { list: rest.join(', ') })}</p>
+	<p class="onward">
+		{paper[0]}<a href={PAPER_URL} target="_blank" rel="noopener">Which pictures can a woven heart show?</a>{paper[1]}
+	</p>
+	<a class="btn btn-outline" href={href('generator', lang)}>{t('aboutTopologyTry', lang)} →</a>
 </div>
 
 <style>
 	h2 {
-		font-size: 24px;
+		font-size: 26px;
 		font-weight: 600;
 		line-height: 1.25;
-		margin: 44px 0 10px;
-		color: #375033;
+		margin: 56px 0 10px;
+		color: var(--deep);
 	}
 	.maths > p {
+		max-width: 680px;
 		margin: 0;
 		font-size: 17px;
 		line-height: 1.55;
@@ -209,23 +219,23 @@
 	}
 	.steps {
 		list-style: none;
-		margin: 18px 0 10px;
+		margin: 24px 0;
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
-		gap: 16px;
+		gap: 18px;
 	}
 	.steps li {
-		padding: 14px;
-		border: 1px solid #dce3d5;
+		padding: 18px;
+		border: 1px solid var(--line);
 		border-radius: 16px;
-		background: #fffefa;
+		background: var(--white);
 	}
 	.steps p {
-		font-size: 14px;
+		font-size: 15px;
 		line-height: 1.5;
-		margin: 10px 0 0;
-		color: #67745c;
+		margin: 14px 0 0;
+		color: var(--muted);
 	}
 	.number {
 		display: inline-block;
@@ -234,7 +244,7 @@
 		margin-right: 0.5em;
 		border-radius: 50%;
 		background: #e7eede;
-		color: #375033;
+		color: var(--deep);
 		font-weight: 700;
 		text-align: center;
 	}
@@ -250,14 +260,14 @@
 	}
 	.counts {
 		list-style: none;
-		margin: 16px 0;
+		margin: 24px 0;
 		padding: 0;
 		display: grid;
-		gap: 12px;
+		gap: 16px;
 	}
 	.counts li {
 		display: grid;
-		grid-template-columns: 11em 1fr;
+		grid-template-columns: 9em 1fr;
 		gap: 14px;
 		align-items: center;
 	}
@@ -265,17 +275,33 @@
 		font-size: 14px;
 		line-height: 1.5;
 		margin: 0;
-		color: #67745c;
+		color: var(--muted);
 	}
 	.counts strong {
 		display: block;
 		font-size: 15px;
-		color: #375033;
+		color: var(--deep);
 	}
 	.pictures {
 		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 64px));
+		grid-template-columns: repeat(5, minmax(0, 92px));
 		gap: 8px;
+	}
+	.maths > .onward {
+		margin: 32px 0 20px;
+	}
+	.onward a {
+		color: var(--green);
+		font-weight: 600;
+	}
+	.onward a:hover {
+		color: var(--red);
+	}
+	@media (max-width: 599px) {
+		h2 {
+			margin-top: 44px;
+			font-size: 23px;
+		}
 	}
 	@media (max-width: 650px) {
 		.steps {
