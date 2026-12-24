@@ -90,7 +90,7 @@ describe('page titles', () => {
 	it('tell the pages apart: no two share one, in either language', () => {
 		// Tegn and the design page were both "Design dit eget hjerte" until the user chose to rename Tegn's (2026-11-30).
 		for (const lang of ['da', 'en'] as const) {
-			const titles = (['home', 'generator', 'editor', 'paint', 'howTo', 'history', 'about', 'archive'] as const).map((route) => pageTitle(route, lang));
+			const titles = (['home', 'generator', 'editor', 'paint', 'howTo', 'history', 'maths', 'about', 'archive'] as const).map((route) => pageTitle(route, lang));
 			expect(new Set(titles).size, titles.join(' / ')).toBe(titles.length);
 		}
 		expect(pageTitle('editor', 'da')).toBe('Tegn dit eget hjerte | Juleflet');
@@ -102,7 +102,7 @@ describe('every page description', () => {
 	it('fits what a search result shows, in both languages', () => {
 		// A longer one is cut off with an ellipsis in a search result (the history page's was, at 192 characters).
 		for (const lang of ['da', 'en'] as const) {
-			for (const route of ['home', 'generator', 'editor', 'howTo', 'history', 'about', 'archive'] as const) {
+			for (const route of ['home', 'generator', 'editor', 'howTo', 'history', 'maths', 'about', 'archive'] as const) {
 				expect(pageDescription(route, lang).length, `${route} ${lang}`).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
 			}
 		}

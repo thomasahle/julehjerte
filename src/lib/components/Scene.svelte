@@ -142,10 +142,4 @@
 			width: max(100%, 720px);
 		}
 	}
-
-	@media (max-width: 599px) {
-		.banded .scene-land {
-			height: calc(var(--scene-band-height) * 0.6);
-		}
-	}
 </style>

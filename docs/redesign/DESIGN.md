@@ -183,9 +183,6 @@ dots (`#stars > use:nth-child(-n+2)`, `#snowflakes > circle:nth-child(-n+5)`, He
 phone band keep them. From 1400, where the text is in the middle, it is stars 2 and 5 and dots 5 to 8.
 
 ### Hero (< 900px)
-
-On a phone (< 600px, since 2026-12-24) the hero is lower, so that the first row of templates is in sight under it:
-hearts at 76 %, the two buttons side by side, no scroll hint, and three fifths of the landscape band.
 Stacked and centred (padding `0 24px 22px`): a hearts block (width 100%, max 420, height 250) with three
 hearts — jul at left 4% (size 96, ribbon 130), stjerne at right 4% (90, 96), classic-3x3 centred (170, 40) —
 randomised the same way; a starry-sky overlay SVG (viewBox 0 0 420 300, `xMidYMin meet`, absolute top, height

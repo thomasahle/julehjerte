@@ -11,8 +11,7 @@
 	] as const;
 </script>
 
-<section class="topology" aria-labelledby="topology-heading">
-	<h2 id="topology-heading">{t('aboutTopologyTitle', lang)}</h2>
+<div class="topology">
 	<p>{t('aboutTopologyIntro', lang)}</p>
 	<div class="examples">
 		{#each examples as [id, title, description] (id)}
@@ -33,7 +32,7 @@
 					/>
 				</div>
 				<figcaption>
-					<h3>{t(title, lang)}</h3>
+					<h2>{t(title, lang)}</h2>
 					<p>{t(description, lang)}</p>
 				</figcaption>
 			</figure>
@@ -45,24 +44,13 @@
 	<a class="btn btn-outline" href={href('generator', lang)}
 		>{t('aboutTopologyTry', lang)} →</a
 	>
-</section>
+</div>
 
 <style>
-	.topology {
-		margin: 34px 0;
-		padding: 28px 0;
-		border-top: 1px solid var(--line, #dce3d5);
-		border-bottom: 1px solid var(--line, #dce3d5);
-	}
-	h2 {
-		font-size: 25px;
-		line-height: 1.25;
-		margin: 0 0 14px;
-		color: var(--ink, #294033);
-	}
 	.topology > p {
-		font-size: 14px;
-		line-height: 1.8;
+		margin: 0;
+		font-size: 17px;
+		line-height: 1.55;
 	}
 	.examples {
 		display: grid;
@@ -90,30 +78,30 @@
 		height: auto;
 		min-width: 0;
 	}
-	h3 {
-		font-size: 16px;
+	h2 {
+		font-size: 17px;
 		line-height: 1.4;
 		margin: 0 0 8px;
 		color: #375033;
 	}
 	figcaption p {
-		font-size: 12px;
-		line-height: 1.7;
+		font-size: 15px;
+		line-height: 1.55;
 		margin: 0;
 		color: #67745c;
 	}
 	.topology > .legend {
-		font-size: 11px;
+		font-size: 14px;
 		color: #637659;
 	}
 	.topology > .caution {
-		font-size: 12px;
+		margin-top: 8px;
+		font-size: 14px;
 		/* 4.6:1 on the page's ground: small text asks 4.5 (docs/redesign/DESIGN.md). */
 		color: #6c7563;
 	}
 	.btn {
-		font-size: 12px;
-		margin-top: 8px;
+		margin-top: 20px;
 	}
 	@media (max-width: 650px) {
 		figure {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * The mathematics behind the cuts, the second half of the About page's
-	 * section on how a motif becomes a weave: that every picture can be woven
+	 * The mathematics behind the cuts, the second half of the maths page
+	 * ($lib/pages/MathsPage) on how a motif becomes a weave: that every picture can be woven
 	 * once shared cuts are allowed (in three drawings of the argument), that
 	 * finding the fewest is hard (a network of roads made into a heart), and
 	 * how many the pictures of the smallest heart need. The full argument is
@@ -60,7 +60,7 @@
 </script>
 
 <div class="maths">
-	<h3>{t('aboutMathsTitle', lang)}</h3>
+	<h2>{t('aboutMathsTitle', lang)}</h2>
 	<p>{t('aboutMathsEveryText', lang)}</p>
 	<ol class="steps">
 		{#each steps as step, i (step)}
@@ -93,7 +93,7 @@
 	</ol>
 	<p>{t('aboutMathsEveryRule', lang)}</p>
 
-	<h3>{t('aboutMathsHardTitle', lang)}</h3>
+	<h2>{t('aboutMathsHardTitle', lang)}</h2>
 	<p>{t('aboutMathsHardText', lang)}</p>
 	<ol class="steps">
 		{#each hard as step, i (step)}
@@ -128,7 +128,7 @@
 		{/each}
 	</ol>
 
-	<h3>{t('aboutMathsCountTitle', lang)}</h3>
+	<h2>{t('aboutMathsCountTitle', lang)}</h2>
 	<p>{t('aboutMathsCountText', lang, { total })}</p>
 	<ul class="counts">
 		{#each SIMPLEST_PICTURES as pictures, cuts (cuts)}
@@ -153,15 +153,17 @@
 </div>
 
 <style>
-	h3 {
-		font-size: 17px;
-		line-height: 1.4;
-		margin: 30px 0 8px;
+	h2 {
+		font-size: 24px;
+		font-weight: 600;
+		line-height: 1.25;
+		margin: 44px 0 10px;
 		color: #375033;
 	}
 	.maths > p {
-		font-size: 14px;
-		line-height: 1.8;
+		margin: 0;
+		font-size: 17px;
+		line-height: 1.55;
 	}
 	svg {
 		display: block;
@@ -220,8 +222,8 @@
 		background: #fffefa;
 	}
 	.steps p {
-		font-size: 12px;
-		line-height: 1.7;
+		font-size: 14px;
+		line-height: 1.5;
 		margin: 10px 0 0;
 		color: #67745c;
 	}
@@ -260,14 +262,14 @@
 		align-items: center;
 	}
 	.counts p {
-		font-size: 12px;
-		line-height: 1.6;
+		font-size: 14px;
+		line-height: 1.5;
 		margin: 0;
 		color: #67745c;
 	}
 	.counts strong {
 		display: block;
-		font-size: 14px;
+		font-size: 15px;
 		color: #375033;
 	}
 	.pictures {

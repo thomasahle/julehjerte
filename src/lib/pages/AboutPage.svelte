@@ -1,8 +1,9 @@
 <!--
   The "Om" / "About" page — docs/redesign/DESIGN.md §6, following `om()` in the
   mockup generator: who made Juleflet.dk and why, with a photo of him at the table, who drew the
-  templates, open source, a short word on the history with a link to its own page ($lib/pages/HistoryPage,
-  since 2026-11-19), then how the cuts work,
+  templates, open source, one heart
+  from each of the other designers, links to the history ($lib/pages/HistoryPage) and to the maths of the cuts
+  ($lib/pages/MathsPage, here until 2026-12-24),
   "Mangler der et hjerte?", contact, and the credits list of other
   good sites about woven hearts in the right-hand column (the books are on the history page). The text of the
   first four paragraphs is the site owner's own, of 2026-12-04.
@@ -16,13 +17,15 @@
 -->
 <script lang="ts">
 	import { base } from '$app/paths';
-	import TopologyExamples from '$lib/components/TopologyExamples.svelte';
 	import GitHubLink from '$lib/components/GitHubLink.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { ExternalIcon, PencilIcon, PlusIcon } from '$lib/components/icons';
 	import { pageTitle } from '$lib/seo';
 	import { t, type Language } from '$lib/i18n';
-	import { href } from '$lib/i18n/routes';
+	import { href, heartHref } from '$lib/i18n/routes';
+	import { heartImagePath } from '$lib/heartImage';
+	import heartCards from '$lib/data/heart-cards.json';
+	import { heartName, type Named } from '$lib/utils/heartName';
 
 	interface Props {
 		lang: Language;
@@ -40,6 +43,20 @@
 	const REPO_URL = 'https://github.com/thomasahle/julehjerte';
 	const ISSUES_URL = 'https://github.com/thomasahle/julehjerte/issues';
 	const AUTHOR_URL = 'https://thomasahle.com';
+
+	const CARDS = heartCards as Record<string, Named>;
+
+	// One heart from each of the others who drew the gallery's, the oldest first.
+	const DESIGNERS = [
+		{ by: 'Hans H. Koch, 1916', id: 'boelger' },
+		{ by: 'Per V. Mortensen', id: 'sun' },
+		{ by: 'Amy Young', id: 'amy-rosette' },
+		{ by: 'Niels Thygesen', id: 'lilje1' },
+		{ by: 'Torben Ægidius Mogensen', id: 'alhambra' },
+		{ by: 'Gerth Stølting Brodal', id: 'jul' },
+		{ by: 'Bjørn Friese', id: 'nihon' },
+		{ by: 'Susanne Dybdahl Ahle', id: 'fire-stjerner' }
+	] as const;
 
 	// Other sites worth knowing about. The names are proper nouns and stay the
 	// same in both languages; the one-line descriptions come from translations.
@@ -101,12 +118,31 @@
 		<p>{t('aboutWhy', lang)}</p>
 		<p>{t('aboutDesigners', lang)}</p>
 		<p>{openSource[0]}<a class="inline" href={REPO_URL} target="_blank" rel="noopener">GitHub</a>{openSource[1]}</p>
-		<section class="history-teaser" aria-labelledby="history-heading">
-			<h2 id="history-heading" class="section-title">{t('historyTitle', lang)}</h2>
-			<p>{t('aboutHistoryText', lang)}</p>
-			<a class="site-link" href={href('history', lang)}>{t('aboutHistoryLink', lang)} →</a>
+		<section class="designers" aria-labelledby="designers-heading">
+			<h2 id="designers-heading" class="section-title">{t('aboutDesignerHearts', lang)}</h2>
+			<ul>
+				{#each DESIGNERS as { by, id } (id)}
+					<li>
+						<a href={heartHref(id, lang)}>
+							<img src="{base}{heartImagePath(id)}" alt="" width="800" height="800" loading="lazy" />
+							<span class="name">{heartName(CARDS[id]!, lang)}</span>
+							<span class="by">{by}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
 		</section>
-		<TopologyExamples {lang} />
+
+		<section class="more">
+			<a href={href('history', lang)}>
+				<img src="{base}/about/history/hca-hjerte.jpg" alt="" width="550" height="531" loading="lazy" />
+				<span><span class="name">{t('historyTitle', lang)}</span>{t('aboutHistoryTeaser', lang)}</span>
+			</a>
+			<a href={href('maths', lang)}>
+				<img src="{base}/about/topology/star-cuts.svg" alt="" width="400" height="400" loading="lazy" />
+				<span><span class="name">{t('aboutMathsTeaserTitle', lang)}</span>{t('aboutMathsTeaser', lang)}</span>
+			</a>
+		</section>
 
 		<section class="callout" aria-labelledby="missing-heading">
 			<h2 id="missing-heading">{t('aboutMissingTitle', lang)}</h2>
@@ -172,6 +208,90 @@
 		flex-direction: column;
 		gap: 22px;
 		max-width: 640px;
+	}
+
+	.designers ul {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 16px 14px;
+		margin: 14px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.designers a {
+		display: block;
+		font-size: 14px;
+		line-height: 1.35;
+		text-decoration: none;
+	}
+
+	.designers img {
+		display: block;
+		width: 100%;
+		height: auto;
+		margin-bottom: 8px;
+		border-radius: 10px;
+	}
+
+	.name {
+		display: block;
+		color: var(--green);
+		font-weight: 600;
+	}
+
+	a:hover .name {
+		color: var(--red);
+	}
+
+	.by {
+		display: block;
+		color: var(--muted);
+		font-size: 13px;
+	}
+
+	/* The two longer stories, each on its own page. */
+	.more {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 14px;
+	}
+
+	.more a {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 12px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--white);
+		color: var(--muted);
+		font-size: 14px;
+		line-height: 1.4;
+		text-decoration: none;
+	}
+
+	.more img {
+		flex: none;
+		width: 84px;
+		height: 84px;
+		border-radius: 8px;
+		object-fit: cover;
+	}
+
+	.more .name {
+		margin-bottom: 4px;
+		font-size: 16px;
+	}
+
+	@media (max-width: 599px) {
+		.designers ul {
+			grid-template-columns: 1fr 1fr;
+		}
+
+		.more {
+			grid-template-columns: 1fr;
+		}
 	}
 
 	.photo {
@@ -261,24 +381,15 @@
 		padding-top: 6px;
 	}
 
-	.contact,
-	.history-teaser {
+	.contact {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 12px;
 	}
 
-	.contact .section-title,
-	.history-teaser .section-title {
+	.contact .section-title {
 		align-self: stretch;
-	}
-
-	.history-teaser p {
-		margin: 0;
-		font-size: 16px;
-		line-height: 1.55;
-		color: var(--ink);
 	}
 
 	.contact p {

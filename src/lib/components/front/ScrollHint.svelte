@@ -59,8 +59,7 @@
 		color: var(--green);
 	}
 
-	/* Not on a phone, where the first templates are in sight themselves. */
-	@media (min-width: 600px) and (max-width: 899px) {
+	@media (max-width: 899px) {
 		.scroll-hint {
 			display: flex;
 		}
