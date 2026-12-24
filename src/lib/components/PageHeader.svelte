@@ -6,7 +6,8 @@
            EN pill · GitHub pill, collapsing to a 44px burger with a drop-down
            menu under 900px, where the paper colours are a row of their own.
     editor logo at the left and the page's own buttons (passed as
-           children) at the right, then the paper colours and the EN pill —
+           children) beside it; at the right, apart from them, what belongs
+           to the whole site: the paper colours and the EN pill —
            no nav links, no GitHub, no back link: the logo leads home, and
            the browser's own back button works. The design tools have no
            colour controls of their own, so the bar keeps the paper colours
@@ -19,7 +20,7 @@
     variant   'site' | 'editor'
     mode      editor variant: which of the editor's two modes this page is, and
               with it the Tegn / Mal switch in the middle of the bar
-    children  right-hand slot, rendered in both variants
+    children  the page's own buttons, beside the logo
 -->
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
@@ -170,6 +171,9 @@
 	{/if}
 	<div class="nav-start">
 		<a class="nav-logo" href={homeHref}>{t('siteWordmark', lang)}</a>
+		{#if children}
+			<div class="page-actions">{@render children()}</div>
+		{/if}
 	</div>
 
 	{#if mode}
@@ -210,9 +214,6 @@
 	{/if}
 
 	<div class="nav-actions">
-		{#if children}
-			{@render children()}
-		{/if}
 		<!-- The site's paper colours and the colourful mode (ColorControls), on
 		     every page: the design tools (Tegn, Mal, the designer) have no colour
 		     controls of their own, so this is where their paper is chosen too. -->
@@ -345,6 +346,15 @@
 		color: var(--green);
 	}
 
+	/* The page's own buttons, a step away from the wordmark. */
+	.page-actions {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 10px;
+		margin-left: 8px;
+	}
+
 	.nav-links {
 		display: flex;
 		align-items: center;
@@ -376,7 +386,7 @@
 	}
 
 	/* Tegn / Mal, centred in the bar: the two halves either side of it are the
-	   back link with the wordmark and the page's own buttons, and neither is a
+	   wordmark with the page's own buttons and the site's controls, and neither is a
 	   fixed width, so the switch is centred by the grid rather than by margins. */
 	.mode-switch {
 		display: inline-flex;
@@ -491,6 +501,11 @@
 		justify-content: flex-end;
 	}
 
+	/* Its buttons keep their width: where the bar is narrow the switch moves over instead. */
+	.editor:has(.mode-switch) .nav-start {
+		min-width: max-content;
+	}
+
 	.editor .nav-logo {
 		font-size: 22px;
 	}
@@ -567,19 +582,25 @@
 		}
 	}
 
-	/* The editor's bar carries a back link, three tools and the language pill,
-	   and none of them can go: below 700px that is more than fits next to the
-	   wordmark, which is the one thing there twice — "Tilbage" leads to the same
-	   place. The site variant keeps its wordmark; it only has a burger beside it. */
+	/* The editor's bar carries the page's two buttons, the Tegn / Mal switch and
+	   the language pill, and none of them can go: below 700px that is more than
+	   fits next to the wordmark. The site variant keeps its wordmark; it only has a burger beside it. */
 	@media (max-width: 699px) {
 		.editor .nav-logo {
 			display: none;
 		}
+
+		.page-actions {
+			margin-left: 0;
+		}
+
+		.editor:has(.mode-switch) {
+			gap: 12px;
+		}
 	}
 
-	/* Phones: the switch keeps its icons, and its words go on the title. The back
-	   link keeps only its arrow, because with a switch in the middle there is no
-	   room for two labels and three buttons beside it. */
+	/* Phones: the switch keeps its icons, and its words go on the title: there is
+	   no room for them beside the page's buttons. */
 	@media (max-width: 599px) {
 		.mode-link {
 			padding: 8px 12px;

@@ -764,6 +764,7 @@
 
 {#snippet heartPanels()}
   <section class="editor-panel">
+    <h2 class="panel-title">{t('actions', lang)}</h2>
     {#if statusMessage}
       <div class={`status-message ${statusMessage.kind}`} role="alert">
         <span class="status-text">{statusMessage.text}</span>
@@ -778,6 +779,10 @@
       </div>
     {/if}
     <div class="action-buttons">
+      <button type="button" class="btn btn-primary action" onclick={() => save(true)}>
+        {actionLabel}
+        <CheckIcon size={16} />
+      </button>
       <button type="button" class="advanced" aria-expanded={advancedOpen} onclick={() => (advancedOpen = !advancedOpen)}>
         <span class="marker" class:open={advancedOpen} aria-hidden="true">▸</span>{t('editorAdvanced', lang)}
       </button>
