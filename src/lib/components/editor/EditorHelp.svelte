@@ -13,7 +13,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import { CheckIcon, CloseIcon } from '$lib/components/icons';
+	import { CheckIcon, CloseIcon, SymmetryIcon } from '$lib/components/icons';
 	import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
 	import { t, tArray, type Language } from '$lib/i18n';
 	import { generatorHref } from '$lib/i18n/routes';
@@ -23,7 +23,7 @@
 	const STEPS = [
 		{ title: 'introClick', text: 'introClickText', seconds: 2.4 },
 		{ title: 'introDrag', text: 'introDragText', seconds: 3.9 },
-		{ title: 'introSymmetry', text: 'introSymmetryText', seconds: 3.6 },
+		{ title: 'introSymmetry', text: 'introSymmetryText', seconds: 5 },
 		{ title: 'introEdge', text: 'introEdgeText', seconds: 3.8 },
 		{ title: 'introDone', text: 'introDoneText', seconds: 3.8 }
 	] as const;
@@ -78,7 +78,7 @@
 	const between = (p: Point, q: Point, k: number): Point => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
 	type Point = readonly [number, number];
 
-	// The weave is a square 100 wide, turned a quarter of a half turn on a canvas 400 by 360.
+	// The weave is a square 100 wide, turned a quarter of a half turn on a canvas 400 by 404, the buttons under it.
 	const HEART = 'translate(100 78) rotate(45 100 100) scale(2)';
 	const onCanvas = (u: number, v: number): Point => [200 + (u - v) * Math.SQRT2, 178 + (u + v - 100) * Math.SQRT2];
 	const THIRD = 100 / 3;
@@ -88,11 +88,16 @@
 	const PULL = 10;
 
 	const REST: Point = [330, 292];
-	const CHIP: Point = [82, 326];
-	const DONE: Point = [338, 326];
+	/** The two of the panel's three symmetry rows that this heart takes, each with its name and its button. */
+	const CHIPS = [
+		{ row: 'lobe', label: 'editorWithinLobe', x: 16 },
+		{ row: 'lobes', label: 'editorBetweenLobes', x: 148 }
+	] as const;
+	const CHIP_AT: readonly Point[] = CHIPS.map(({ x }) => [x + 84, 376]);
+	const DONE: Point = [340, 376];
 
-	// What each step does is what the editor does: a handle bends its end of the cut, symmetry carries
-	// the bend to the other cuts, and with it on, an edge pulled in makes a strip along all four.
+	// What each step does is what the editor does: a handle bends its end of the cut, the
+	// lobe's symmetry carries the bend to its other cut, the lobes' to the other lobe, and with both on, an edge pulled in makes a strip along all four.
 	let scene = $derived.by(() => {
 		const s = at;
 		const during = (n: number, a: number, b: number) => (step < n ? 0 : step > n ? 1 : ease(s, a, b));
@@ -104,23 +109,23 @@
 		const edge = onCanvas(50, 100 - pull);
 		const pointer = step === 0 ? between(REST, cutAt, ease(s, 0.3, 1.3))
 			: step === 1 ? (s < 1.7 ? between(cutAt, handle[0], ease(s, 0.1, 0.6)) : between(handle[0], handle[1], ease(s, 1.7, 2.2)))
-			: step === 2 ? between(handle[1], CHIP, ease(s, 0.1, 1))
-			: step === 3 ? between(CHIP, edge, ease(s, 0.1, 1))
+			: step === 2 ? (s < 2.2 ? between(handle[1], CHIP_AT[0]!, ease(s, 0.1, 1)) : between(CHIP_AT[0]!, CHIP_AT[1]!, ease(s, 2.2, 2.8)))
+			: step === 3 ? between(CHIP_AT[1]!, edge, ease(s, 0.1, 1))
 			: between(edge, DONE, ease(s, 0.1, 1.1));
 		// When the button goes down: a click, or, on a handle and the edge, a drag.
-		const pressed = [1.45, -1, 1.15, 1.2, 1.25][step]!;
+		const pressed = [1.45, -1, s < 2.2 ? 1.15 : 2.95, 1.2, 1.25][step]!;
 		const pulling = step === 3 && s >= 1.2 && s < 2.45;
 		return {
 			first,
 			last,
-			second: during(2, 1.4, 2),
-			other: during(2, 2.1, 2.8),
+			second: during(2, 1.3, 1.9),
+			other: during(2, 3.1, 3.8),
 			pull,
 			pointer,
 			down: pulling || (step === 1 ? (s > 0.7 && s < 1.65) || (s > 2.25 && s < 3.2) : Math.abs(s - pressed) < 0.13),
 			ring: step === 1 || s < pressed ? 0 : Math.min(1, (s - pressed) / 0.5),
-			chosen: (step === 0 && s >= 1.45) || step === 1 || (step === 2 && s < 1.15),
-			mirrored: step > 2 || (step === 2 && s >= 1.15),
+			chosen: (step === 0 && s >= 1.45) || step === 1 || step === 2 || (step === 3 && s < 1.2),
+			mirrored: [1.15, 2.95].map((from) => step > 2 || (step === 2 && s >= from)),
 			pulling,
 			finished: step === 4 ? ease(s, 1.35, 1.95) : 0
 		};
@@ -156,8 +161,8 @@
 	</div>
 	<div class="body">
 	<div class="intro">
-		<svg viewBox="0 0 400 360" aria-hidden="true">
-			<rect width="400" height="360" rx="12" class="canvas" />
+		<svg viewBox="0 0 400 404" aria-hidden="true">
+			<rect width="400" height="404" rx="12" class="canvas" />
 			<path d="M192,0H208V44L200,52L192,44Z" class="dark" opacity={scene.finished} />
 			<g transform={HEART}>
 				<path d="M0.3,0H0A50,50 0 0 0 0,100H0.3Z" class="light" />
@@ -183,13 +188,17 @@
 					{/each}
 				{/if}
 			</g>
-			<g class="chip" class:on={scene.mirrored}>
-				<rect x="16" y="308" width="112" height="36" rx="10" />
-				<text x="72" y="331">{t('introMirrored', lang)}</text>
-			</g>
+			{#each CHIPS as { row, label, x }, i (row)}
+				<text {x} y="346" class="label">{t(label, lang)}</text>
+				<g class="chip" class:on={scene.mirrored[i]}>
+					<rect {x} y="354" width="120" height="36" rx="10" />
+					<SymmetryIcon {row} mode="sym" size={24} x={x + 14} y={360} />
+					<text x={x + 76} y="377">{t('editorSym', lang)}</text>
+				</g>
+			{/each}
 			<g class="done">
-				<rect x="288" y="308" width="96" height="36" rx="10" />
-				<text x="336" y="331">{t('editorDone', lang)} ✓</text>
+				<rect x="288" y="354" width="96" height="36" rx="10" />
+				<text x="336" y="377">{t('editorDone', lang)} ✓</text>
 			</g>
 			{#if !still}
 				<g transform="translate({scene.pointer[0]} {scene.pointer[1]})">
@@ -355,6 +364,14 @@
 		fill: #ffcc00;
 	}
 
+	.chip {
+		color: var(--green);
+	}
+
+	.chip.on {
+		color: #fff;
+	}
+
 	.chip rect {
 		fill: var(--white);
 		stroke: var(--line);
@@ -375,6 +392,11 @@
 		font-weight: 600;
 		text-anchor: middle;
 		fill: var(--green);
+	}
+
+	.label {
+		font-size: 12.5px;
+		text-anchor: start;
 	}
 
 	.chip.on text,
