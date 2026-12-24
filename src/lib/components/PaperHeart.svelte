@@ -2768,10 +2768,11 @@
 		return t0;
 	});
 
-	// Canvas chrome (DESIGN.md §7): what is selected, top right, and the strip count,
+	// Canvas chrome (DESIGN.md §7): what a chosen point of the Escher tab's tile does, top right (a plain
+	// point's kind is the pressed button in the tool rail and is not said twice), and the strip count,
 	// bottom left. `stripsCount` is the shared '{n} striber' key; the grid fills in '3 × 3'.
 	let selectedPatternNode = $derived(selectedAnchors.length === 1 ? patternNodes?.get(selectedAnchors[0]!) : undefined);
-	let selectedNodeTypeLabel = $derived(
+	let selectedPointLabel = $derived(
 		selectedPatternNode === 'frame'
 			? tr(escherFrameChip ?? 'patternPointStretch')
 			: selectedPatternNode === 'corner'
@@ -2780,21 +2781,15 @@
 					? tr('patternPointJoint')
 				: selectedPatternNode === 'slide'
 				? tr('patternEdgeSlide')
-				: nodeTypeSelected === 'corner'
-					? tr('editorCornerNode')
-					: nodeTypeSelected === 'smooth'
-						? tr('editorSmoothNode')
-						: nodeTypeSelected === 'symmetric'
-							? tr('editorSymmetricNode')
-							: null
+				: null
 	);
 	let stripsLabel = $derived(formatStrips(gridSize, lang));
 
 	/**
 	 * The line above the heart: what can be done with what is chosen, in the tab it is chosen in
 	 * (user test, 2026-10-22: one fixed line of three instructions, and a first-visit tip that said
-	 * the same, were read once and passed over as the task changed). A chosen point says what kind it
-	 * is in the chip beside it (`selectedNodeTypeLabel`). With nothing chosen in the Normal tab there is
+	 * the same, were read once and passed over as the task changed). A chosen point of a
+	 * tile says what it does in the chip beside it (`selectedPointLabel`). With nothing chosen in the Normal tab there is
 	 * no line: the introduction shows how to begin (EditorHelp, 2026-12-24).
 	 */
 	let canvasHint = $derived.by((): TranslationKey | null => {
@@ -3210,9 +3205,9 @@
 				     chosen (`canvasHint`), what is selected and the strip count. Desktop only — the
 				     mobile editor keeps its stacked panels, and the same line comes as a tip there. -->
 				{#if canvasHint}<p class="canvas-hint">{tr(canvasHint)}</p>{/if}
-				{#if selectedNodeTypeLabel}
+				{#if selectedPointLabel}
 					<p class="canvas-selection">
-						<span class="canvas-selection-dot" class:black={!!selectedPatternNode && selectedPatternNode !== 'slide'} aria-hidden="true"></span>{selectedNodeTypeLabel}
+						<span class="canvas-selection-dot" class:black={!!selectedPatternNode && selectedPatternNode !== 'slide'} aria-hidden="true"></span>{selectedPointLabel}
 					</p>
 				{/if}
 				<p class="canvas-strips">{stripsLabel}</p>

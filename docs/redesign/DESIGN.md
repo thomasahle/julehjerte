@@ -872,7 +872,7 @@ debounced path autosave uses. Open the editor as a new heart with a draft waitin
 canvas notice — "Du har en kladde fra sidst. Fortsæt hvor du slap?", *Fortsæt* / *Start forfra* — read after
 mount, never during render. Saving the heart, discarding the draft, or starting another one clears it. While a
 heart that is not in "Mine hjerter" holds work — edited since it opened, a draft taken up, an import, a heart
-from Mal — "Gem" wears a red dot, ringed white, and its tooltip says the heart is not saved yet, as tiled.art
+from Mal — "Gem"'s tooltip says the heart is not saved yet (a red dot on the button said so too until 2026-12-24), as tiled.art
 turns its Save button red; a heart already in the collection saves itself, so it shows none unless that
 failed. An edit that changes nothing, or Fortryd back to the cuts it opened with (and no field typed in), leaves
 no dot. "Gem" saves and stays in the editor (2026-10-22: every user tester was thrown by it leaving): “Mit

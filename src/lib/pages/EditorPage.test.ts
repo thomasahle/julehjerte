@@ -82,7 +82,7 @@ function render(address = '/editor/') {
 		cuts: () => target.querySelectorAll('path[stroke-opacity="0.001"]').length,
 		name: () => carried().heartName,
 		author: () => carried().heartAuthor,
-		unsaved: () => target.querySelector('.unsaved-dot') !== null
+		unsaved: () => carried().heartUnsaved === 'true'
 	};
 }
 
@@ -148,7 +148,7 @@ describe('the editor page', () => {
 		expect(help(again)?.querySelector('details')?.open).toBe(true);
 	});
 
-	it('takes a drag as an edit once it is let go: the unsaved dot, then the draft with the cut where it was dragged', () => {
+	it('takes a drag as an edit once it is let go: unsaved, then the draft with the cut where it was dragged', () => {
 		const page = render();
 		const at = { x: 337.5, y: 260 };
 		send(page.cut(R2), 'pointerdown', at);

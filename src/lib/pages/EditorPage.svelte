@@ -840,7 +840,7 @@
 
 <!-- The name and author the heart carries are shown nowhere here (they are written on the heart's own
      page); the attributes say them to the page's tests. -->
-<div class="editor" bind:this={editorEl} data-heart-name={heartName} data-heart-author={authorName}>
+<div class="editor" bind:this={editorEl} data-heart-name={heartName} data-heart-author={authorName} data-heart-unsaved={unsaved}>
   <!-- variant="editor" is the logo bar; the site nav links and the GitHub pill
        belong on content pages, not in the full-screen tool. -->
   <PageHeader bind:ref={headerEl} {lang} variant="editor">
@@ -856,10 +856,9 @@
       <HelpIcon size={20} />
       <span class="help-label">{t('helpOpenAriaLabel', lang)}</span>
     </button>
-    <button type="button" class="btn btn-sm btn-primary top-action" onclick={() => save(true)}>
+    <button type="button" class="btn btn-sm btn-primary" onclick={() => save(true)}>
       {actionLabel}
       <CheckIcon size={18} />
-      {#if unsaved}<span class="unsaved-dot" aria-hidden="true"></span>{/if}
     </button>
   </PageHeader>
 
@@ -954,23 +953,6 @@
   .icon-button {
     flex: none;
     background: var(--white);
-  }
-
-  /* "Gem" while the heart holds work that is not in "Mine hjerter" yet: a red dot
-     on the button's corner, ringed in white against the bar. */
-  .top-action {
-    position: relative;
-  }
-
-  .unsaved-dot {
-    position: absolute;
-    top: -3px;
-    right: -3px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--red);
-    box-shadow: 0 0 0 2px var(--white);
   }
 
   /* The draft prompt inside PaperHeart's notice box: one quiet line, its two
