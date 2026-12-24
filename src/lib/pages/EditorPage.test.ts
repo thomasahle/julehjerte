@@ -134,7 +134,7 @@ describe('the editor page', () => {
 		const help = (page: ReturnType<typeof render>) => page.target.querySelector('[role="dialog"]');
 		expect(help(render('/editor/?tab=escher'))).toBeNull();
 		const page = render();
-		expect(help(page)?.querySelectorAll('.step')).toHaveLength(4);
+		expect(help(page)?.querySelectorAll('.step')).toHaveLength(5);
 		expect(help(page)?.querySelector('details')?.open).toBe(false);
 		help(page)!.querySelector<HTMLButtonElement>('.foot button')!.click();
 		flushSync();
@@ -144,7 +144,7 @@ describe('the editor page', () => {
 		// The button opens the same window, with the rest of the help unfolded.
 		again.target.querySelector<HTMLButtonElement>('button[aria-label="Hjælp"]')!.click();
 		flushSync();
-		expect(help(again)?.querySelectorAll('.step')).toHaveLength(4);
+		expect(help(again)?.querySelectorAll('.step')).toHaveLength(5);
 		expect(help(again)?.querySelector('details')?.open).toBe(true);
 	});
 

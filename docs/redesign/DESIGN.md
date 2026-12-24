@@ -622,7 +622,8 @@ a phone too. In the bar a page's own buttons stand in the middle (where the Tegn
 colours and the language, which belong to the whole site, stand alone at the right. Eight places on the canvas were drawn first and turned down. "Start forfra" is as quiet as the rows beside it, since it clears the drawing.
 
 **The help** is one window (`EditorHelp`, 2026-12-24, the owner's wish): how to begin, as a small moving heart where a
-pointer clicks a curve, drags it, turns symmetry on and presses Færdig, beside the same four steps in words (press one to
+pointer clicks a curve, bends it by its handles, turns symmetry on, pulls an outer edge in for more strips and presses
+Færdig, beside the same five steps in words (press one to
 see it again), and under it "Mere hjælp" with the rest. It opens by itself on the first visit to the Normal tab
 (`editor.introSeen`), with the rest folded away; the help button opens it with the rest unfolded. It plays through twice
 and rests, and stands still under reduced motion.

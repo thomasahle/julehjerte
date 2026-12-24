@@ -1,7 +1,7 @@
 <!--
 	Tegn's help, one window (the user's wish, 2026-12-24): first how to begin, a
-	small heart where a pointer does the four things one does here beside the same
-	four said in words, and under it the rest of the help. The page opens it by
+	small heart where a pointer does the five things one does here beside the same
+	five said in words, and under it the rest of the help. The page opens it by
 	itself on the first visit, with that rest folded away; the help button opens
 	it with the rest unfolded (`whole`).
 
@@ -22,8 +22,9 @@
 
 	const STEPS = [
 		{ title: 'introClick', text: 'introClickText', seconds: 2.4 },
-		{ title: 'introDrag', text: 'introDragText', seconds: 3 },
-		{ title: 'introSymmetry', text: 'introSymmetryText', seconds: 3.8 },
+		{ title: 'introDrag', text: 'introDragText', seconds: 3.9 },
+		{ title: 'introSymmetry', text: 'introSymmetryText', seconds: 3.6 },
+		{ title: 'introEdge', text: 'introEdgeText', seconds: 3.8 },
 		{ title: 'introDone', text: 'introDoneText', seconds: 3.8 }
 	] as const;
 	const ROUNDS = 2;
@@ -82,47 +83,66 @@
 	const onCanvas = (u: number, v: number): Point => [200 + (u - v) * Math.SQRT2, 178 + (u + v - 100) * Math.SQRT2];
 	const THIRD = 100 / 3;
 	/** How far the handles of the cut are drawn aside; the cut itself goes three quarters as far. */
-	const BEND = 21;
+	const BEND = 18;
+	/** How far in the outer edge is pulled: the width of the strip it makes. */
+	const PULL = 10;
 
 	const REST: Point = [330, 292];
 	const CHIP: Point = [82, 326];
 	const DONE: Point = [338, 326];
 
+	// What each step does is what the editor does: a handle bends its end of the cut, symmetry carries
+	// the bend to the other cuts, and with it on, an edge pulled in makes a strip along all four.
 	let scene = $derived.by(() => {
 		const s = at;
-		const bend = BEND * (step === 0 ? 0 : step === 1 ? ease(s, 0.4, 1.9) : 1);
-		const second = step < 2 ? 0 : step > 2 ? 1 : ease(s, 1.4, 2);
-		const other = step < 2 ? 0 : step > 2 ? 1 : ease(s, 2.1, 2.8);
-		const grab = onCanvas(50, THIRD - 0.75 * bend);
-		const pointer = step === 0 ? between(REST, grab, ease(s, 0.3, 1.3))
-			: step === 1 ? grab
-			: step === 2 ? between(grab, CHIP, ease(s, 0.1, 1))
-			: between(CHIP, DONE, ease(s, 0.1, 1.1));
-		const pressed = [1.45, -1, 1.15, 1.25][step]!;
+		const during = (n: number, a: number, b: number) => (step < n ? 0 : step > n ? 1 : ease(s, a, b));
+		const first = BEND * during(1, 0.8, 1.6);
+		const last = BEND * during(1, 2.3, 3.1);
+		const pull = PULL * during(3, 1.4, 2.3);
+		const cutAt = onCanvas(50, THIRD);
+		const handle = [onCanvas(33, THIRD - first), onCanvas(67, THIRD - last)] as const;
+		const edge = onCanvas(50, 100 - pull);
+		const pointer = step === 0 ? between(REST, cutAt, ease(s, 0.3, 1.3))
+			: step === 1 ? (s < 1.7 ? between(cutAt, handle[0], ease(s, 0.1, 0.6)) : between(handle[0], handle[1], ease(s, 1.7, 2.2)))
+			: step === 2 ? between(handle[1], CHIP, ease(s, 0.1, 1))
+			: step === 3 ? between(CHIP, edge, ease(s, 0.1, 1))
+			: between(edge, DONE, ease(s, 0.1, 1.1));
+		// When the button goes down: a click, or, on a handle and the edge, a drag.
+		const pressed = [1.45, -1, 1.15, 1.2, 1.25][step]!;
+		const pulling = step === 3 && s >= 1.2 && s < 2.45;
 		return {
-			bend,
-			second: bend * second,
-			other: bend * other,
+			first,
+			last,
+			second: during(2, 1.4, 2),
+			other: during(2, 2.1, 2.8),
+			pull,
 			pointer,
-			down: step === 1 ? s < 2.1 : Math.abs(s - pressed) < 0.13,
+			down: pulling || (step === 1 ? (s > 0.7 && s < 1.65) || (s > 2.25 && s < 3.2) : Math.abs(s - pressed) < 0.13),
 			ring: step === 1 || s < pressed ? 0 : Math.min(1, (s - pressed) / 0.5),
 			chosen: (step === 0 && s >= 1.45) || step === 1 || (step === 2 && s < 1.15),
-			mirrored: step === 3 || (step === 2 && s >= 1.15),
-			finished: step === 3 ? ease(s, 1.35, 1.95) : 0
+			mirrored: step > 2 || (step === 2 && s >= 1.15),
+			pulling,
+			finished: step === 4 ? ease(s, 1.35, 1.95) : 0
 		};
 	});
 
-	/** A cut across the square at `y`, drawn aside by `d`, for the lobe whose strips lie that way. */
-	const cut = (lobe: 'left' | 'right', y: number, d: number) =>
-		lobe === 'left' ? `M0,${y}C33,${y + d} 67,${y + d} 100,${y}` : `M${y},0C${y + d},33 ${y + d},67 ${y},100`;
+	/** A cut across the square at `y` for the lobe whose strips lie that way, its two handles drawn aside. */
+	const cut = (lobe: 'left' | 'right', y: number, first = 0, last = first) =>
+		lobe === 'left' ? `M0,${y}C33,${y + first} 67,${y + last} 100,${y}` : `M${y},0C${y + first},33 ${y + last},67 ${y},100`;
+	const LOBES = ['left', 'right'] as const;
 	let cuts = $derived([
-		{ lobe: 'left', d: cut('left', THIRD, -scene.bend) },
-		{ lobe: 'left', d: cut('left', 2 * THIRD, scene.second) },
-		{ lobe: 'right', d: cut('right', THIRD, -scene.other) },
-		{ lobe: 'right', d: cut('right', 2 * THIRD, scene.other) }
+		{ lobe: 'left', d: cut('left', THIRD, -scene.first, -scene.last) },
+		{ lobe: 'left', d: cut('left', 2 * THIRD, BEND * scene.second) },
+		{ lobe: 'right', d: cut('right', THIRD, -BEND * scene.other) },
+		{ lobe: 'right', d: cut('right', 2 * THIRD, BEND * scene.other) }
 	] as const);
-	// The colour changes at every cut: what lies on the first corner's side of an odd number of them.
-	let picture = $derived(cuts.map(({ lobe, d }) => `${d}${lobe === 'left' ? 'V0H0Z' : 'H0V0Z'}`).join(''));
+	// The strips the pulled edge makes, one along each edge.
+	let pulled = $derived(scene.pull > 0 ? LOBES.flatMap((lobe) => [0, 100].map((edge) => ({ lobe, edge, d: cut(lobe, Math.abs(edge - scene.pull)) }))) : []);
+	const edges = LOBES.flatMap((lobe) => [0, 100].map((y) => ({ lobe, d: cut(lobe, y) })));
+	/** What lies between a cut and the edge of the square at `edge`. */
+	const beside = (lobe: 'left' | 'right', d: string, edge: number) => `${d}${lobe === 'left' ? `V${edge}H0Z` : `H${edge}V0Z`}`;
+	// The colour changes at every cut: what lies beside an odd number of them.
+	let picture = $derived([...cuts.map(({ lobe, d }) => beside(lobe, d, 0)), ...pulled.map(({ lobe, edge, d }) => beside(lobe, d, edge))].join(''));
 	const outline = { left: LOBE_OUTLINE_COLORS.left, right: LOBE_OUTLINE_COLORS.right };
 </script>
 
@@ -145,19 +165,22 @@
 				<rect width="100" height="100" class="light" />
 				<path d={picture} class="dark" fill-rule="evenodd" />
 				<g opacity={1 - scene.finished}>
-					{#each cuts as { lobe, d }, i (i)}
+					{#each [...edges, ...cuts, ...pulled] as { lobe, d }, i (i)}
 						<path {d} class="cut under" />
 						<path {d} class="cut" stroke={outline[lobe]} />
 					{/each}
 				</g>
+				{#if scene.pulling}
+					<path d={cut('left', 100 - scene.pull)} class="cut chosen" />
+				{/if}
 				{#if scene.chosen}
-					{@const h = THIRD - scene.bend}
+					{@const handles = [[0, 33, THIRD - scene.first], [100, 67, THIRD - scene.last]] as const}
 					<path d={cuts[0].d} class="cut chosen" />
-					<path d="M0,{THIRD}L33,{h}M100,{THIRD}L67,{h}" class="arm" />
-					<circle cx="33" cy={h} r="2.3" class="point" />
-					<circle cx="67" cy={h} r="2.3" class="point" />
-					<rect x="-2.3" y={THIRD - 2.3} width="4.6" height="4.6" class="point" />
-					<rect x="97.7" y={THIRD - 2.3} width="4.6" height="4.6" class="point" />
+					{#each handles as [end, x, y] (end)}
+						<path d="M{end},{THIRD}L{x},{y}" class="arm" />
+						<circle cx={x} cy={y} r="2.5" class="handle" />
+						<rect x={end - 2.3} y={THIRD - 2.3} width="4.6" height="4.6" class="end" />
+					{/each}
 				{/if}
 			</g>
 			<g class="chip" class:on={scene.mirrored}>
@@ -321,10 +344,15 @@
 		stroke-width: 0.6;
 	}
 
-	.point {
-		fill: #fff;
+	.handle,
+	.end {
+		fill: #eee;
 		stroke: #111;
 		stroke-width: 0.8;
+	}
+
+	.end {
+		fill: #ffcc00;
 	}
 
 	.chip rect {
