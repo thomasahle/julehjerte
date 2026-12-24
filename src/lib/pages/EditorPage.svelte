@@ -837,6 +837,7 @@
       aria-label={t('helpOpenAriaLabel', lang)}
     >
       <HelpIcon size={20} />
+      <span class="help-label">{t('helpOpenAriaLabel', lang)}</span>
     </button>
     <button type="button" class="btn btn-sm btn-primary top-action" onclick={() => save(true)}>
       {actionLabel}

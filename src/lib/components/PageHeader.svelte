@@ -301,6 +301,22 @@
 		gap: 10px;
 	}
 
+	/* Help says its name where there is room, and is its icon alone below 900px. */
+	.page-actions :global(.help-label) {
+		display: none;
+	}
+
+	@media (min-width: 900px) {
+		.page-actions :global(.help-label) {
+			display: inline;
+		}
+
+		.page-actions :global(.btn-icon:has(.help-label)) {
+			width: auto;
+			padding-inline: 14px;
+		}
+	}
+
 	.nav-links {
 		display: flex;
 		align-items: center;
