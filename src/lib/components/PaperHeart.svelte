@@ -112,7 +112,7 @@
 			 * the same snippet itself, under the canvas, and passes nothing here.
 			 */
 			panelExtra?: Snippet;
-			/** The page's one main action, floating over the canvas: beside the panel, or on a phone at the foot of the window. */
+			/** The page's one main action, floating over the canvas beside the panel, or on a phone under the canvas. */
 			canvasAction?: Snippet;
 			/**
 			 * One more notice for the stack above the heart, over the ones this
@@ -3548,12 +3548,9 @@
 			color: var(--muted);
 		}
 
-		/* On a phone the page scrolls under it. */
+		/* On a phone it stands in the page between the canvas and the panels, over neither. */
 		.canvas-action {
-			position: fixed;
-			right: 16px;
-			bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-			z-index: 40;
+			align-self: center;
 		}
 
 		/* Short notices above the heart (strip-count hint, intersection warning, first-visit tip). */

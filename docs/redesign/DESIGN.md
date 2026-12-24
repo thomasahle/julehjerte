@@ -617,7 +617,7 @@ right edge ("Vis panel") brings it back; remember the choice in localStorage. Ad
 checkbox and a one-line hint above the canvas. The mobile editor keeps its existing stacked panels.
 
 **Videre til skabelonen** floats over the canvas (2026-12-24, the user's wish: neither in the top bar nor in the
-panel): bottom right beside the panel, on a phone fixed at the foot of the window (`canvasAction`). "Start forfra"
+panel): bottom right beside the panel, on a phone in the page under the heart, never over the panels (`canvasAction`). "Start forfra"
 is as quiet as the rows beside it, since it clears the drawing.
 
 The hint above the canvas follows what is chosen (`canvasHint`, 2026-10-22: one fixed line of three instructions
