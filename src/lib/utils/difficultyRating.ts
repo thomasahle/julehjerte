@@ -11,8 +11,8 @@ import { lobesShareTemplate } from '$lib/utils/symmetry';
  *
  * It asks only what the cuts look like, never how many curves they are drawn
  * with. The weights were fitted to 72 pairs of gallery hearts of which a
- * weaver said which was the harder (22 Dec 2026): it agrees with 48 of the 57
- * that were not called equal.
+ * weaver said which was the harder (22 Dec 2026): it agrees with 52 of the 57
+ * that were not called equal, and foretells 49 of them when fitted without them.
  */
 interface DifficultyResult {
 	level: DifficultyLevel;
@@ -23,7 +23,7 @@ interface DifficultyResult {
 }
 
 /** The score where each level but the first begins, in LEVELS' order. */
-const LEVEL_STARTS = [1.74, 2.6, 4, 6.45];
+const LEVEL_STARTS = [1.83, 2.87, 4.59, 9.66];
 
 /** The woven square's side in mm, and the points along it at which a strip's width is taken. */
 const SIDE = 80;
@@ -36,8 +36,18 @@ const CORNER = (28 * Math.PI) / 180;
 const FREE_RADIUS = 20;
 /** Strips narrower than this ask for care. */
 const FREE_WIDTH = 6;
+/** Paper narrower than this between two cuts, or within a cut's own hook, is a finger: it bends, and tears. */
+const FINGER_WIDTH = 10;
+/** A wider place shorter than this, in mm, does not part a finger in two. */
+const FINGER_GAP = 1.5;
 /** Two different templates are cut one by one; two alike can be cut together. */
-const TWO_TEMPLATES = 1.75;
+const TWO_TEMPLATES = 1.87;
+/** A curve of a smaller radius than this, in mm, is tight: the paper is turned under the scissors bit by bit. */
+const TIGHT_RADIUS = 5;
+/** A strip this much too wide for its crossing, in mm, is folded to go through, and then more is no harder. */
+const FOLDED = 15;
+/** Two cuts whose shapes differ by less than this all along, in mm, are the same cut again. */
+const SAME_CUT = 1.5;
 
 /** Much of the same detail counts for less than its sum: `amount` as it is at `usual`, by the power 0.7 around it. */
 const eased = (amount: number, usual: number) => usual * (amount / usual) ** 0.7;
@@ -91,8 +101,8 @@ function measureCut(finger: Finger, toMm: (p: Vec) => Vec): Cut | null {
 	return { along, across, step: length / n };
 }
 
-/** Quarter turns at the corners of a cut, and the extra mm its bends are worth. */
-function turning({ along, across, step }: Cut): { corners: number; bends: number } {
+/** Quarter turns at the corners of a cut, the extra mm its bends are worth, and the mm of it that curve tightly. */
+function turning({ along, across, step }: Cut): { corners: number; bends: number; tight: number } {
 	const reach = Math.max(1, Math.round(0.75 / step));
 	const n = along.length;
 	const heading: number[] = [];
@@ -116,12 +126,36 @@ function turning({ along, across, step }: Cut): { corners: number; bends: number
 		inCorner.fill(1, Math.max(0, sharpest - 2 * reach), sharpest + 2 * reach + 1);
 	}
 	let bends = 0;
+	let tight = 0;
 	for (let i = 0; i < n; i++) {
 		if (inCorner[i]) continue;
 		const curvature = turn[i]! / (2 * reach * step);
+		// Half counted at the limit, so that a radius near it tips nothing.
+		tight += step * Math.min(1, Math.max(0, 2 * (curvature * TIGHT_RADIUS - 0.75)));
 		bends += (Math.cbrt(Math.max(1, FREE_RADIUS * curvature)) - 1) * step;
 	}
-	return { corners, bends };
+	return { corners, bends, tight };
+}
+
+/** How many of the cuts have a shape of their own; one turned or mirrored is the same cut again. */
+function differentCuts(cuts: Cut[]): number {
+	const POINTS = 60;
+	const kinds: number[][] = [];
+	for (const { along, across } of cuts) {
+		const middle = mean(across);
+		const forth = along[along.length - 1]! >= along[0]!;
+		const shape = Array.from({ length: POINTS }, (_, k) => {
+			const at = ((forth ? k : POINTS - 1 - k) / (POINTS - 1)) * (across.length - 1);
+			const i = Math.min(across.length - 2, Math.floor(at));
+			return across[i]! + (at - i) * (across[i + 1]! - across[i]!) - middle;
+		});
+		const same = (kind: number[]) =>
+			[1, -1].some((side) =>
+				[false, true].some((turned) => shape.every((v, k) => Math.abs(v - side * kind[turned ? POINTS - 1 - k : k]!) < SAME_CUT))
+			);
+		if (!kinds.some(same)) kinds.push(shape);
+	}
+	return kinds.length;
 }
 
 /** How far a cut runs back the way it came, in mm: a strip with a hook is threaded round, not pulled through. */
@@ -154,6 +188,72 @@ function necks(cut: Cut, neighbour: Cut): number {
 	for (const w of widths) if (w < 0.75 * usual) sum += Math.max(0, FREE_WIDTH / Math.max(w, 0.8) - 1);
 	return (sum * cut.step) / 2;
 }
+
+/**
+ * The most slender finger of paper along a cut: its length over its width, so
+ * that one twice as long, or half as wide, counts double.
+ *
+ * The paper's width at a point of the cut is the diameter of the largest disc
+ * in the paper that touches the cut there. `sides` are the edges of the paper
+ * across from the cut, below it and above it; the cut itself is one too, round
+ * a hook. Only a disc held from opposite sides counts, not one in a corner,
+ * and only paper a good deal narrower than it mostly is along the cut.
+ */
+function slenderest(cut: Cut, sides: [Cut, Cut]): number {
+	const { along, across, step } = cut;
+	const n = along.length;
+	let most = 0;
+	sides.forEach((side, s) => {
+		const sign = s === 0 ? -1 : 1;
+		const edges = [cut, side];
+		const widths: number[] = [];
+		for (let i = 0; i < n; i += 2) {
+			const a = Math.max(0, i - 1);
+			const b = Math.min(n - 1, i + 1);
+			// Across the cut, into the paper on this side of it.
+			const forth = along[n - 1]! >= along[0]! ? sign : -sign;
+			const dx = along[b]! - along[a]!;
+			const dy = across[b]! - across[a]!;
+			const size = Math.hypot(dx, dy) || 1;
+			const nx = (-dy / size) * forth;
+			const ny = (dx / size) * forth;
+			let width = Infinity;
+			let reach = 0;
+			for (const edge of edges) {
+				for (let j = 0; j < edge.along.length; j += 2) {
+					const x = edge.along[j]! - along[i]!;
+					const y = edge.across[j]! - across[i]!;
+					const into = x * nx + y * ny;
+					const square = x * x + y * y;
+					if (into > 1e-6 && square > 0.5 && square < width * into) {
+						width = square / into;
+						reach = square;
+					}
+				}
+			}
+			if (Number.isFinite(width) && Math.sqrt(reach) > 0.85 * width) widths.push(width);
+			else widths.push(Infinity);
+		}
+		const sorted = widths.filter(Number.isFinite).sort((a, b) => a - b);
+		const usual = sorted[sorted.length >> 1] ?? 0;
+		let finger = 0;
+		let gap = 0;
+		for (const w of widths) {
+			if (w < FINGER_WIDTH && w < 0.75 * usual) {
+				finger += (2 * step) / Math.max(w, 0.8);
+				gap = 0;
+				most = Math.max(most, finger);
+			} else if ((gap += 2 * step) > FINGER_GAP) finger = 0;
+		}
+	});
+	return most;
+}
+
+/** The side of the square as an edge of the paper. */
+const sideAt = (y: number): Cut => {
+	const n = Math.round(SIDE / STEP);
+	return { along: Array.from({ length: n + 1 }, (_, i) => i * STEP), across: new Array<number>(n + 1).fill(y), step: STEP };
+};
 
 interface Strip {
 	from: Float64Array;
@@ -210,7 +310,7 @@ function squeeze(through: Strip[], other: Strip[]): number {
 			const end = clamp(Math.ceil(index(crossed.to[middle]!)), start + 1, ACROSS - 1);
 			let room = Infinity;
 			for (let k = start; k <= end; k++) room = Math.min(room, width[k]!);
-			sum += Math.max(0, toCome[start]! - room);
+			sum += Math.min(FOLDED, Math.max(0, toCome[start]! - room));
 		}
 	}
 	return sum;
@@ -233,16 +333,20 @@ export function calculateDifficulty(design: HeartDesign): DifficultyResult {
 	let length = 0;
 	let corners = 0;
 	let bends = 0;
+	let curls = 0;
 	let hooks = 0;
 	let narrow = 0;
+	let finger = 0;
 	for (const cuts of halves) {
 		cuts.forEach((cut, i) => {
 			length += cut.step * (cut.along.length - 1);
 			const turns = turning(cut);
 			corners += turns.corners;
 			bends += turns.bends;
+			curls += turns.tight;
 			hooks += backwards(cut);
 			for (const neighbour of [cuts[i - 1], cuts[i + 1]]) if (neighbour) narrow += necks(cut, neighbour);
+			finger = Math.max(finger, slenderest(cut, [cuts[i - 1] ?? sideAt(0), cuts[i + 1] ?? sideAt(SIDE)]));
 		});
 	}
 	const [left, right] = halves.map(stripsOf) as [Strip[], Strip[]];
@@ -250,11 +354,20 @@ export function calculateDifficulty(design: HeartDesign): DifficultyResult {
 
 	// Seconds.
 	const alike = lobesShareTemplate(fingers, gridSize);
+	const all = halves.flat();
+	// A cut like the last goes faster than a new one, and tight curves slow the whole of the cutting.
+	const pace = (1 + curls / 5) ** 0.18 * (all.length ? differentCuts(all) / all.length : 1) ** 0.19;
 	const cutting =
-		(0.06 * length + 2 * eased(corners, 25) + 0.18 * eased(bends, 40) + 0.3 * eased(narrow, 25)) *
-		(alike ? 1 : TWO_TEMPLATES);
+		(0.05 * length + 3.3 * eased(corners, 25) + 0.26 * eased(bends, 40) + 0.32 * eased(narrow, 25)) *
+		(alike ? 1 : TWO_TEMPLATES) *
+		pace;
 	const weaving =
-		10 + left.length * right.length + 0.12 * eased(tight, 400) + 0.8 * eased(narrow, 25) + 2 * eased(hooks, 20);
+		9.8 +
+		1.8 * left.length * right.length +
+		0.136 * eased(tight, 350) +
+		0.63 * eased(narrow, 25) +
+		2.5 * eased(hooks, 20) +
+		3 * finger;
 	const score = (cutting + weaving) / 60;
 	return {
 		level: LEVELS[LEVEL_STARTS.filter((start) => score >= start).length]!,

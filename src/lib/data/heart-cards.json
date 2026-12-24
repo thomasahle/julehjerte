@@ -7,10 +7,10 @@
     },
     "difficulty": "beginner"
   },
-  "ramme": {
-    "name": "Ramme",
+  "explosion": {
+    "name": "Eksplosion",
     "names": {
-      "en": "Frame"
+      "en": "Explosion"
     },
     "difficulty": "easy"
   },
@@ -23,7 +23,7 @@
   },
   "jul": {
     "name": "JUL",
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "sun": {
     "name": "Sol",
@@ -46,20 +46,13 @@
     },
     "difficulty": "easy"
   },
-  "explosion": {
-    "name": "Eksplosion",
-    "names": {
-      "en": "Explosion"
-    },
-    "difficulty": "easy"
-  },
   "kompasrose": {
     "name": "Kompasrose",
     "names": {
       "da": "Kompasrose",
       "en": "Compass rose"
     },
-    "difficulty": "easy"
+    "difficulty": "medium"
   },
   "permo-sol": {
     "name": "Solstråler",
@@ -126,7 +119,7 @@
       "da": "Davidsstjerne 4",
       "en": "Star of David 4"
     },
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "nemt-hjerte": {
     "name": "Nemt Hjerte",
@@ -184,21 +177,21 @@
     "names": {
       "en": "Four-leaf clover heart"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "mor-og-barn": {
     "name": "Mor og barn",
     "names": {
       "en": "Mother and child"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "h4h2": {
     "name": "Hjerte i hjerte",
     "names": {
       "en": "Heart in heart"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "hjerte-paa-hjerte": {
     "name": "Hjerte på hjerte",
@@ -237,7 +230,7 @@
     "names": {
       "en": "Bell"
     },
-    "difficulty": "medium"
+    "difficulty": "hard"
   },
   "amy-flowering": {
     "name": "Flowering",
@@ -253,13 +246,20 @@
     },
     "difficulty": "medium"
   },
+  "ramme": {
+    "name": "Ramme",
+    "names": {
+      "en": "Frame"
+    },
+    "difficulty": "easy"
+  },
   "uret": {
     "name": "Uret",
     "names": {
       "da": "Uret",
       "en": "The clock"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "circle": {
     "name": "Uret v2",
@@ -405,7 +405,7 @@
     "names": {
       "en": "Day and night"
     },
-    "difficulty": "hard"
+    "difficulty": "expert"
   },
   "puslespil": {
     "name": "Puslespil",
@@ -419,7 +419,7 @@
     "names": {
       "en": "Dragon scales"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "alhambra": {
     "name": "Alhambra",
@@ -448,7 +448,7 @@
     "names": {
       "en": "Houndstooth"
     },
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "permo-draaber": {
     "name": "Dråber",
@@ -484,7 +484,7 @@
       "da": "Superellipser",
       "en": "Superellipses"
     },
-    "difficulty": "medium"
+    "difficulty": "easy"
   },
   "balls": {
     "name": "Polka",
@@ -581,7 +581,7 @@
   },
   "venus": {
     "name": "Venus",
-    "difficulty": "expert"
+    "difficulty": "hard"
   },
   "angel": {
     "name": "Engel",

@@ -40,6 +40,35 @@ describe('the difficulty rating', () => {
 		}
 	});
 
+	it('counts a finger of paper by its length over its width', () => {
+		// The classic heart with a tongue, `long` by `wide` mm, out of the middle of one cut.
+		const classic = heart('classic-3x3');
+		const unit = (3 * 75) / 80;
+		const weaving = (long: number, wide: number) => {
+			const design = {
+				...classic,
+				fingers: classic.fingers.map((finger, i) => {
+					if (i !== 0) return finger;
+					const start = finger.segments[0]!.p0;
+					const end = finger.segments.at(-1)!.p3;
+					const flat = finger.lobe === 'left';
+					const at = (t: number, out: number) => ({
+						x: start.x + (end.x - start.x) * t + (flat ? 0 : out * unit),
+						y: start.y + (end.y - start.y) * t + (flat ? out * unit : 0)
+					});
+					const half = wide / 80 / 2;
+					const corners = [at(0, 0), at(0.5 - half, 0), at(0.5 - half, long), at(0.5 + half, long), at(0.5 + half, 0), at(1, 0)];
+					const segments = corners.slice(1).map((p3, k) => ({ p0: corners[k]!, p1: corners[k]!, p2: p3, p3 }));
+					return { ...finger, segments };
+				})
+			};
+			return calculateDifficulty(design).weaving;
+		};
+		// As long, but thinner: nothing else about the weaving gets harder. 3 seconds for each time it is longer than wide.
+		expect((weaving(14, 4) - weaving(14, 7)) * 60).toBeGreaterThan(3);
+		expect(weaving(14, 4)).toBeGreaterThan(weaving(8, 4));
+	});
+
 	it('counts the cutting of two different templates for more', () => {
 		// The same heart with one cut of one half moved a little: no longer one template.
 		const design = heart('tragt');

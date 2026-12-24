@@ -389,14 +389,16 @@ describe('the difficulty filter in the strand bootstrap script', () => {
 	});
 
 	it('gives the first category on show the first one’s margin', () => {
-		// No "Klassiske" heart is hard.
-		window.history.replaceState(null, '', '/?level=svaer');
+		// No "Klassiske" heart is for experts.
+		window.history.replaceState(null, '', '/?level=ekspert');
+		const next = CHIP_IDS[leftAt('expert').findIndex((n) => n > 0)]!;
+		expect(next).not.toBe('klassiske');
 		run(FILTERED);
 		const css = style()!;
 		expect(css).toContain('#skabeloner > #klassiske{display:none}');
-		expect(css).toContain('#skabeloner > #stjerner{margin-top:8px}');
+		expect(css).toContain(`#skabeloner > #${next}{margin-top:8px}`);
 		expect(css).toContain(
-			'@media (min-width: 900px){#skabeloner > #stjerner{margin-top:calc(6px - var(--gallery-bar-height, 49px) - var(--bar-room, 0px))}}'
+			`@media (min-width: 900px){#skabeloner > #${next}{margin-top:calc(6px - var(--gallery-bar-height, 49px) - var(--bar-room, 0px))}}`
 		);
 	});
 

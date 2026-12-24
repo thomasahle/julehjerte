@@ -6,6 +6,7 @@ import { get, MASK_SIZE, maskMismatch, resample, type Mask } from './mask';
 import { applyTransform, disagreement, type Transform } from './symmetry';
 import { rasterizeDesign } from './rasterize';
 import { cutGeometryToDesign, type CutGeometry } from '$lib/inverse/toHeartDesign';
+import jul2012 from './fixtures/jul-2012.json';
 import julSolution from '../../../static/inverse/examples/jul.saved.json';
 
 const NAMED: Transform[] = ['transpose', 'antiTranspose', 'mirrorX', 'mirrorY', 'rotate180'];
@@ -14,6 +15,13 @@ const NAMED: Transform[] = ['transpose', 'antiTranspose', 'mirrorX', 'mirrorY', 
 function galleryDesign(id: string): HeartDesign {
 	const design = getGalleryDesign(id);
 	if (!design) throw new Error(`missing gallery heart ${id}`);
+	return throughDisk(design, id);
+}
+
+/** JUL as the gallery had it until 2026-12-24: the lettering the engine's saved solution is of, and less symmetric than today's. */
+const oldJul = () => throughDisk(jul2012 as unknown as HeartDesign, 'jul-2012');
+
+function throughDisk(design: HeartDesign, id: string): HeartDesign {
 	const normalized = normalizeHeartDesign(serializeHeartDesign(design));
 	if (!normalized) throw new Error(`could not normalize ${id}`);
 	return normalized;
@@ -85,7 +93,7 @@ describe('rasterizeDesign', () => {
 		// §4 asks for jul because it is asymmetric, so a mirrored or transposed frame
 		// fails loudly — the converter lane measures its round trip against this very
 		// picture. First: there is no symmetry left for a flipped frame to hide behind.
-		const mask = rasterizeDesign(galleryDesign('jul'), 200);
+		const mask = rasterizeDesign(oldJul(), 200);
 		for (const t of NAMED) expect(disagreement(mask, t)).toBeGreaterThan(0.08);
 
 		// Then cells read off that mask, each paired with the symmetry that takes it to
@@ -125,12 +133,12 @@ describe('rasterizeDesign', () => {
 		expect(covered).toBeLessThan(0.8);
 	});
 
-	it('draws the gallery jul and the engine’s jul as the same picture', () => {
+	it('draws the hand-drawn jul and the engine’s jul as the same picture', () => {
 		// §4's second rasteriser test. The gallery heart was drawn by hand and the
 		// engine solved for the same lettering, so the two are not identical — but a
 		// rasteriser or a converter with the frame wrong would not be close either.
 		// This is the one test that spans both lanes, so it only became possible here.
-		const gallery = rasterizeDesign(galleryDesign('jul'), 200);
+		const gallery = rasterizeDesign(oldJul(), 200);
 		const converted = rasterizeDesign(
 			cutGeometryToDesign(julSolution as unknown as CutGeometry, { name: 'jul' }),
 			200

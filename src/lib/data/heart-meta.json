@@ -30,18 +30,18 @@
       "bytes": 262835
     }
   },
-  "ramme": {
-    "name": "Ramme",
+  "explosion": {
+    "name": "Eksplosion",
     "names": {
-      "en": "Frame"
+      "en": "Explosion"
     },
-    "author": "Thomas",
+    "author": "Ukendt",
     "authorUrl": null,
-    "publisher": null,
+    "publisher": "Alfred Jacobsens Kunstforlag",
     "publisherUrl": null,
-    "source": "juleflet.dk",
-    "date": null,
-    "description": "En skæv lille ramme",
+    "source": "https://papermatrix.wordpress.com/wp-content/uploads/2010/04/ajacobsen.jpg",
+    "date": "1924",
+    "description": "Strålende farver fra midten der skyder ud i alle retninger.",
     "gridSize": {
       "x": 5,
       "y": 5
@@ -56,8 +56,8 @@
     },
     "photo": null,
     "film": {
-      "v": "f6a164c59b",
-      "bytes": 435356
+      "v": "3a67386bd8",
+      "bytes": 350643
     }
   },
   "gaver": {
@@ -103,7 +103,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -112,10 +112,7 @@
       "sharedTemplate": false
     },
     "photo": null,
-    "film": {
-      "v": "8248dd4ae9",
-      "bytes": 431358
-    }
+    "film": null
   },
   "sun": {
     "name": "Sol",
@@ -212,36 +209,6 @@
     },
     "film": null
   },
-  "explosion": {
-    "name": "Eksplosion",
-    "names": {
-      "en": "Explosion"
-    },
-    "author": "Ukendt",
-    "authorUrl": null,
-    "publisher": "Alfred Jacobsens Kunstforlag",
-    "publisherUrl": null,
-    "source": "https://papermatrix.wordpress.com/wp-content/uploads/2010/04/ajacobsen.jpg",
-    "date": "1924",
-    "description": "Strålende farver fra midten der skyder ud i alle retninger.",
-    "gridSize": {
-      "x": 5,
-      "y": 5
-    },
-    "difficulty": "easy",
-    "symmetry": {
-      "isClassic": false,
-      "curveSymmetry": true,
-      "lobeSymmetry": true,
-      "mirrorSymmetry": true,
-      "sharedTemplate": true
-    },
-    "photo": null,
-    "film": {
-      "v": "3a67386bd8",
-      "bytes": 350643
-    }
-  },
   "kompasrose": {
     "name": "Kompasrose",
     "names": {
@@ -259,7 +226,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "easy",
+    "difficulty": "medium",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -550,7 +517,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -798,7 +765,7 @@
       "x": 6,
       "y": 6
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -832,7 +799,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -862,7 +829,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1053,7 +1020,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "medium",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1131,6 +1098,36 @@
       "bytes": 432447
     }
   },
+  "ramme": {
+    "name": "Ramme",
+    "names": {
+      "en": "Frame"
+    },
+    "author": "Thomas",
+    "authorUrl": null,
+    "publisher": null,
+    "publisherUrl": null,
+    "source": "juleflet.dk",
+    "date": null,
+    "description": "En skæv lille ramme",
+    "gridSize": {
+      "x": 5,
+      "y": 5
+    },
+    "difficulty": "easy",
+    "symmetry": {
+      "isClassic": false,
+      "curveSymmetry": true,
+      "lobeSymmetry": true,
+      "mirrorSymmetry": true,
+      "sharedTemplate": true
+    },
+    "photo": null,
+    "film": {
+      "v": "f6a164c59b",
+      "bytes": 435356
+    }
+  },
   "uret": {
     "name": "Uret",
     "names": {
@@ -1148,7 +1145,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -1796,7 +1793,7 @@
       "x": 4,
       "y": 4
     },
-    "difficulty": "hard",
+    "difficulty": "expert",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -1865,7 +1862,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2013,7 +2010,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
@@ -2179,7 +2176,7 @@
       "x": 5,
       "y": 5
     },
-    "difficulty": "medium",
+    "difficulty": "easy",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": true,
@@ -2633,7 +2630,7 @@
       "x": 7,
       "y": 7
     },
-    "difficulty": "expert",
+    "difficulty": "hard",
     "symmetry": {
       "isClassic": false,
       "curveSymmetry": false,
