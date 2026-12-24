@@ -95,7 +95,6 @@
 	import { DEFAULT_COLORS, type HeartColors } from '$lib/stores/colors';
 	import { subscribeWorkColors, workColors } from '$lib/stores/workColors';
 	import { stripsLabel as formatStrips, t as translate, type Language, type TranslationKey } from '$lib/i18n';
-	import { generatorHref } from '$lib/i18n/routes';
 
 		interface Props {
 			lang?: Language;
@@ -2795,11 +2794,12 @@
 	 * The line above the heart: what can be done with what is chosen, in the tab it is chosen in
 	 * (user test, 2026-10-22: one fixed line of three instructions, and a first-visit tip that said
 	 * the same, were read once and passed over as the task changed). A chosen point says what kind it
-	 * is in the chip beside it (`selectedNodeTypeLabel`).
+	 * is in the chip beside it (`selectedNodeTypeLabel`). With nothing chosen in the Normal tab there is
+	 * no line: the introduction shows how to begin (EditorHelp, 2026-12-24).
 	 */
-	let canvasHint = $derived.by((): TranslationKey => {
+	let canvasHint = $derived.by((): TranslationKey | null => {
 		const escher = !!patternTile;
-		if (!selectedFingerId) return escher ? 'hintEscherNothing' : 'hintNothing';
+		if (!selectedFingerId) return escher ? 'hintEscherNothing' : null;
 		const cut = getEditableFingerById(selectedFingerId);
 		if (!cut) return escher ? 'hintEscherEdge' : 'hintEdge';
 		const last = cut.segments.length;
@@ -2967,8 +2967,6 @@
 
 </script>
 
-	<!-- The line above the heart (`canvasHint`). With nothing chosen in the Normal tab it also offers a
-	     figure, for a motif such as a tree, which is hard to draw cut by cut. -->
 	{#snippet drawingRows()}
 	<!-- What the canvas shows: in the one box with the heart's settings, above its strips. -->
 	<div class="drawing-group">
@@ -2999,10 +2997,6 @@
 						{/if}
 	</div>
 {/snippet}
-
-{#snippet hintLine()}
-		{tr(canvasHint)}{#if canvasHint === 'hintNothing'}&nbsp;· {tr('hintFigure')} <a class="hint-link" href={generatorHref(lang, 'figure')}>{tr('hintFigureLink')}</a>{/if}
-	{/snippet}
 
 	<TooltipProvider delayDuration={250}>
 		<div
@@ -3215,7 +3209,7 @@
 				<!-- Canvas chrome (DESIGN.md §7): the line that says what can be done with what is
 				     chosen (`canvasHint`), what is selected and the strip count. Desktop only — the
 				     mobile editor keeps its stacked panels, and the same line comes as a tip there. -->
-				<p class="canvas-hint">{@render hintLine()}</p>
+				{#if canvasHint}<p class="canvas-hint">{tr(canvasHint)}</p>{/if}
 				{#if selectedNodeTypeLabel}
 					<p class="canvas-selection">
 						<span class="canvas-selection-dot" class:black={!!selectedPatternNode && selectedPatternNode !== 'slide'} aria-hidden="true"></span>{selectedNodeTypeLabel}
@@ -3239,9 +3233,9 @@
 					{#if hasManyStrips}
 						<div class="canvas-notice info" role="status">{tr('editorManyStripsHint')}</div>
 					{/if}
-					{#if !firstVisitHintDismissed && (isMobileLayout || !fullPage)}
+					{#if canvasHint && !firstVisitHintDismissed && (isMobileLayout || !fullPage)}
 						<div class="canvas-notice hint" role="note">
-							<span>{@render hintLine()}</span>
+							<span>{tr(canvasHint)}</span>
 							<button type="button" class="notice-dismiss" onclick={dismissFirstVisitHint} aria-label={tr('editorDismissHint')}>
 								<CloseIcon size={16} aria-hidden="true" />
 							</button>
@@ -3500,15 +3494,6 @@
 			left: 16px;
 			max-width: calc(100% - 32px);
 			color: var(--muted);
-		}
-
-		/* The line takes no clicks, so the drawing under it does; its link does. */
-		.hint-link {
-			color: var(--green);
-			font-weight: 600;
-			text-decoration: underline;
-			text-underline-offset: 2px;
-			pointer-events: auto;
 		}
 
 		/* The selection chip shares the line, anchored to the right edge; give way

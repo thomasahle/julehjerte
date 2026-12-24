@@ -167,7 +167,8 @@ in **On to the template** (Videre til skabelonen), which saves the heart to My h
 own page, and **Adjust the cuts in the editor** (Tilpas snit i editoren).
 
 **D. Draw in the editor.** [/en/editor/](https://juleflet.dk/en/editor/) (Danish: `/editor/`, called
-Tegn). Click a cut to see its points and drag them; the panel sets the number of strips and the
+Tegn; on the first visit a help window opens over it: press **Get started**, Kom i gang).
+Click a cut to see its points and drag them; the panel sets the number of strips and the
 symmetries (each curve, the curves in a half, the two halves) so one drag shapes the whole heart. The
 **Escher** tab makes interlocking tiles. Dragging is slow work for an agent; use the editor mostly to
 look at and touch up what A, B or C made.

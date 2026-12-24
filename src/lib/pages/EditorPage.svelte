@@ -4,7 +4,7 @@
   import { onMount, tick } from 'svelte';
   import PaperHeart from '$lib/components/PaperHeart.svelte';
   import { pageTitle } from '$lib/seo';
-  import { langFromParam, t, tArray } from '$lib/i18n';
+  import { langFromParam, t } from '$lib/i18n';
   import { toHexColors } from '$lib/utils/heartColors';
   import { DEFAULT_COLORS, DEFAULT_COLORS_HEX, type HeartColors } from '$lib/stores/colors';
   import { startWork, subscribeWorkColors, workColors, workId } from '$lib/stores/workColors';
@@ -38,8 +38,8 @@
   import { sanitizeHtml } from '$lib/utils';
   import { trackImportError } from '$lib/analytics';
   import CanvasBackdrop from '$lib/components/editor/CanvasBackdrop.svelte';
-  import Modal from '$lib/components/Modal.svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
+  import EditorHelp from '$lib/components/editor/EditorHelp.svelte';
   import { browser } from '$app/environment';
   import {
     CheckIcon,
@@ -51,24 +51,41 @@
     UploadIcon
   } from '$lib/components/icons';
   import { NARROW_QUERY } from '$lib/breakpoints';
-  import { editorHref, generatorHref, heartHref, homeAnchorHref, href } from '$lib/i18n/routes';
+  import { editorHref, heartHref, homeAnchorHref, href } from '$lib/i18n/routes';
   import { takeHandoff } from '$lib/editor/handoff';
   import { makeHeartAnchorId } from '$lib/utils/heartAnchors';
 
-  // Help modal state. The dialog declares aria-modal, so it also has to behave
-  // like one: focus moves in when it opens, Tab stays inside it, Escape closes
-  // it, and focus returns to the button that opened it.
+  // The help window (EditorHelp): how to begin, with the rest of the help under it. It opens by itself the
+  // first time someone comes to draw, with that rest folded away. Not on the Escher tab, which works another
+  // way and has its own line of help over the canvas. Focus returns to the button that opens it.
+  const HELP_KEY = 'editor.introSeen';
   let showHelp = $state(false);
+  let wholeHelp = $state(false);
   let helpButtonEl: HTMLButtonElement | null = $state(null);
 
+  onMount(() => {
+    if (urlEscher || currentPattern) return;
+    try {
+      showHelp = localStorage.getItem(HELP_KEY) !== '1';
+    } catch {
+      // Storage unavailable: better never by itself than on every visit.
+    }
+  });
+
   function openHelp(): void {
+    wholeHelp = true;
     showHelp = true;
   }
 
   function closeHelp(): void {
     if (!showHelp) return;
     showHelp = false;
-    tick().then(() => helpButtonEl?.focus());
+    try {
+      localStorage.setItem(HELP_KEY, '1');
+    } catch {
+      // Ignored: see above.
+    }
+    tick().then(() => helpButtonEl?.focus({ preventScroll: true }));
   }
 
   // The whole way over to Mal is lazy (see openInPaint), so on a cold cache the
@@ -877,91 +894,7 @@
   {/if}
   </main>
 
-  <Modal
-    open={showHelp}
-    labelledBy="help-title"
-    width="min(700px, 100%)"
-    maxHeight="85vh"
-    column
-    onClose={closeHelp}
-  >
-    <div class="help-header">
-      <h2 id="help-title">{t('helpTitle', lang)}</h2>
-      <button type="button" class="btn btn-sm btn-ghost btn-icon icon-button" onclick={closeHelp} aria-label={t('helpCloseAriaLabel', lang)}>
-        <CloseIcon size={20} />
-      </button>
-    </div>
-    <div class="help-content">
-      <section>
-        <h3>{t('helpSectionWhatAreTitle', lang)}</h3>
-        <p>{@html t('helpSectionWhatAreText', lang)}</p>
-      </section>
-
-      <section>
-        <h3>{t('helpSectionBasicStructureTitle', lang)}</h3>
-        <p>{@html t('helpSectionBasicStructureText', lang)}</p>
-      </section>
-
-      <section>
-        <h3>{t('helpSectionEditingCurvesTitle', lang)}</h3>
-        <ul>
-          {#each tArray('helpSectionEditingCurvesBullets', lang) as item, i (i)}
-            <li>{@html item}</li>
-          {/each}
-        </ul>
-      </section>
-
-      <section>
-        <h3>{t('helpSectionShortcutsTitle', lang)}</h3>
-        <ul>
-          {#each tArray('helpSectionShortcutsBullets', lang) as item, i (i)}
-            <li>{@html item}</li>
-          {/each}
-        </ul>
-      </section>
-
-      <section>
-        <h3>{t('helpSectionSymmetryTitle', lang)}</h3>
-        <p>{t('helpSectionSymmetryIntro', lang)}</p>
-        <ul>
-          {#each tArray('helpSectionSymmetryBullets', lang) as item, i (i)}
-            <li>{@html item}</li>
-          {/each}
-        </ul>
-        <p>{@html t('helpSectionSymmetryNote', lang)}</p>
-      </section>
-
-      <section>
-        <h3>{t('helpSectionEscherTitle', lang)}</h3>
-        <ul>
-          {#each tArray('helpSectionEscherBullets', lang) as item, i (i)}
-            <li>{@html item}</li>
-          {/each}
-        </ul>
-      </section>
-
-      <section>
-        <h3>{t('helpSectionRequirementsTitle', lang)}</h3>
-        <p>{t('helpSectionRequirementsIntro', lang)}</p>
-        <ul>
-          {#each tArray('helpSectionRequirementsBullets', lang) as item, i (i)}
-            <li>{@html item}</li>
-          {/each}
-        </ul>
-      </section>
-
-      <section>
-        <h3>{t('helpSectionTipsTitle', lang)}</h3>
-        <ul>
-          {#each tArray('helpSectionTipsBullets', lang) as item, i (i)}
-            <li>{item}</li>
-          {/each}
-          <!-- A motif, such as a tree, is hard to draw cut by cut: the design page makes it. -->
-          <li>{t('helpFigureTip', lang)} <a href={generatorHref(lang, 'figure')}>{t('hintFigureLink', lang)}</a></li>
-        </ul>
-      </section>
-    </div>
-  </Modal>
+  <EditorHelp {lang} open={showHelp} whole={wholeHelp} onClose={closeHelp} />
 </div>
 
 
@@ -1144,65 +1077,4 @@
     margin: 1.5rem auto 0 auto;
   }
 
-  /* <Modal> owns the scrim and the card; what follows is the help content. */
-  .help-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 16px;
-    flex-shrink: 0;
-  }
-
-  .help-header h2 {
-    margin: 0;
-    font-size: 22px;
-    color: var(--deep);
-  }
-
-  .help-content {
-    overflow-y: auto;
-    padding-right: 0.5rem;
-  }
-
-  .help-content section {
-    margin-bottom: 1.5rem;
-  }
-
-  .help-content section:last-child {
-    margin-bottom: 0;
-  }
-
-  .help-content h3 {
-    margin: 0 0 0.5rem 0;
-    font-size: 17px;
-    color: var(--deep);
-  }
-
-  .help-content p {
-    margin: 0 0 0.75rem 0;
-    line-height: 1.6;
-    color: var(--ink);
-  }
-
-  .help-content ul {
-    margin: 0;
-    padding-left: 1.25rem;
-    line-height: 1.6;
-    color: var(--ink);
-  }
-
-  .help-content li {
-    margin-bottom: 0.35rem;
-  }
-
-  .help-content :global(em) {
-    color: var(--muted);
-  }
-
-  .help-content :global(strong) {
-    color: var(--deep);
-  }
 </style>

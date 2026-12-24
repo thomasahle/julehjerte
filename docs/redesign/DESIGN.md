@@ -621,13 +621,17 @@ woven, how many shared cuts the smallest heart's pictures need, and last why the
 a phone too. In the bar a page's own buttons stand in the middle (where the Tegn / Mal switch was until that day); the paper
 colours and the language, which belong to the whole site, stand alone at the right. Eight places on the canvas were drawn first and turned down. "Start forfra" is as quiet as the rows beside it, since it clears the drawing.
 
-The hint above the canvas follows what is chosen (`canvasHint`, 2026-10-22: one fixed line of three instructions
-and a first-visit tip saying the same were read once and passed over): with nothing chosen, how to choose and
-shape a curve and where the strip count is, and, in the Normal tab, a link to the design page's figures for a
-motif such as a tree ("Lav en figur", `/design/figure/`); a curve, a node, an end, several nodes and an outer
-edge each get what can be done with them; the Escher tab has its own lines for nothing chosen, a cut and an edge.
-It names the panel and the toolbar rather than right and left, since the mobile editor places them elsewhere,
-and there it comes as the dismissible tip. The help's tips end with the same way to a figure.
+**The help** is one window (`EditorHelp`, 2026-12-24, the owner's wish): how to begin, as a small moving heart where a
+pointer clicks a curve, drags it, turns symmetry on and presses Færdig, beside the same four steps in words (press one to
+see it again), and under it "Mere hjælp" with the rest. It opens by itself on the first visit to the Normal tab
+(`editor.introSeen`), with the rest folded away; the help button opens it with the rest unfolded. It plays through twice
+and rests, and stands still under reduced motion.
+
+The hint above the canvas follows what is chosen (`canvasHint`, 2026-10-22): a curve, a node, an end, several nodes and an
+outer edge each get what can be done with them; the Escher tab has its own lines for nothing chosen, a cut and an edge.
+With nothing chosen in the Normal tab there is no line since 2026-12-24: the help shows how to begin, and carries the
+way to a figure ("Lav en figur"). It names the panel and the toolbar rather than right and left, since the mobile editor
+places them elsewhere, and there it comes as a dismissible tip.
 
 Symmetri and Tegning are drawn, not only named — the icons the owner chose in `docs/redesign/symmetri-ikoner.html`
 ("Familie A med tekst"). Each symmetry segment carries the glyph of *its own* row and mode at 28px in a 40px

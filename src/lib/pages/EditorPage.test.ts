@@ -49,6 +49,8 @@ beforeEach(() => {
 	Object.defineProperty(SVGElement.prototype, 'getScreenCTM', { configurable: true, value: () => ({ inverse: () => ({}) }) });
 	vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 	stored.clear();
+	// A visitor who has been here before: the help does not open by itself.
+	stored.set('editor.introSeen', '1');
 	Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
@@ -125,6 +127,25 @@ describe('the editor page', () => {
 
 	it.each(['1', '21', '4.5', 'x', ''])('opens blank for a number of strips it has not (?strips=%s)', (strips) => {
 		expect(render(`/editor/?strips=${strips}`).cuts()).toBe(8);
+	});
+
+	it('opens the help by itself on the first visit only, and never on the Escher tab', () => {
+		stored.clear();
+		const help = (page: ReturnType<typeof render>) => page.target.querySelector('[role="dialog"]');
+		expect(help(render('/editor/?tab=escher'))).toBeNull();
+		const page = render();
+		expect(help(page)?.querySelectorAll('.step')).toHaveLength(4);
+		expect(help(page)?.querySelector('details')?.open).toBe(false);
+		help(page)!.querySelector<HTMLButtonElement>('.foot button')!.click();
+		flushSync();
+		expect(help(page)).toBeNull();
+		const again = render();
+		expect(help(again)).toBeNull();
+		// The button opens the same window, with the rest of the help unfolded.
+		again.target.querySelector<HTMLButtonElement>('button[aria-label="Hjælp"]')!.click();
+		flushSync();
+		expect(help(again)?.querySelectorAll('.step')).toHaveLength(4);
+		expect(help(again)?.querySelector('details')?.open).toBe(true);
 	});
 
 	it('takes a drag as an edit once it is let go: the unsaved dot, then the draft with the cut where it was dragged', () => {

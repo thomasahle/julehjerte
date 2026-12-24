@@ -1,0 +1,527 @@
+<!--
+	Tegn's help, one window (the user's wish, 2026-12-24): first how to begin, a
+	small heart where a pointer does the four things one does here beside the same
+	four said in words, and under it the rest of the help. The page opens it by
+	itself on the first visit, with that rest folded away; the help button opens
+	it with the rest unfolded (`whole`).
+
+	Everything drawn is a function of the time (`scene`), so a step can be played
+	from its beginning by pressing its words. It plays through twice and rests on
+	the finished heart; with reduced motion it stands still and each step shows
+	how it ends.
+-->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import { CheckIcon, CloseIcon } from '$lib/components/icons';
+	import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
+	import { t, tArray, type Language } from '$lib/i18n';
+	import { generatorHref } from '$lib/i18n/routes';
+
+	let { lang, open, whole = false, onClose }: { lang: Language; open: boolean; whole?: boolean; onClose: () => void } = $props();
+
+	const STEPS = [
+		{ title: 'introClick', text: 'introClickText', seconds: 2.4 },
+		{ title: 'introDrag', text: 'introDragText', seconds: 3 },
+		{ title: 'introSymmetry', text: 'introSymmetryText', seconds: 3.8 },
+		{ title: 'introDone', text: 'introDoneText', seconds: 3.8 }
+	] as const;
+	const ROUNDS = 2;
+
+	let step = $state(0);
+	/** Seconds into the step. */
+	let at = $state(0);
+	let still = $state(false);
+	let startEl = $state<HTMLButtonElement | null>(null);
+	let round = 0;
+
+	onMount(() => {
+		still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	});
+
+	function play(from: number): void {
+		step = from;
+		at = still ? STEPS[from]!.seconds : 0;
+		round = 0;
+	}
+
+	$effect(() => {
+		if (!open) return;
+		play(0);
+		if (still) return;
+		let last = performance.now();
+		let frame = requestAnimationFrame(function tick(now) {
+			// A tab left and come back to goes on from where it was.
+			at += Math.min(0.1, (now - last) / 1000);
+			last = now;
+			if (at >= STEPS[step]!.seconds) {
+				if (step < STEPS.length - 1) {
+					step += 1;
+					at = 0;
+				} else if (round < ROUNDS - 1) {
+					round += 1;
+					step = 0;
+					at = 0;
+				} else at = STEPS[step]!.seconds;
+			}
+			frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+
+	/** How far a movement from `a` to `b` has come at `s`, slow at both ends. */
+	const ease = (s: number, a: number, b: number) => {
+		const x = Math.min(1, Math.max(0, (s - a) / (b - a)));
+		return x * x * (3 - 2 * x);
+	};
+	const between = (p: Point, q: Point, k: number): Point => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+	type Point = readonly [number, number];
+
+	// The weave is a square 100 wide, turned a quarter of a half turn on a canvas 400 by 360.
+	const HEART = 'translate(100 78) rotate(45 100 100) scale(2)';
+	const onCanvas = (u: number, v: number): Point => [200 + (u - v) * Math.SQRT2, 178 + (u + v - 100) * Math.SQRT2];
+	const THIRD = 100 / 3;
+	/** How far the handles of the cut are drawn aside; the cut itself goes three quarters as far. */
+	const BEND = 21;
+
+	const REST: Point = [330, 292];
+	const CHIP: Point = [82, 326];
+	const DONE: Point = [338, 326];
+
+	let scene = $derived.by(() => {
+		const s = at;
+		const bend = BEND * (step === 0 ? 0 : step === 1 ? ease(s, 0.4, 1.9) : 1);
+		const second = step < 2 ? 0 : step > 2 ? 1 : ease(s, 1.4, 2);
+		const other = step < 2 ? 0 : step > 2 ? 1 : ease(s, 2.1, 2.8);
+		const grab = onCanvas(50, THIRD - 0.75 * bend);
+		const pointer = step === 0 ? between(REST, grab, ease(s, 0.3, 1.3))
+			: step === 1 ? grab
+			: step === 2 ? between(grab, CHIP, ease(s, 0.1, 1))
+			: between(CHIP, DONE, ease(s, 0.1, 1.1));
+		const pressed = [1.45, -1, 1.15, 1.25][step]!;
+		return {
+			bend,
+			second: bend * second,
+			other: bend * other,
+			pointer,
+			down: step === 1 ? s < 2.1 : Math.abs(s - pressed) < 0.13,
+			ring: step === 1 || s < pressed ? 0 : Math.min(1, (s - pressed) / 0.5),
+			chosen: (step === 0 && s >= 1.45) || step === 1 || (step === 2 && s < 1.15),
+			mirrored: step === 3 || (step === 2 && s >= 1.15),
+			finished: step === 3 ? ease(s, 1.35, 1.95) : 0
+		};
+	});
+
+	/** A cut across the square at `y`, drawn aside by `d`, for the lobe whose strips lie that way. */
+	const cut = (lobe: 'left' | 'right', y: number, d: number) =>
+		lobe === 'left' ? `M0,${y}C33,${y + d} 67,${y + d} 100,${y}` : `M${y},0C${y + d},33 ${y + d},67 ${y},100`;
+	let cuts = $derived([
+		{ lobe: 'left', d: cut('left', THIRD, -scene.bend) },
+		{ lobe: 'left', d: cut('left', 2 * THIRD, scene.second) },
+		{ lobe: 'right', d: cut('right', THIRD, -scene.other) },
+		{ lobe: 'right', d: cut('right', 2 * THIRD, scene.other) }
+	] as const);
+	// The colour changes at every cut: what lies on the first corner's side of an odd number of them.
+	let picture = $derived(cuts.map(({ lobe, d }) => `${d}${lobe === 'left' ? 'V0H0Z' : 'H0V0Z'}`).join(''));
+	const outline = { left: LOBE_OUTLINE_COLORS.left, right: LOBE_OUTLINE_COLORS.right };
+</script>
+
+<!-- No history entry: on the first visit no press opened it, and the page rewrites its own address as it starts. -->
+<Modal {open} labelledBy="help-title" width="min(820px, 100%)" maxHeight="92dvh" column initialFocus={startEl} closeOnBack={false} {onClose}>
+	<div class="head">
+		<h2 id="help-title">{t('introTitle', lang)}</h2>
+		<button type="button" class="btn btn-sm btn-ghost btn-icon" onclick={onClose} aria-label={t('helpCloseAriaLabel', lang)}>
+			<CloseIcon size={20} />
+		</button>
+	</div>
+	<div class="body">
+	<div class="intro">
+		<svg viewBox="0 0 400 360" aria-hidden="true">
+			<rect width="400" height="360" rx="12" class="canvas" />
+			<path d="M192,0H208V44L200,52L192,44Z" class="dark" opacity={scene.finished} />
+			<g transform={HEART}>
+				<path d="M0.3,0H0A50,50 0 0 0 0,100H0.3Z" class="light" />
+				<path d="M0,0A50,50 0 0 1 100,0Z" class="dark" />
+				<rect width="100" height="100" class="light" />
+				<path d={picture} class="dark" fill-rule="evenodd" />
+				<g opacity={1 - scene.finished}>
+					{#each cuts as { lobe, d }, i (i)}
+						<path {d} class="cut under" />
+						<path {d} class="cut" stroke={outline[lobe]} />
+					{/each}
+				</g>
+				{#if scene.chosen}
+					{@const h = THIRD - scene.bend}
+					<path d={cuts[0].d} class="cut chosen" />
+					<path d="M0,{THIRD}L33,{h}M100,{THIRD}L67,{h}" class="arm" />
+					<circle cx="33" cy={h} r="2.3" class="point" />
+					<circle cx="67" cy={h} r="2.3" class="point" />
+					<rect x="-2.3" y={THIRD - 2.3} width="4.6" height="4.6" class="point" />
+					<rect x="97.7" y={THIRD - 2.3} width="4.6" height="4.6" class="point" />
+				{/if}
+			</g>
+			<g class="chip" class:on={scene.mirrored}>
+				<rect x="16" y="308" width="112" height="36" rx="10" />
+				<text x="72" y="331">{t('introMirrored', lang)}</text>
+			</g>
+			<g class="done">
+				<rect x="288" y="308" width="96" height="36" rx="10" />
+				<text x="336" y="331">{t('editorDone', lang)} ✓</text>
+			</g>
+			{#if !still}
+				<g transform="translate({scene.pointer[0]} {scene.pointer[1]})">
+					{#if scene.ring > 0 && scene.ring < 1}
+						<circle r={6 + 18 * scene.ring} class="ring" opacity={1 - scene.ring} />
+					{/if}
+					<path d="M0,0V21L5.6,16.4L9.4,25L13.6,23.2L9.8,14.8H17Z" class="pointer" transform="scale({scene.down ? 1.05 : 1.25})" />
+				</g>
+			{/if}
+		</svg>
+		<ol>
+			{#each STEPS as { title, text }, i (title)}
+				<li>
+					<button type="button" class="step" class:current={i === step} aria-current={i === step ? 'step' : undefined} onclick={() => play(i)}>
+						<span class="number">{i + 1}</span>
+						<span><strong>{t(title, lang)}</strong>{t(text, lang)}</span>
+					</button>
+				</li>
+			{/each}
+		</ol>
+	</div>
+	<p class="figure">{t('hintFigure', lang)} <a href={generatorHref(lang, 'figure')}>{t('hintFigureLink', lang)}</a></p>
+	<details open={whole}>
+		<summary>{t('helpMore', lang)}</summary>
+		<section>
+			<h3>{t('helpSectionWhatAreTitle', lang)}</h3>
+			<p>{@html t('helpSectionWhatAreText', lang)}</p>
+		</section>
+
+		<section>
+			<h3>{t('helpSectionBasicStructureTitle', lang)}</h3>
+			<p>{@html t('helpSectionBasicStructureText', lang)}</p>
+		</section>
+
+		<section>
+			<h3>{t('helpSectionEditingCurvesTitle', lang)}</h3>
+			<ul>
+				{#each tArray('helpSectionEditingCurvesBullets', lang) as item, i (i)}
+					<li>{@html item}</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section>
+			<h3>{t('helpSectionShortcutsTitle', lang)}</h3>
+			<ul>
+				{#each tArray('helpSectionShortcutsBullets', lang) as item, i (i)}
+					<li>{@html item}</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section>
+			<h3>{t('helpSectionSymmetryTitle', lang)}</h3>
+			<p>{t('helpSectionSymmetryIntro', lang)}</p>
+			<ul>
+				{#each tArray('helpSectionSymmetryBullets', lang) as item, i (i)}
+					<li>{@html item}</li>
+				{/each}
+			</ul>
+			<p>{@html t('helpSectionSymmetryNote', lang)}</p>
+		</section>
+
+		<section>
+			<h3>{t('helpSectionEscherTitle', lang)}</h3>
+			<ul>
+				{#each tArray('helpSectionEscherBullets', lang) as item, i (i)}
+					<li>{@html item}</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section>
+			<h3>{t('helpSectionRequirementsTitle', lang)}</h3>
+			<p>{t('helpSectionRequirementsIntro', lang)}</p>
+			<ul>
+				{#each tArray('helpSectionRequirementsBullets', lang) as item, i (i)}
+					<li>{@html item}</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section>
+			<h3>{t('helpSectionTipsTitle', lang)}</h3>
+			<ul>
+				{#each tArray('helpSectionTipsBullets', lang) as item, i (i)}
+					<li>{item}</li>
+				{/each}
+				<!-- A motif, such as a tree, is hard to draw cut by cut: the design page makes it. -->
+				<li>{t('helpFigureTip', lang)} <a href={generatorHref(lang, 'figure')}>{t('hintFigureLink', lang)}</a></li>
+			</ul>
+		</section>
+	</details>
+	</div>
+	<div class="foot">
+		<button type="button" class="btn btn-primary" bind:this={startEl} onclick={onClose}>{t('introStart', lang)} <CheckIcon size={18} /></button>
+	</div>
+</Modal>
+
+<style>
+	h2 {
+		margin: 0;
+		font-size: 26px;
+		font-weight: 600;
+		line-height: 1.2;
+		color: var(--deep);
+	}
+
+	.intro {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+		align-items: center;
+		gap: 20px;
+	}
+
+	svg {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.canvas {
+		fill: #d6e1d0;
+	}
+
+	.light {
+		fill: #fffdf6;
+	}
+
+	.dark {
+		fill: #b82535;
+	}
+
+	.cut {
+		fill: none;
+		stroke-width: 1;
+	}
+
+	.cut.under {
+		stroke: #000;
+		stroke-width: 1.8;
+	}
+
+	.cut.chosen {
+		stroke: #111;
+		stroke-width: 2.4;
+	}
+
+	.arm {
+		fill: none;
+		stroke: #666;
+		stroke-width: 0.6;
+	}
+
+	.point {
+		fill: #fff;
+		stroke: #111;
+		stroke-width: 0.8;
+	}
+
+	.chip rect {
+		fill: var(--white);
+		stroke: var(--line);
+		stroke-width: 1.5;
+	}
+
+	.chip.on rect {
+		fill: var(--green);
+		stroke: var(--green);
+	}
+
+	.done rect {
+		fill: var(--red);
+	}
+
+	text {
+		font-size: 15px;
+		font-weight: 600;
+		text-anchor: middle;
+		fill: var(--green);
+	}
+
+	.chip.on text,
+	.done text {
+		fill: #fff;
+	}
+
+	.pointer {
+		fill: #111;
+		stroke: #fff;
+		stroke-width: 1.6;
+		stroke-linejoin: round;
+	}
+
+	.ring {
+		fill: none;
+		stroke: #111;
+		stroke-width: 2;
+	}
+
+	ol {
+		display: grid;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.step {
+		display: flex;
+		gap: 12px;
+		width: 100%;
+		padding: 10px 12px;
+		border: 0;
+		border-radius: 12px;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: 15px;
+		line-height: 1.4;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.step.current {
+		background: var(--cream2);
+		color: var(--ink);
+	}
+
+	.step strong {
+		display: block;
+		font-weight: 600;
+		color: var(--deep);
+	}
+
+	.number {
+		flex: none;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		background: #e7eede;
+		color: var(--green);
+		font-size: 14px;
+		font-weight: 700;
+		line-height: 26px;
+		text-align: center;
+	}
+
+	.step.current .number {
+		background: var(--green);
+		color: #fff;
+	}
+
+	/* The window's head and its button stand still; what is between them scrolls. */
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 14px;
+	}
+
+	.body {
+		min-height: 0;
+		overflow-y: auto;
+	}
+
+	.figure {
+		margin: 16px 0 0;
+		font-size: 14px;
+		color: var(--muted);
+	}
+
+	.body :global(a) {
+		color: var(--green);
+		font-weight: 600;
+	}
+
+	.foot {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 16px;
+	}
+
+	details {
+		margin-top: 14px;
+		border-top: 1px solid var(--line);
+	}
+
+	summary {
+		padding: 12px 0;
+		font-size: 15px;
+		font-weight: 600;
+		color: var(--green);
+		cursor: pointer;
+	}
+
+	section {
+		margin-bottom: 20px;
+		font-size: 15px;
+		line-height: 1.55;
+		color: var(--ink);
+	}
+
+	h3 {
+		margin: 0 0 6px;
+		font-size: 16px;
+		font-weight: 600;
+		color: var(--deep);
+	}
+
+	section p {
+		margin: 0;
+	}
+
+	section ul {
+		margin: 6px 0;
+		padding-left: 20px;
+		list-style: disc;
+	}
+
+	section li {
+		margin-bottom: 4px;
+	}
+
+	@media (max-width: 699px) {
+		h2 {
+			font-size: 21px;
+		}
+
+		.intro {
+			grid-template-columns: 1fr;
+			gap: 10px;
+		}
+
+		svg {
+			max-width: 330px;
+			margin: 0 auto;
+		}
+
+		ol {
+			gap: 0;
+		}
+
+		.step {
+			padding: 7px 8px;
+			font-size: 14px;
+		}
+
+		.foot {
+			margin-top: 12px;
+		}
+
+		.foot .btn {
+			width: 100%;
+		}
+	}
+</style>
