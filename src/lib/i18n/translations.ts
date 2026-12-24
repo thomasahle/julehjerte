@@ -461,11 +461,8 @@ export const translations = {
     sizeOwn: 'Egen',
     /** The woven heart, in whole centimetres */
     sizeCm: '{width} × {height} cm',
-    /** {n} = templates to a page */
-    sizePerPage: '{n} på arket',
     printDerived: 'Skabelonen er {width} mm bred, striberne {strip} mm',
     printDerivedMany: 'Skabelonerne er {width} mm brede',
-    pdfFillPage: 'Fyld arket med skabeloner',
     pieceWidth: 'Bredde (mm)',
     /** {strip} = one strip's width in mm, {height} = the template's height in mm (folded for print, unfolded for laser) */
     pieceDerived: 'Stribebredde {strip} mm · højde {height} mm',
@@ -1771,11 +1768,8 @@ export const translations = {
     sizeOwn: 'Own',
     /** The woven heart, in whole centimetres */
     sizeCm: '{width} × {height} cm',
-    /** {n} = templates to a page */
-    sizePerPage: '{n} to a sheet',
     printDerived: 'The template is {width} mm wide, the strips {strip} mm',
     printDerivedMany: 'The templates are {width} mm wide',
-    pdfFillPage: 'Fill the sheet with templates',
     pieceWidth: 'Width (mm)',
     /** {strip} = one strip's width in mm, {height} = the template's height in mm (folded for print, unfolded for laser) */
     pieceDerived: 'Strip width {strip} mm · height {height} mm',

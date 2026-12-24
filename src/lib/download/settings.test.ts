@@ -7,7 +7,6 @@ describe('parseDownloadSettings', () => {
 			mode: 'laser',
 			widthMm: 120,
 			size: 9,
-			fill: false,
 			hearts: 4,
 			sheet: { widthMm: 300, heightMm: 200 },
 			format: 'dxf'

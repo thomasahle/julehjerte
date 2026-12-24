@@ -171,12 +171,12 @@ async function render(
 }
 
 describe('DownloadDialog', () => {
-	it('opens on the printer, four templates to an A4, with the picture, and no heart count', async () => {
+	it('opens on the printer, the medium size, A4, with the picture, and no heart count', async () => {
 		const view = await render();
 		expect(view.q('#download-dialog-title')!.textContent!.trim()).toBe('Hent skabelon');
 		expect(view.mode()).toBe('printer');
 		expect(view.q('[data-testid="download-size-4"]')!.getAttribute('data-state')).toBe('on');
-		expect(view.q('[data-testid="download-size-4"]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Mellem 15 × 13 cm 4 på arket');
+		expect(view.q('[data-testid="download-size-4"]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Mellem 15 × 13 cm');
 		expect(view.button('A4')!.getAttribute('data-state')).toBe('on');
 		expect(view.q('#download-width')).toBeNull();
 		// A printed template is cut as often as wanted: the count is the laser's.
@@ -184,11 +184,8 @@ describe('DownloadDialog', () => {
 		expect(view.q('.under')!.textContent).toBe('Print i 100 %, ikke “tilpas til siden”.');
 		expect(view.pages()).toBe('1 side');
 		expect(view.button('Hent PDF')).toBeDefined();
-		// The page full of the classic's one folded template, which both pieces are cut from.
+		// The first page: the classic's one folded template, both pieces cut from it.
 		expect(view.q('.preview-sheet svg')!.getAttribute('viewBox')).toBe('0 0 210 297');
-		expect(view.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(4);
-		view.q<HTMLInputElement>('[data-testid="download-fill"]')!.click();
-		await settle();
 		expect(view.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(1);
 		await view.toLaser();
 		expect(view.q<HTMLInputElement>('#download-hearts')!.value).toBe('1');
@@ -243,7 +240,7 @@ describe('DownloadDialog', () => {
 		// The PDF's own size: 28 mm at 300 dpi.
 		expect(prerenderHeartImages).toHaveBeenCalledWith([design], 356);
 		expect(sheet().querySelector('image')!.getAttribute('href')).toBe(PICTURE);
-		expect(sheet().querySelectorAll('use.picture')).toHaveLength(4);
+		expect(sheet().querySelectorAll('use.picture')).toHaveLength(1);
 	});
 
 	it('says how wide the template is for print, and how long the opened-out piece for the laser', async () => {
@@ -255,17 +252,17 @@ describe('DownloadDialog', () => {
 		expect(view.derived()).toBe('Stribebredde 30 mm · højde 270 mm');
 	});
 
-	it('offers sizes by how many templates go on the sheet, and the visitor\'s own', async () => {
+	it('offers sizes by how many templates would go on the sheet, prints each once, and the visitor\'s own', async () => {
 		const view = await render(loadHeart('tulipan'));
 		const cuts = () => view.q('.preview-sheet')!.querySelectorAll('g.cut').length;
-		await view.size(2);
-		// Two side by side, the page on its side.
-		expect(view.q('.preview-sheet svg')!.getAttribute('viewBox')).toBe('0 0 297 210');
-		expect([cuts(), view.pages()]).toEqual([2, '1 side']);
-		await view.size(9);
-		expect([cuts(), view.pages()]).toEqual([9, '1 side']);
+		for (const [size, width] of [[2, 124], [4, 86], [9, 54]] as const) {
+			await view.size(size);
+			expect(view.derived()).toContain(`${width} mm`);
+			// Both halves are cut from the one template, whatever the size.
+			expect([cuts(), view.pages()]).toEqual([1, '1 side']);
+			expect(view.q(`[data-testid="download-size-${size}"]`)!.querySelectorAll('path.ear')).toHaveLength(1);
+		}
 		// The same size is wider on a larger sheet.
-		expect(view.derived()).toContain('54 mm');
 		await view.choose('A3');
 		expect(view.derived()).toContain('81 mm');
 		await view.choose('A4');
@@ -274,11 +271,12 @@ describe('DownloadDialog', () => {
 		expect(view.q<HTMLInputElement>('#download-width')!.value).toBe('54');
 		view.dispose();
 
-		// Jul's halves differ: four pairs of them, and the size says so.
+		// Jul's halves differ: two, side by side with the page on its side at the largest.
 		const jul = await render(loadHeart('jul'));
-		await jul.size(9);
-		expect(jul.q('[data-testid="download-size-9"]')!.textContent).toContain('8 på arket');
-		expect(jul.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(8);
+		await jul.size(2);
+		expect(jul.q('.preview-sheet svg')!.getAttribute('viewBox')).toBe('0 0 297 210');
+		expect(jul.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(2);
+		expect(jul.pages()).toBe('1 side');
 	});
 
 	it('asks for a width on a sheet with no room for the size', async () => {
@@ -335,7 +333,7 @@ describe('DownloadDialog', () => {
 		expect(view.button('Hent PDF')!.disabled).toBe(true);
 	});
 
-	it('hands the PDF generator the chosen width and sheet, a page full or one set', async () => {
+	it('hands the PDF generator the chosen width and sheet, one set per heart', async () => {
 		const design = loadHeart('classic-3x3');
 		const view = await render(design);
 		await view.width('60');
@@ -349,7 +347,7 @@ describe('DownloadDialog', () => {
 		expect(downloadTemplatesPDF).toHaveBeenCalledTimes(1);
 		expect(downloadTemplatesPDF).toHaveBeenCalledWith([design], {
 			widthMm: 60,
-			hearts: 6,
+			hearts: 1,
 			sheet: { widthMm: 210, heightMm: 297 },
 			lang: 'da'
 		});
@@ -362,7 +360,6 @@ describe('DownloadDialog', () => {
 		await view.choose('Eget mål');
 		await view.type('.sheet-size label:first-child input', '300');
 		await view.type('.sheet-size label:last-child input', '200');
-		view.q<HTMLInputElement>('[data-testid="download-fill"]')!.click();
 		await settle();
 		view.button('Hent PDF')!.click();
 		await vi.dynamicImportSettled();
@@ -582,7 +579,6 @@ describe('DownloadDialog', () => {
 			mode: 'laser',
 			widthMm: 70,
 			size: 4,
-			fill: true,
 			hearts: 2,
 			sheet: 'A3',
 			format: 'dxf'
@@ -799,7 +795,6 @@ describe('DownloadDialog', () => {
 			const view = await render(set());
 			expect(view.q('#download-dialog-title')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Hent skabeloner 2');
 			expect(view.derived()).toBe('Skabelonerne er 86 mm brede');
-			expect(view.q('[data-testid="download-fill"]')).toBeNull();
 			// Classic's one shared template once (as the single dialog prints it), Jul's two.
 			expect(view.q('.preview-sheet')!.querySelectorAll('g.cut')).toHaveLength(3);
 			const addresses = [...view.q('.preview-sheet')!.querySelectorAll('text.address')].map((t) => t.textContent);

@@ -21,9 +21,9 @@ many templates can fit on a page".
   shown until then. A sheet with no room for a size disables it. The choice is
   stored (`size`), so on A3 the same size is wider; a width stored before the
   sizes is the visitor's own unless it is 80.
-- **Fyld arket med skabeloner** (`fill`, on by default): as many whole sets of
-  the one heart's templates as go on the page (`heartsPerPage`). Not for
-  several hearts, which print once each.
+- Every template prints once, whatever the size, with no way to ask for more
+  (the user: "We never want more than one copy of a template"). Each size's
+  icon is the page as it prints.
 - The heart's picture is always on a printed template and never in a laser file:
   no checkbox, nothing stored (the user, the same day).
 - The page turns on its side where that takes fewer pages (`planTemplatePages`).

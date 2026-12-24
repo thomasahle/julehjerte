@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHEETS, type SheetSize } from '$lib/laser/sheet';
 import { loadHeart } from '$lib/laser/testHearts.test-helpers';
-import { PAGE_COUNTS, heartSize, heartsPerPage, planTemplatePages, widthForCount, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
+import { PAGE_COUNTS, heartSize, planTemplatePages, widthForCount, templateLabel, templatePair, templatePieces, type TemplatePagePlan } from './plan';
 import { serializeTemplatePageSvg } from './preview';
 import { shownTemplateMarks } from '$lib/utils/orientationMarks';
 
@@ -74,11 +74,7 @@ describe('the sizes, by templates to a page', () => {
 				const pages = (w: number) => planTemplatePages(templatePieces([classic], w, n), { sheet }).pages.map((p) => p.length);
 				expect(pages(width(n, sheet)!)).toEqual([n]);
 				expect(pages(width(n, sheet)! + 1).length).not.toBe(1);
-				expect(heartsPerPage(classic, sheet, width(n, sheet)!)).toBe(n);
 			}
-		// Four pairs of a heart whose halves differ, not four and a half; and never none.
-		expect(heartsPerPage(loadHeart('jul'), SHEETS.A4, 54)).toBe(4);
-		expect(heartsPerPage(classic, SHEETS.A4, 200)).toBe(1);
 		// No room for nine even at the narrowest.
 		expect(width(9, { widthMm: 100, heightMm: 150 })).toBeNull();
 	});

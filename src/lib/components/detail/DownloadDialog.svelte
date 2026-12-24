@@ -65,8 +65,8 @@
 	import { serializeLaserSvg } from '$lib/laser/svg';
 	import {
 		PAGE_COUNTS,
+		TEMPLATE_HEADER_MM,
 		heartSize,
-		heartsPerPage,
 		planTemplatePages,
 		templatePair,
 		templatePicturePixels,
@@ -142,7 +142,6 @@
 	let size = $state<SizeChoice>(defaults.size);
 	/** The width typed in the field: the laser's always, the printer's where `size` is its own. */
 	let ownWidthMm = $state(defaults.widthMm);
-	let fill = $state(defaults.fill);
 	let hearts = $state(defaults.hearts);
 	let sheetKind = $state<SheetKind>('A4');
 	let customWidthMm = $state<number>(SHEETS.A4.widthMm);
@@ -238,7 +237,6 @@
 			format = settings.format;
 			ownWidthMm = settings.widthMm;
 			size = settings.size;
-			fill = settings.fill;
 			hearts = settings.hearts;
 			if (typeof settings.sheet === 'string') {
 				sheetKind = settings.sheet;
@@ -255,12 +253,10 @@
 
 	// ---- Printer: the folded templates, page by page ---------------------------
 
-	/** Sets of each heart's templates: as many as the page holds, or one; one of each of several hearts. */
-	const copies = $derived(open && mode === 'printer' && fill && !several ? heartsPerPage(design, sheet, widthMm) : 1);
-
 	const printPieces = $derived.by<TemplatePiece[]>(() => {
 		if (!open || mode !== 'printer') return [];
-		return templatePieces(designs, widthMm, copies);
+		// One set per heart: the count is the laser's.
+		return templatePieces(designs, widthMm, 1);
 	});
 
 	const printPlan = $derived.by<TemplatePagePlan | null>(() =>
@@ -337,8 +333,11 @@
 		return t('pieceDerived', lang, { strip: formatMm(piece.stripWidthMm, lang), height: formatMm(piece.heightMm, lang) });
 	});
 
-	/** Templates a size really prints on a page: whole pairs of a heart whose halves differ, so eight of nine. */
-	const printedOf = (n: PageCount) => (several || sharedTemplate ? n : n - (n % 2));
+	/** The first page a width gives, for the size's icon. */
+	const firstPage = (width: number) => {
+		const pieces = templatePieces(designs, width, 1), plan = planTemplatePages(pieces, { sheet });
+		return { sheet: plan.sheet, templates: (plan.pages[0] ?? []).map(({ index, x, y }) => ({ x, y, piece: pieces[index]! })) };
+	};
 	const SIZE_NAMES = { 2: 'sizeLarge', 4: 'sizeMedium', 9: 'sizeSmall' } as const;
 	/** The woven heart at a width, in whole centimetres. */
 	const inCm = (width: number) => {
@@ -514,7 +513,7 @@
 			const { downloadTemplatesPDF } = await import('$lib/pdf/template');
 			await downloadTemplatesPDF([...designs], {
 				widthMm,
-				hearts: copies,
+				hearts: 1,
 				sheet,
 				lang,
 				fileStem: several ? undefined : stemProp
@@ -571,7 +570,6 @@
 			mode,
 			widthMm,
 			size,
-			fill,
 			hearts,
 			sheet: sheetKind === 'custom' ? { widthMm: customWidthMm, heightMm: customHeightMm } : sheetKind,
 			format
@@ -607,18 +605,15 @@
 	/>
 {/snippet}
 
-<!-- A page with that many templates on it. -->
-{#snippet pageIcon(n: PageCount, drawn: number)}
-	{@const [across, down] = n === 2 ? [2, 1] : n === 4 ? [2, 2] : [3, 3]}
-	{@const [w, h] = n === 2 ? [42, 30] : [30, 42]}
-	{@const [cw, ch] = [(w - 4) / across, (h - 4) / down]}
-	{@const tw = Math.min(cw - 2, (ch - 2) / 1.5)}
-	<svg class="page-icon" width={w} height={h} viewBox="0 0 {w} {h}" aria-hidden="true">
-		<rect x="0.6" y="0.6" width={w - 1.2} height={h - 1.2} rx="1.5" class="page" />
-		{#each { length: drawn } as _, k (k)}
-			{@const x = 2 + ((k % across) + 0.5) * cw - tw / 2}
-			{@const y = 2 + (Math.floor(k / across) + 0.5) * ch - tw * 0.75}
-			<path class="ear" d="M {x} {y + tw * 1.5} v {-tw} a {tw / 2} {tw / 2} 0 0 1 {tw} 0 v {tw} z" />
+<!-- The page as it prints at that width, small. -->
+{#snippet pageIcon(width: number)}
+	{@const { sheet: page, templates } = firstPage(width)}
+	{@const k = 42 / Math.max(page.widthMm, page.heightMm)}
+	<svg class="page-icon" width={page.widthMm * k} height={page.heightMm * k} viewBox="0 0 {page.widthMm} {page.heightMm}" aria-hidden="true">
+		<rect width={page.widthMm} height={page.heightMm} rx="6" class="page" />
+		{#each templates as { x, y, piece }, i (i)}
+			{@const ear = piece.earRadiusMm}
+			<path class="ear" d="M {x} {y + TEMPLATE_HEADER_MM + piece.heightMm} v {ear - piece.heightMm} a {ear} {ear} 0 0 1 {2 * ear} 0 v {piece.heightMm - ear} z" />
 		{/each}
 	</svg>
 {/snippet}
@@ -673,14 +668,13 @@
 								{#each PAGE_COUNTS as n (n)}
 									{@const width = widths.get(n)}
 									<ToggleGroupItem value={String(n)} disabled={width == null} data-testid="download-size-{n}">
-										{@render pageIcon(n, printedOf(n))}
+										<span class="size-icon">{#if width != null}{@render pageIcon(width)}{/if}</span>
 										<span class="size-name">{t(SIZE_NAMES[n], lang)}</span>
 										<span class="size-cm">{width == null ? '–' : inCm(width)}</span>
-										<span class="size-count">{t('sizePerPage', lang, { n: printedOf(n) })}</span>
 									</ToggleGroupItem>
 								{/each}
 								<ToggleGroupItem value="own" data-testid="download-size-own">
-									<span class="size-dots" aria-hidden="true">…</span>
+									<span class="size-icon size-dots" aria-hidden="true">…</span>
 									<span class="size-name">{t('sizeOwn', lang)}</span>
 									<span class="size-cm">{typedWidth ? inCm(widthMm) : 'mm'}</span>
 								</ToggleGroupItem>
@@ -824,11 +818,6 @@
 						</div>
 						<p class="hint">{t('laserFormatHint', lang)}</p>
 					</div>
-				{:else if !several}
-					<label class="checkbox">
-						<input type="checkbox" data-testid="download-fill" bind:checked={fill} />
-						<span>{t('pdfFillPage', lang)}</span>
-					</label>
 				{/if}
 			</div>
 
@@ -1056,31 +1045,34 @@
 		cursor: not-allowed;
 	}
 
-	.page-icon,
-	.size-dots {
+	/* The page stands on one line, upright or on its side. */
+	.size-icon {
 		flex: none;
+		display: flex;
+		align-items: flex-end;
+		height: 42px;
 		margin-bottom: 6px;
 	}
 
-	/* The turned page stands on the line the upright ones do. */
-	.page-icon[height='30'] {
-		margin-top: 12px;
+	.page-icon {
+		display: block;
+		overflow: visible;
 	}
 
 	.size-dots {
-		height: 42px;
-		line-height: 30px;
+		align-items: center;
 		font-size: 26px;
 	}
 
 	.page {
 		fill: var(--white);
 		stroke: var(--sage-dark);
-		stroke-width: 1.2;
+		stroke-width: 1.2px;
+		vector-effect: non-scaling-stroke;
 	}
 
 	.ear {
-		fill: var(--sage);
+		fill: var(--sage-dark);
 	}
 
 	.size-name {

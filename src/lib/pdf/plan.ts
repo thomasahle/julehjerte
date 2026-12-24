@@ -228,7 +228,7 @@ function planUpright(
 	return { sheet, pages, fits: true };
 }
 
-/** The dialog's sizes, as templates to a page: Stor, Mellem and Lille. */
+/** The dialog's sizes, Stor, Mellem and Lille: the widest templates of which so many would go on a page (each prints once). */
 export const PAGE_COUNTS = [2, 4, 9] as const;
 export type PageCount = (typeof PAGE_COUNTS)[number];
 
@@ -256,11 +256,6 @@ export function widthForCount(designs: readonly HeartDesign[], sheet: SheetSize,
 	for (let width = maxMm; width >= minMm; width--)
 		if (pageRoom({ widthMm: (widthMm * width) / 100, heightMm: (heightMm * width) / 100 }, sheet) >= count) return width;
 	return null;
-}
-
-/** How many whole sets of a heart's templates fill one page; at least one. */
-export function heartsPerPage(design: HeartDesign, sheet: SheetSize, widthMm: number): number {
-	return Math.max(1, Math.floor(pageRoom(largestTemplate([design], widthMm), sheet) / printedTemplates(design, widthMm).length));
 }
 
 /**
