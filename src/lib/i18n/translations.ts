@@ -766,10 +766,7 @@ export const translations = {
     editorFitView: 'Tilpas visning',
     editorFitViewHint: 'Nulstiller zoom og placering, så hele hjertet er synligt igen.',
 
-    // Mal (paint mode): the mode switch, the mask, the tools and Find snit
-    paintModeDraw: 'Tegn',
-    paintModePaint: 'Mal',
-    paintModeSwitch: 'Skift mellem Tegn og Mal',
+    // Mal (paint mode): the mask, the tools and Find snit
     paintPageTitle: 'Mal et hjerte',
     paintNeedsHeart: 'Find snit først',
     /** {size} = sidelængden af masken i mm, når det vævede kvadrat regnes som 100 mm */
@@ -2076,10 +2073,7 @@ export const translations = {
     editorFitView: 'Fit to view',
     editorFitViewHint: 'Resets the zoom and position so the whole heart is visible again.',
 
-    // Mal (paint mode): the mode switch, the mask, the tools and Find snit
-    paintModeDraw: 'Draw',
-    paintModePaint: 'Paint',
-    paintModeSwitch: 'Switch between Draw and Paint',
+    // Mal (paint mode): the mask, the tools and Find snit
     paintPageTitle: 'Paint a heart',
     paintNeedsHeart: 'Find the cuts first',
     /** {size} = the mask's side in mm, the woven square taken as 100 mm */

@@ -5,22 +5,19 @@
     site   (default) logo · Skabeloner / Design / Sådan gør du / Om · paper colours ·
            EN pill · GitHub pill, collapsing to a 44px burger with a drop-down
            menu under 900px, where the paper colours are a row of their own.
-    editor logo at the left and the page's own buttons (passed as
-           children) beside it; at the right, apart from them, what belongs
-           to the whole site: the paper colours and the EN pill —
-           no nav links, no GitHub, no back link: the logo leads home, and
-           the browser's own back button works. The design tools have no
-           colour controls of their own, so the bar keeps the paper colours
-           (Tegn and Mal only from 900px, where there is room beside the
-           Tegn / Mal switch).
+    editor logo at the left, the page's own buttons (passed as children) in
+           the middle, and at the right what belongs to the whole site: the
+           paper colours and the EN pill — no nav links, no GitHub, no back
+           link: the logo leads home, and the browser's own back button
+           works. The design tools have no colour controls of their own, so
+           the bar keeps the paper colours (beside buttons only from 700px,
+           where there is room).
 
   Every page mounts this component, so keep the prop names stable:
     lang      the page language
     active    which nav link is current: 'templates' | 'design' | 'howto' | 'about'
     variant   'site' | 'editor'
-    mode      editor variant: which of the editor's two modes this page is, and
-              with it the Tegn / Mal switch in the middle of the bar
-    children  the page's own buttons, beside the logo
+    children  the page's own buttons, in the middle of the bar
 -->
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
@@ -29,7 +26,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { t, type Language } from '$lib/i18n';
 	import { href as routeHref, otherLanguageUrl } from '$lib/i18n/routes';
-	import { ImageIcon, MenuIcon, CloseIcon, PencilIcon } from '$lib/components/icons';
+	import { MenuIcon, CloseIcon } from '$lib/components/icons';
 	import GitHubLink from '$lib/components/GitHubLink.svelte';
 	import ColorControls from '$lib/components/ColorControls.svelte';
 	import { categoryTitle, MY_HEARTS_CATEGORY_ID } from '$lib/data/categories';
@@ -40,25 +37,12 @@
 	/** The front page's gallery section (Gallery.svelte), in both languages. */
 	const GALLERY_ANCHOR = 'skabeloner';
 
-	/**
-	 * Which of the editor's two modes the page is (docs/redesign/PAINT.md §1), and
-	 * what a plain click on the other one does instead of following its link, for
-	 * a page that carries something over (Tegn takes its heart to Mal). A click
-	 * that opens a new tab follows the link as it is.
-	 */
-	type EditorMode = { current: 'draw' | 'paint'; switchTo?: () => void };
-
 	interface Props {
 		lang: Language;
 		active?: NavSection;
 		variant?: 'site' | 'editor';
 		/** Override for tools whose current inputs live in a shallow URL hash. */
 		languageUrl?: string;
-		/**
-		 * Editor variant only: renders the Tegn / Mal switch in the middle of the
-		 * bar. Absent on every other page, which has no second mode to switch to.
-		 */
-		mode?: EditorMode;
 		/**
 		 * The <header> element, for a page that has to measure it. Bind to it
 		 * rather than reaching in with a selector: the markup inside is ours to
@@ -73,7 +57,6 @@
 		active = undefined,
 		variant = 'site',
 		languageUrl = undefined,
-		mode = undefined,
 		ref = $bindable(null),
 		children
 	}: Props = $props();
@@ -112,12 +95,6 @@
 		)
 	);
 
-	// The two modes, in the order the switch shows them.
-	let modes = $derived([
-		{ id: 'draw' as const, href: routeHref('editor', lang), label: t('paintModeDraw', lang), icon: PencilIcon },
-		{ id: 'paint' as const, href: routeHref('paint', lang), label: t('paintModePaint', lang), icon: ImageIcon }
-	]);
-
 	// The active section's link is `page` only on the page it points at (the
 	// front page for "Skabeloner"); on a page inside the section, such as a
 	// heart's, it is `true`: the visitor is in that section, not on that page.
@@ -131,14 +108,6 @@
 		countMyHearts();
 		menuOpen = false;
 	});
-
-
-	function switchMode(e: MouseEvent, id: EditorMode['current']): void {
-		if (!mode?.switchTo || id === mode.current || e.defaultPrevented || e.button !== 0 ||
-			e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-		e.preventDefault();
-		mode.switchTo();
-	}
 
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key !== 'Escape' || !menuOpen) return;
@@ -171,31 +140,10 @@
 	{/if}
 	<div class="nav-start">
 		<a class="nav-logo" href={homeHref}>{t('siteWordmark', lang)}</a>
-		{#if children}
-			<div class="page-actions">{@render children()}</div>
-		{/if}
 	</div>
 
-	{#if mode}
-		<!-- The middle cell of the editor bar. It is a nav rather than a group of
-		     buttons because switching mode is ordinary navigation: each mode is a
-		     page with its own URL, and the state that survives the move lives in
-		     the editor session, not in either page. -->
-		<nav class="mode-switch" aria-label={t('paintModeSwitch', lang)}>
-			{#each modes as item (item.id)}
-				<a
-					class="mode-link"
-					class:active={mode.current === item.id}
-					href={item.href}
-					aria-current={mode.current === item.id ? 'page' : undefined}
-					title={item.label}
-					onclick={(e) => switchMode(e, item.id)}
-				>
-					<item.icon size={16} />
-					<span>{item.label}</span>
-				</a>
-			{/each}
-		</nav>
+	{#if children}
+		<div class="page-actions">{@render children()}</div>
 	{/if}
 
 	{#if variant === 'site'}
@@ -346,13 +294,11 @@
 		color: var(--green);
 	}
 
-	/* The page's own buttons, a step away from the wordmark. */
+	/* The page's own buttons, in the middle of the bar. */
 	.page-actions {
 		display: flex;
-		flex: none;
 		align-items: center;
 		gap: 10px;
-		margin-left: 8px;
 	}
 
 	.nav-links {
@@ -383,38 +329,6 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-	}
-
-	/* Tegn / Mal, centred in the bar: the two halves either side of it are the
-	   wordmark with the page's own buttons and the site's controls, and neither is a
-	   fixed width, so the switch is centred by the grid rather than by margins. */
-	.mode-switch {
-		display: inline-flex;
-		border: 1.5px solid var(--line);
-		border-radius: 10px;
-		overflow: hidden;
-		background: var(--white);
-	}
-
-	.mode-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 8px 14px;
-		text-decoration: none;
-		color: var(--green);
-		font-size: 14px;
-		font-weight: 600;
-		line-height: 1;
-	}
-
-	.mode-link:hover {
-		background: var(--cream2);
-	}
-
-	.mode-link.active {
-		background: var(--green);
-		color: var(--white);
 	}
 
 	.nav-burger {
@@ -490,20 +404,15 @@
 		padding: 10px 24px;
 	}
 
-	/* With a mode switch the bar is three cells, so the switch sits in the middle
-	   of the window and not in the middle of whatever is left over. */
-	.editor:has(.mode-switch) {
+	/* Three cells, so the page's buttons sit in the middle of the window and not
+	   in the middle of whatever is left over. */
+	.editor:has(.page-actions) {
 		display: grid;
 		grid-template-columns: 1fr auto 1fr;
 	}
 
-	.editor:has(.mode-switch) .nav-actions {
+	.editor:has(.page-actions) .nav-actions {
 		justify-content: flex-end;
-	}
-
-	/* Its buttons keep their width: where the bar is narrow the switch moves over instead. */
-	.editor:has(.mode-switch) .nav-start {
-		min-width: max-content;
 	}
 
 	.editor .nav-logo {
@@ -527,14 +436,6 @@
 		.nav:not(.editor) .pill,
 		.nav-actions :global(.nav-github),
 		.nav:not(.editor) .nav-actions :global(.colors-bar) {
-			display: none;
-		}
-
-		/* Tegn and Mal: below 900px their tools, the language pill and the
-		   Tegn / Mal switch fill the bar, and the paper colours would push the
-		   switch over the wordmark (and crush it on a phone). The designer's bar
-		   has neither switch nor tools, and keeps them. */
-		.editor:has(.mode-switch) .nav-actions :global(.colors-bar) {
 			display: none;
 		}
 
@@ -582,33 +483,27 @@
 		}
 	}
 
-	/* The editor's bar carries the page's two buttons, the Tegn / Mal switch and
-	   the language pill, and none of them can go: below 700px that is more than
-	   fits next to the wordmark. The site variant keeps its wordmark; it only has a burger beside it. */
+	/* Below 700px the paper colours do not fit beside a tool's buttons. The
+	   designer's bar has no buttons, and keeps them. */
 	@media (max-width: 699px) {
-		.editor .nav-logo {
+		.editor:has(.page-actions) {
+			gap: 10px;
+		}
+
+		.editor:has(.page-actions) .nav-actions :global(.colors-bar) {
 			display: none;
-		}
-
-		.page-actions {
-			margin-left: 0;
-		}
-
-		.editor:has(.mode-switch) {
-			gap: 12px;
 		}
 	}
 
-	/* Phones: the switch keeps its icons, and its words go on the title: there is
-	   no room for them beside the page's buttons. */
+	/* Phones: the space there is goes evenly between the three. */
 	@media (max-width: 599px) {
-		.mode-link {
-			padding: 8px 12px;
+		.editor:has(.page-actions) {
+			grid-template-columns: repeat(3, max-content);
+			justify-content: space-between;
 		}
 
-		.mode-link span {
-			display: none;
+		.editor .nav-logo {
+			font-size: 19px;
 		}
-
 	}
 </style>

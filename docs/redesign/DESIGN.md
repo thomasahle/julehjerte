@@ -618,8 +618,8 @@ changes at every cut), shared cuts and why they cannot be seen, three hearts tha
 woven, how many shared cuts the smallest heart's pictures need, and last why the fewest is hard to find.
 
 **Færdig** (2026-12-24; was "Videre til skabelonen") stands in the top bar and in the Handlinger box, one word that fits
-a phone too. In the bar a page's own buttons stand beside the logo; the paper colours and the language, which belong to the
-whole site, stand alone at the right. Eight places on the canvas were drawn first and turned down. "Start forfra" is as quiet as the rows beside it, since it clears the drawing.
+a phone too. In the bar a page's own buttons stand in the middle (where the Tegn / Mal switch was until that day); the paper
+colours and the language, which belong to the whole site, stand alone at the right. Eight places on the canvas were drawn first and turned down. "Start forfra" is as quiet as the rows beside it, since it clears the drawing.
 
 The hint above the canvas follows what is chosen (`canvasHint`, 2026-10-22: one fixed line of three instructions
 and a first-visit tip saying the same were read once and passed over): with nothing chosen, how to choose and

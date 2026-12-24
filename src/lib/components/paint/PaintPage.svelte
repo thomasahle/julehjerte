@@ -961,7 +961,7 @@
 </svelte:head>
 
 <div class="paint" bind:this={pageEl}>
-	<PageHeader bind:ref={headerEl} {lang} variant="editor" mode={{ current: 'paint' }}>
+	<PageHeader bind:ref={headerEl} {lang} variant="editor">
 		<button
 			type="button"
 			class="btn btn-sm btn-ghost btn-icon icon-button"

@@ -31,11 +31,10 @@ Everything else in docs/redesign/DESIGN.md still applies (tokens, `.btn`, floati
   with `lang`. Prerendered like every page; the engine is never touched at build or SSR time.
 - `?import` on either route opens the import dialog at once (owner, 2026-10-24): /design's "Fra et billede" card
   links there (`paintImportHref`). The page drops the parameter from the address as it opens the dialog.
-- `PageHeader` (variant `editor`) gains an optional `mode` prop: `{ current: 'draw' | 'paint' }`. When given it
-  renders a segmented switch in the middle of the bar (grid `1fr auto 1fr`): "Tegn" with the pencil icon and "Mal"
-  with the image icon (en: Draw / Paint), links to the two routes, `aria-current` on the active one. Both editor pages
-  pass it. On phones (< 600px) the switch shows icons only.
-- Switching mode is plain client-side navigation. State survives it because it lives in a module store (§3), not
+- The bar had a Tegn / Mal switch in its middle until 2026-12-24, when the owner took it out: it crowded the page's own
+  buttons, which stand there now. The ways between the two are "Mal på hjertet" (Tegn, under Avanceret), "Åbn i Tegn"
+  (Mal, once cuts are found), and /design, which links to both.
+- Going from one to the other is plain client-side navigation. State survives it because it lives in a module store (§3), not
   in page components.
 - Top-bar actions in Mal: Hjælp, Hent PDF, Gem, EN pill — the same buttons as Tegn. Hent PDF and Gem act on
   the session's current heart (the last Find snit result, or the heart the visitor came from). While there is no
@@ -351,7 +350,6 @@ Tegn additions:
   mask (§4) and navigates to the paint route without asking: the mask it replaces is put on Mal's undo history,
   so Fortryd there brings it back. The header's Mal tab does the same (2026-10-26), except that a heart still as
   Find snit found it leaves Mal as it was.
-- The top-bar mode switch (§1).
 
 ## 3. State: the editor session
 
@@ -637,8 +635,7 @@ these rows (Family A, see the Symmetri-ikoner artifact) is a separate task and m
 
 ## 7. i18n
 
-All strings in `src/lib/i18n/translations.ts`, both languages, key prefix `paint` (e.g. `paintModeDraw` "Tegn" /
-"Draw", `paintModePaint` "Mal" / "Paint", `paintImportImage`, `paintClear`, `paintTools`, `paintPen`,
+All strings in `src/lib/i18n/translations.ts`, both languages, key prefix `paint` (e.g. `paintImportImage`, `paintClear`, `paintTools`, `paintPen`,
 `paintFill`, `paintLine`, `paintRect`, `paintBrush`, `paintBrushRadius`, `paintsWith`, `paintsWithXor`, `paintFindCuts`,
 `paintFindCutsHint`, `paintAdvanced`, `paintSearching`, `paintStage*`, `paintCancel`, `paintFound`,
 `paintFoundSummary` with `{left}`, `{right}`, `{clearance}`, `{mismatch}`, `paintOpenInDraw`, `paintBackToMask`,

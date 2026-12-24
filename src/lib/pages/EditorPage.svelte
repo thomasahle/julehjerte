@@ -469,7 +469,7 @@
    * keeps them out of the draw page's bundle. A visitor who never presses the
    * button never downloads them.
    */
-  async function openInPaint(keepFound = false): Promise<void> {
+  async function openInPaint(): Promise<void> {
     const [{ rasterizeDesign }, { detectSymmetry: detectMaskSymmetry }, { session, setMaskFromDraw }, { MASK_SIZE, maskMismatch }] =
       await Promise.all([
         import('$lib/paint/rasterize'),
@@ -480,10 +480,9 @@
     const design = createHeartDesign();
     // With where between the cells each cut runs, so Mal draws the cuts as curves.
     const mask = rasterizeDesign(design, MASK_SIZE, { levels: true });
-    // With `keepFound`, a heart that is still the one Find snit found weaves the
-    // same picture: Mal opens as it was left, on that heart and the drawing it
+    // A heart that is still the one Find snit found weaves the same picture: Mal opens as it was left, on that heart and the drawing it
     // was found for, rather than on the heart's own picture.
-    if (keepFound && session.result &&
+    if (session.result &&
         maskMismatch(rasterizeDesign(session.result.design, mask.size).data, mask.data) === 0) {
       await goto(href('paint', lang));
       return;
@@ -515,14 +514,13 @@
     showStatus('load', 'error', t('paintOpenFailed', lang));
   }
 
-  // "Mal på hjertet" and the header's Mal tab: this heart over to Mal without a
-  // question, since Fortryd in Mal brings back what was painted there. The tab
-  // keeps the found heart (see openInPaint): a heart still as Find snit found it
-  // leaves Mal as it was.
-  function paintOnHeart(keepFound = false): void {
+  // "Mal på hjertet": this heart over to Mal without a question, since Fortryd in
+  // Mal brings back what was painted there. A heart still as Find snit found it
+  // leaves Mal as it was (see openInPaint).
+  function paintOnHeart(): void {
     if (paintBusy) return;
     paintBusy = true;
-    openInPaint(keepFound)
+    openInPaint()
       .catch(reportPaintError)
       .finally(() => {
         paintBusy = false;
@@ -794,7 +792,7 @@
       <button
         type="button"
         class="btn btn-ghost action"
-        onclick={() => paintOnHeart()}
+        onclick={paintOnHeart}
         disabled={paintBusy}
         aria-busy={paintBusy}
       >
@@ -826,11 +824,9 @@
 <!-- The name and author the heart carries are shown nowhere here (they are written on the heart's own
      page); the attributes say them to the page's tests. -->
 <div class="editor" bind:this={editorEl} data-heart-name={heartName} data-heart-author={authorName}>
-  <!-- variant="editor" is the logo bar; the site nav links and the
-       EN/GitHub pills belong on content pages, not in the full-screen tool. The
-       `mode` switch is the other half of PAINT.md §2's ask of Tegn: with the
-       paint route landed, the header carries the way back and forth. -->
-  <PageHeader bind:ref={headerEl} {lang} variant="editor" mode={{ current: 'draw', switchTo: () => paintOnHeart(true) }}>
+  <!-- variant="editor" is the logo bar; the site nav links and the GitHub pill
+       belong on content pages, not in the full-screen tool. -->
+  <PageHeader bind:ref={headerEl} {lang} variant="editor">
     <button
       type="button"
       class="btn btn-sm btn-ghost btn-icon icon-button"
