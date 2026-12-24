@@ -374,9 +374,37 @@
 		}
 	}
 
+	/* On a phone the whole hero is lower, so that the first row of templates is in sight under it. */
 	@media (max-width: 599px) {
+		.hero-inner {
+			gap: 14px;
+			padding-bottom: 8px;
+		}
+
+		.hero-hearts-m {
+			height: 176px;
+		}
+
+		.hero-hearts-m :global(.slot) {
+			scale: 0.76;
+			transform-origin: 50% 0;
+		}
+
 		.hero-text h1 {
-			font-size: 36px;
+			font-size: 34px;
+		}
+
+		.hero-btns {
+			gap: 8px;
+		}
+
+		.hero-btns .btn {
+			padding-inline: clamp(9px, 3.6vw, 14px);
+			white-space: nowrap;
+		}
+
+		.hero-btns .btn :global(svg) {
+			display: none;
 		}
 
 		.hero-tree-m {
@@ -384,7 +412,7 @@
 			left: 0;
 			bottom: -1px;
 			width: 100%;
-			height: 230px;
+			height: 150px;
 		}
 	}
 </style>

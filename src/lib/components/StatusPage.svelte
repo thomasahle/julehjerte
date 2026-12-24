@@ -7,6 +7,8 @@
   and read the same. The number is decoration; the heading is the page's h1.
 -->
 <script lang="ts">
+  import type { Language } from '$lib/i18n';
+
   interface Link {
     href: string;
     label: string;
@@ -14,25 +16,47 @@
 
   interface Props {
     status: number;
+    lang: Language;
     title: string;
     text: string;
     /** The first is the primary button, the rest ghost buttons beside it. */
     links: Link[];
   }
 
-  let { status, title, text, links }: Props = $props();
+  let { status, lang, title, text, links }: Props = $props();
 </script>
+
+{#snippet number()}
+  <p class="error-code" aria-hidden="true">{status}</p>
+{/snippet}
+
+{#snippet words()}
+  <h1 class="error-message">{title}</h1>
+  <p class="error-description">{text}</p>
+  <div class="error-links">
+    {#each links as link, i (link.href)}
+      <a href={link.href} class={['btn', i === 0 ? 'btn-primary' : 'btn-ghost']}>{link.label}</a>
+    {/each}
+  </div>
+{/snippet}
 
 <main class="error-page" id="main-content" tabindex="-1">
   <div class="error-content">
-    <p class="error-code" aria-hidden="true">{status}</p>
-    <h1 class="error-message">{title}</h1>
-    <p class="error-description">{text}</p>
-    <div class="error-links">
-      {#each links as link, i (link.href)}
-        <a href={link.href} class={['btn', i === 0 ? 'btn-primary' : 'btn-ghost']}>{link.label}</a>
-      {/each}
-    </div>
+    {#if status === 404}
+      <!-- "404" as a woven heart; the number itself where that cannot be fetched. -->
+      {#await import('./NotFoundHeart.svelte')}
+        <div class="heart-room"></div>
+        {@render words()}
+      {:then { default: NotFoundHeart }}
+        <NotFoundHeart {lang}>{@render words()}</NotFoundHeart>
+      {:catch}
+        {@render number()}
+        {@render words()}
+      {/await}
+    {:else}
+      {@render number()}
+      {@render words()}
+    {/if}
   </div>
 </main>
 
@@ -48,7 +72,12 @@
 
   .error-content {
     text-align: center;
-    max-width: 400px;
+    max-width: 480px;
+  }
+
+  /* As high as the heart and its ribbon, so the words do not move when it comes. */
+  .heart-room {
+    height: 298px;
   }
 
   .error-code {
@@ -76,5 +105,6 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
+    margin-bottom: 12px;
   }
 </style>

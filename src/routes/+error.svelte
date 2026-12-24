@@ -46,6 +46,7 @@
 
 <StatusPage
   {status}
+  {lang}
   title={message}
   text={description}
   links={[{ href: routeHref('home', lang), label: t('errorBackHome', lang) }]}

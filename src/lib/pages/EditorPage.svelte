@@ -764,7 +764,6 @@
 
 {#snippet heartPanels()}
   <section class="editor-panel">
-    <h2 class="panel-title">{t('actions', lang)}</h2>
     {#if statusMessage}
       <div class={`status-message ${statusMessage.kind}`} role="alert">
         <span class="status-text">{statusMessage.text}</span>
@@ -779,10 +778,6 @@
       </div>
     {/if}
     <div class="action-buttons">
-      <button type="button" class="btn btn-primary action" onclick={() => save(true)}>
-        {actionLabel}
-        <ArrowRightIcon size={16} />
-      </button>
       <button type="button" class="advanced" aria-expanded={advancedOpen} onclick={() => (advancedOpen = !advancedOpen)}>
         <span class="marker" class:open={advancedOpen} aria-hidden="true">▸</span>{t('editorAdvanced', lang)}
       </button>
@@ -823,6 +818,15 @@
   </section>
 {/snippet}
 
+<!-- The one way on, floating over the canvas (the user's wish, 2026-12-24: neither in the bar nor in the panel). -->
+{#snippet onward()}
+  <button type="button" class="btn btn-primary onward" onclick={() => save(true)}>
+    {actionLabel}
+    <ArrowRightIcon size={18} />
+    {#if unsaved}<span class="unsaved-dot" aria-hidden="true"></span>{/if}
+  </button>
+{/snippet}
+
 <!-- The name and author the heart carries are shown nowhere here (they are written on the heart's own
      page); the attributes say them to the page's tests. -->
 <div class="editor" bind:this={editorEl} data-heart-name={heartName} data-heart-author={authorName}>
@@ -841,18 +845,6 @@
       aria-label={t('helpOpenAriaLabel', lang)}
     >
       <HelpIcon size={20} />
-    </button>
-    <button
-      type="button"
-      class="btn btn-sm btn-primary top-action"
-      onclick={() => save(true)}
-      title={actionLabel}
-      aria-label={actionLabel}
-    >
-      <span class="top-action-label">{actionLabel}</span>
-      <span class="top-action-short">{t('onToTemplateShort', lang)}</span>
-      <ArrowRightIcon size={18} />
-      {#if unsaved}<span class="unsaved-dot" aria-hidden="true"></span>{/if}
     </button>
   </PageHeader>
 
@@ -875,6 +867,7 @@
         initialPattern={currentPattern}
         initialEscherTab={urlEscher}
         panelExtra={isNarrow ? undefined : heartPanels}
+        canvasAction={onward}
         notice={pendingDraft ? draftNotice : undefined}
       />
     {/key}
@@ -1025,40 +1018,19 @@
     }
   }
 
-  /* Top bar (docs/redesign/DESIGN.md §7): Help, and the one action. They
-     are .btn-sm / .btn-icon; only the help button's white fill (it sits on the
+  /* Top bar (docs/redesign/DESIGN.md §7): Help, which
+     is .btn-sm / .btn-icon; only its button's white fill (it sits on the
      header's own background, not on the page) is left to say here. */
   .icon-button {
     flex: none;
     background: var(--white);
   }
 
-  /* Phones: the two actions become icon buttons so the bar still fits next to
-     the back link and the wordmark. Their names live on aria-label/title. */
-  @media (max-width: 599px) {
-    .top-action {
-      padding: 0 10px;
-      gap: 4px;
-    }
-
-    .top-action-label {
-      display: none;
-    }
-
-    .top-action .top-action-short {
-      display: inline;
-    }
-  }
-
-  /* A phone's bar has room for one word: an arrow alone was read as "download" (user test, December 2026). */
-  .top-action-short {
-    display: none;
-  }
-
   /* "Gem" while the heart holds work that is not in "Mine hjerter" yet: a red dot
-     on the button's corner, ringed in white against the bar. */
-  .top-action {
+     on the button's corner, ringed in white against the canvas. */
+  .onward {
     position: relative;
+    box-shadow: var(--shadow-panel);
   }
 
   .unsaved-dot {

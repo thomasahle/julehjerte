@@ -14,7 +14,7 @@
 </button>
 
 <style>
-	/* A full row of the panel; "Start forfra" is the filled one of them. */
+	/* A full row of the panel. */
 	.centre {
 		display: flex;
 		align-items: center;

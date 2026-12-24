@@ -183,6 +183,9 @@ dots (`#stars > use:nth-child(-n+2)`, `#snowflakes > circle:nth-child(-n+5)`, He
 phone band keep them. From 1400, where the text is in the middle, it is stars 2 and 5 and dots 5 to 8.
 
 ### Hero (< 900px)
+
+On a phone (< 600px, since 2026-12-24) the hero is lower, so that the first row of templates is in sight under it:
+hearts at 76 %, the two buttons side by side, no scroll hint, and three fifths of the landscape band.
 Stacked and centred (padding `0 24px 22px`): a hearts block (width 100%, max 420, height 250) with three
 hearts — jul at left 4% (size 96, ribbon 130), stjerne at right 4% (90, 96), classic-3x3 centred (170, 40) —
 randomised the same way; a starry-sky overlay SVG (viewBox 0 0 420 300, `xMidYMin meet`, absolute top, height
@@ -612,6 +615,10 @@ green) at the right. Right panel 340px: Symmetri (three rows, "Hver kurve", "Kur
 Handlinger. A **"Skjul panel"** control collapses the panel so the canvas fills the width; a slim tab at the
 right edge ("Vis panel") brings it back; remember the choice in localStorage. Add a "Snap til modsat side"
 checkbox and a one-line hint above the canvas. The mobile editor keeps its existing stacked panels.
+
+**Videre til skabelonen** floats over the canvas (2026-12-24, the user's wish: neither in the top bar nor in the
+panel): bottom right beside the panel, on a phone fixed at the foot of the window (`canvasAction`). "Start forfra"
+is as quiet as the rows beside it, since it clears the drawing.
 
 The hint above the canvas follows what is chosen (`canvasHint`, 2026-10-22: one fixed line of three instructions
 and a first-visit tip saying the same were read once and passed over): with nothing chosen, how to choose and

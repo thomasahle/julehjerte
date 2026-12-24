@@ -1311,6 +1311,8 @@ export const translations = {
     errorNotFoundHint: 'Siden findes ikke – prøv et af hjerterne på forsiden.',
     errorGeneric: 'Der opstod en fejl',
     errorBackHome: 'Tilbage til forsiden',
+    notFoundTemplate: 'Flet dit eget 404-hjerte',
+    notFoundOthers: 'Eller et af disse',
 
     // Used on more than one page
     cancel: 'Annuller'
@@ -2604,6 +2606,8 @@ export const translations = {
     errorNotFoundHint: 'That page does not exist — try one of the hearts on the front page.',
     errorGeneric: 'An error occurred',
     errorBackHome: 'Back to home',
+    notFoundTemplate: 'Weave your own 404 heart',
+    notFoundOthers: 'Or one of these',
 
     // Used on more than one page
     cancel: 'Cancel'

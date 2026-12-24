@@ -10,7 +10,7 @@
 </button>
 
 <style>
-	/* A full row of the panel; "Start forfra" is the filled one of them. */
+	/* A full row of the panel, as quiet as the others: it clears the drawing. */
 	.restart {
 		display: flex;
 		align-items: center;
@@ -19,10 +19,10 @@
 		width: 100%;
 		min-height: 40px;
 		padding: 6px 10px;
-		border: 1.5px solid var(--green);
+		border: 1.5px solid var(--line);
 		border-radius: 8px;
-		background: var(--green);
-		color: var(--white);
+		background: var(--white);
+		color: var(--green);
 		font: inherit;
 		font-size: 14px;
 		font-weight: 600;

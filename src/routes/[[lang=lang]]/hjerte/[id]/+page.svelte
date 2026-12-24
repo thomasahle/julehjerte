@@ -469,6 +469,7 @@
   {#if notFound}
   <StatusPage
     status={404}
+    {lang}
     title={t("heartNotFound", lang)}
     text={t("heartNotFoundHint", lang)}
     links={[

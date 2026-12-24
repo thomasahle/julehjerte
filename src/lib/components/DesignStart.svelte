@@ -50,7 +50,7 @@
 		<div>
 			<p class="eyebrow">{t('generatorStartEyebrow', lang)}</p>
 			<h1>{t('generatorStart', lang)}</h1>
-			<p class="lede">{t('generatorIntro', lang)}<br />{t('generatorIntroMore', lang)}</p>
+			<p class="lede">{t('generatorIntro', lang)} <br />{t('generatorIntroMore', lang)}</p>
 		</div>
 		<div class="intro-art" aria-hidden="true">
 			{@render heart('introTree')}{@render heart('introStar')}{@render heart('introHeart')}

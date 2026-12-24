@@ -112,6 +112,8 @@
 			 * the same snippet itself, under the canvas, and passes nothing here.
 			 */
 			panelExtra?: Snippet;
+			/** The page's one main action, floating over the canvas: beside the panel, or on a phone at the foot of the window. */
+			canvasAction?: Snippet;
 			/**
 			 * One more notice for the stack above the heart, over the ones this
 			 * component raises itself. The editor route uses it for the "continue
@@ -151,6 +153,7 @@
 			initialWeaveParity = 0,
 			fullPage = false,
 			panelExtra,
+			canvasAction,
 			notice,
 			initialPattern = undefined,
 			initialEscherTab = false,
@@ -3222,6 +3225,7 @@
 					</p>
 				{/if}
 				<p class="canvas-strips">{stripsLabel}</p>
+				{#if canvasAction}<div class="canvas-action">{@render canvasAction()}</div>{/if}
 				<div class="canvas-notices">
 					{#if dragStop}
 						<div class="canvas-notice info drag-stop" role="status">{tr(DRAG_STOP_TEXT[dragStop])}</div>
@@ -3544,6 +3548,14 @@
 			color: var(--muted);
 		}
 
+		/* On a phone the page scrolls under it. */
+		.canvas-action {
+			position: fixed;
+			right: 16px;
+			bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+			z-index: 40;
+		}
+
 		/* Short notices above the heart (strip-count hint, intersection warning, first-visit tip). */
 		.canvas-notices {
 			position: absolute;
@@ -3747,6 +3759,13 @@
 
 			.paper-heart.fullPage .canvas-selection {
 				right: var(--editor-panel-inset);
+			}
+
+			.paper-heart.fullPage .canvas-action {
+				position: absolute;
+				right: var(--editor-panel-inset);
+				bottom: 24px;
+				z-index: 22;
 			}
 
 			.paper-heart.fullPage .canvas-notices {
