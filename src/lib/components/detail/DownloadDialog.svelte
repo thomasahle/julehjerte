@@ -594,12 +594,17 @@
 	{@const inset = 0.6 / k}
 	{@const w = widthMm - 2 * inset}
 	{@const h = heightMm - 2 * inset}
+	<!-- Centred on the sheet; the file itself starts in the top left corner. -->
+	{@const first = places[0] ?? { x: 0, y: 0 }}
+	{@const last = places.at(-1) ?? first}
+	{@const dx = (page.widthMm - widthMm - first.x - last.x) / 2 + inset}
+	{@const dy = (page.heightMm - heightMm - first.y - last.y) / 2 + inset}
 	{@const ear = w / 2}
 	<svg class="page-icon" width={page.widthMm * k} height={page.heightMm * k} viewBox="0 0 {page.widthMm} {page.heightMm}" aria-hidden="true">
 		<rect width={page.widthMm} height={page.heightMm} rx="6" class="page" />
 		{#each places as place, i (i)}
-			{@const x = place.x + inset}
-			{@const y = place.y + inset}
+			{@const x = place.x + dx}
+			{@const y = place.y + dy}
 			{#if mode === 'laser'}
 				<rect class="ear" class:held={i < heldPieces} {x} {y} width={w} height={h} rx={ear} />
 			{:else}
