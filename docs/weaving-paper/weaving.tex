@@ -30,7 +30,7 @@
 \setlength{\emergencystretch}{1.5em}
 \title{Which pictures can a woven heart show?}
 \author{Thomas Dybdahl Ahle}
-\date{November 2026}
+\date{December 2026}
 
 \begin{document}
 \maketitle
@@ -46,9 +46,11 @@ woven, and this is decided in linear time. The
 proof is elementary: one sheet is cut almost arbitrarily, and the other is
 repaired with two local moves. The stretches where the two cuts run together
 are invisible in the finished heart, and they are what a designer pays
-with. We show that $\Omega(n^2)$ of them are sometimes needed, that deciding
-whether a picture needs none at all is NP-complete, and we list the
-smallest pictures by the number they need.
+with. We show that $\Omega(n^2)$ of them are sometimes needed. Deciding
+whether a picture needs none at all is NP-complete, even for hearts with one
+cut in each sheet, and it is NP-hard to tell pictures that need none from
+pictures that need $n^{1-\varepsilon}$. We also count the smallest pictures
+by the number they need.
 \end{abstract}
 
 \section{Hearts, cuts and pictures}
@@ -60,9 +62,12 @@ The woven part is a square, and it is all we look at. Classic hearts have
 straight cuts and show a checkerboard. Curved cuts give stars, animals and
 letters, and the question of which pictures can be made at all is an old one
 among the people who design them. Mogensen \cite{mogensen} describes the
-model we use, and observes the device that makes most pictures possible:
-where a cut of one sheet lies exactly on a cut of the other, the weave shows
-nothing.
+model we use, and the device that makes most pictures possible: where a cut
+of one sheet lies exactly on a cut of the other, two changes of colour cancel
+and the weave shows nothing. His recipe is to draw the picture's boundary,
+add such invisible lines, and share the boundary out between the two sheets.
+He lists the rules that the finished drawing must obey. We ask for which
+pictures the recipe can succeed, and how many invisible lines it takes.
 
 \paragraph{The model.}
 Let $Q$ be a closed square with sides $T$, $R$, $B$, $L$ (top, right,
@@ -175,13 +180,27 @@ is the one exception (Figure~\ref{fig:model}c). All four conditions are
 checked in one pass over $\Gamma$, so weavability is decided in time linear
 in the size of $\Gamma$.
 
-A picture that fails (ii) has a point where three or more black regions
-meet. Moving them apart slightly repairs it. A picture that fails (iii) can
-be repaired by letting one more piece of its boundary run out to a side.
-In this sense the theorem says that every picture is weavable after a small
-change, which is what designers have found in practice.
+Designers have found in practice that every picture can be woven after a
+small change. The theorem makes this precise.
 
-\begin{proof}[Proof of necessity]
+\begin{corollary}\label{cor:near}
+For every picture $M$ and every $\varepsilon>0$ there is a weavable picture
+that differs from $M$ only within distance $\varepsilon$ of finitely many
+points.
+\end{corollary}
+\begin{proof}
+Around each vertex in $\intr Q$ that is not a touching, and each point of
+$\bd Q$ where (i) fails, take a small disc out of $M$. Now (i) and (ii) hold,
+and the colour changes at each point of $\Gamma\cap\bd Q$. Going once around
+$\bd Q$ it changes an even number of times, so $t_T-t_B$ and $t_L-t_R$ are
+both even or both odd. If they are odd, change the colour of a small triangle
+at the corner between $T$ and $L$; this adds one to $t_T$ and one to $t_L$.
+Changing the colour of a small half disc on a side adds two to that side's
+count. With such half discs we make $t_T=t_B\ge1$ and $t_L=t_R\ge1$, and
+(iv) is void.
+\end{proof}
+
+\begin{proof}[Proof of necessity in Theorem~\ref{thm:main}]
 Let $M$ be the picture of a weave. Only arcs of $\A$ reach $T$ and $B$; they
 are disjoint and proper, and arcs of $\B$ stay away from $T\cup B$. So near
 a point of $T$ or $B$ the visible cuts are one arc end or nothing, and that
@@ -521,10 +540,16 @@ Lemma~\ref{lem:done}, $M$ is weavable. \qed
 Designers also let two cuts end together in a corner of the square. If
 ends of arcs are allowed at corners, with at most one arc of each family at
 each, the criterion changes only there: at most two pieces of $\Gamma$ may
-end at a corner, and the counts in (iii) are taken after deciding, in one
-of at most two ways per corner, which families end there. This follows from
-Theorem~\ref{thm:main} by moving every corner end a little way along a
-side, weaving, and moving it back.
+end at a corner, and the counts in (iii) are taken after deciding which
+families end there. If two pieces end at the corner, both families do. If one
+does, it belongs to either family. If none does, then either no arc ends
+there, or one of each family does and the two leave the corner together along
+a hidden cut, which adds one to the counts of both sides. The first two cases
+follow from Theorem~\ref{thm:main} by moving every corner end a little way
+along a side, weaving, and moving it back. In the last case one first changes
+the colour of a small triangle at the corner; if no band is ever sent into
+that triangle, a single hidden cut ends on its edge, and it can be shrunk
+back into the corner.
 \end{remark}
 
 \begin{remark}[Proof by picture]
@@ -542,8 +567,9 @@ are cut in both sheets, and so vanish from the picture.
 Hidden cuts cost the weaver: each is a place where two strips must be
 threaded through each other exactly, and thin paper tears there. Let
 $h^*(M)$ be the least number of hidden cuts in a weave with picture $M$.
-The proof above uses a number of them that is polynomial in the size of
-$\Gamma$ but far from least. Two counting arguments bound $h^*$ from below.
+The proof above is not meant to be economical: each repair may have to cross
+the hidden cuts left by the earlier ones, and we do not bound their number.
+Two counting arguments bound $h^*$ from below.
 
 \begin{lemma}[Meetings]\label{lem:meet}
 A weave whose picture has $t$ touchings has at least $kl-t$ hidden cuts.
@@ -572,6 +598,121 @@ hidden cuts with one end on $S$. It does so an even, positive number of
 times. Each hidden cut lies on one arc of $\A$; sum over these arcs.
 \end{proof}
 
+\begin{corollary}[Faces with holes]\label{cor:faces}
+For a face $U$ of $\Gamma\cup\bd Q$ let $c(U)$ be the number of components of
+$\bd U$. Then
+\[
+  h^*(M)\;\ge\sum_{U:\,c(U)\ge2} c(U) .
+\]
+In particular, if $p\ge1$ components of $\Gamma$ do not meet $\bd Q$, then
+$h^*(M)\ge p+1$.
+\end{corollary}
+\begin{proof}
+Let $c(U)\ge2$. One component of $\bd U$ is the outer one; the others bound
+holes and do not meet $\bd Q$. For a nonempty set of holes, let $S$ be the
+part of $\Gamma$ on their boundaries and inside them. A hidden cut lies in one
+face, so one with exactly one end on $S$ lies in $U$, and by
+Lemma~\ref{lem:island} there are at least two. Taking one hole, or all of
+them, we see that every component of $\bd U$, the outer one included, is
+joined to the others by at least two hidden cuts in $U$. Each hidden cut
+joins two components, so $U$ contains at least $c(U)$ of them, and different faces contain different ones. For the
+last claim, each of the $p$ components bounds a hole of exactly one face, so
+the sum is $p$ plus the number of faces with holes.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.35,line cap=round,line join=round]
+\begin{scope}
+\fill[paper!75] (1.5,1.5) rectangle (3,3) (0,0) rectangle (1.5,1.5) (.4,1.9) rectangle (1,2.6);
+\draw[gray] (0,0) rectangle (3,3);
+\draw[cutA,very thick] (1.5,3)--(1.5,2.25) (1,2.25)--(1,2.6)--(.4,2.6)--(.4,1.9)--(.7,1.9) (.7,1.5)--(1.5,1.5)--(1.5,0);
+\draw[cutB,very thick] (0,1.5)--(.7,1.5) (.7,1.9)--(1,1.9)--(1,2.25) (1.5,2.25)--(1.5,1.5)--(3,1.5);
+\draw[hid,very thick,densely dashed] (1,2.25)--(1.5,2.25) (.7,1.9)--(.7,1.5);
+\node[font=\small] at (1.5,-.3) {(a)};
+\end{scope}
+\begin{scope}[xshift=4.6cm]
+\fill[paper!75] (0.6,3) rectangle (1.2,2.4);
+\fill[paper!75] (1.8,3) rectangle (2.4,2.4);
+\fill[paper!75] (0,2.4) rectangle (0.6,1.8);
+\fill[paper!75] (1.2,2.4) rectangle (1.8,1.8);
+\fill[paper!75] (2.4,2.4) rectangle (3,1.8);
+\fill[paper!75] (0.6,1.8) rectangle (1.2,1.2);
+\fill[paper!75] (1.8,1.8) rectangle (2.4,1.2);
+\fill[paper!75] (0,1.2) rectangle (0.6,0.6);
+\fill[paper!75] (1.2,1.2) rectangle (1.8,0.6);
+\fill[paper!75] (2.4,1.2) rectangle (3,0.6);
+\fill[paper!75] (0.6,0.6) rectangle (1.2,0);
+\fill[paper!75] (1.8,0.6) rectangle (2.4,0);
+\fill[white] (0.6,2.57)--(0.77,2.4)--(0.6,2.23)--(0.43,2.4)--cycle;
+\fill[paper!75] (1.2,2.57)--(1.37,2.4)--(1.2,2.23)--(1.03,2.4)--cycle;
+\fill[paper!75] (1.8,2.57)--(1.97,2.4)--(1.8,2.23)--(1.63,2.4)--cycle;
+\fill[white] (2.4,2.57)--(2.57,2.4)--(2.4,2.23)--(2.23,2.4)--cycle;
+\fill[paper!75] (0.6,1.97)--(0.77,1.8)--(0.6,1.63)--(0.43,1.8)--cycle;
+\fill[white] (1.2,1.97)--(1.37,1.8)--(1.2,1.63)--(1.03,1.8)--cycle;
+\fill[paper!75] (1.8,1.97)--(1.97,1.8)--(1.8,1.63)--(1.63,1.8)--cycle;
+\fill[paper!75] (2.4,1.97)--(2.57,1.8)--(2.4,1.63)--(2.23,1.8)--cycle;
+\fill[paper!75] (0.6,1.37)--(0.77,1.2)--(0.6,1.03)--(0.43,1.2)--cycle;
+\fill[paper!75] (1.2,1.37)--(1.37,1.2)--(1.2,1.03)--(1.03,1.2)--cycle;
+\fill[paper!75] (1.8,1.37)--(1.97,1.2)--(1.8,1.03)--(1.63,1.2)--cycle;
+\fill[paper!75] (2.4,1.37)--(2.57,1.2)--(2.4,1.03)--(2.23,1.2)--cycle;
+\fill[white] (0.6,0.77)--(0.77,0.6)--(0.6,0.43)--(0.43,0.6)--cycle;
+\fill[paper!75] (1.2,0.77)--(1.37,0.6)--(1.2,0.43)--(1.03,0.6)--cycle;
+\fill[paper!75] (1.8,0.77)--(1.97,0.6)--(1.8,0.43)--(1.63,0.6)--cycle;
+\fill[white] (2.4,0.77)--(2.57,0.6)--(2.4,0.43)--(2.23,0.6)--cycle;
+\draw[gray] (0,0) rectangle (3,3);
+\draw[cutA,thick] (0.6,2.57)--(0.685,2.485) (0.6,2.23)--(0.515,2.315) (1.2,2.57)--(1.285,2.485)
+  (1.2,2.23)--(1.115,2.315) (1.8,2.57)--(1.715,2.485) (1.8,2.23)--(1.885,2.315)
+  (2.4,2.57)--(2.315,2.485) (2.4,2.23)--(2.485,2.315) (0.6,1.97)--(0.685,1.885)
+  (0.6,1.63)--(0.515,1.715) (1.2,1.97)--(1.285,1.885) (1.2,1.63)--(1.115,1.715)
+  (1.8,1.97)--(1.885,1.885) (1.8,1.63)--(1.715,1.715) (2.4,1.97)--(2.315,1.885)
+  (2.4,1.63)--(2.485,1.715) (0.6,1.37)--(0.515,1.285) (0.6,1.03)--(0.685,1.115)
+  (1.2,1.37)--(1.285,1.285) (1.2,1.03)--(1.115,1.115) (1.8,1.37)--(1.715,1.285)
+  (1.8,1.03)--(1.885,1.115) (2.4,1.37)--(2.485,1.285) (2.4,1.03)--(2.315,1.115)
+  (0.6,0.77)--(0.515,0.685) (0.6,0.43)--(0.685,0.515) (1.2,0.77)--(1.115,0.685)
+  (1.2,0.43)--(1.285,0.515) (1.8,0.77)--(1.885,0.685) (1.8,0.43)--(1.715,0.515)
+  (2.4,0.77)--(2.485,0.685) (2.4,0.43)--(2.315,0.515) (0.6,3)--(0.6,2.57)
+  (0.6,2.23)--(0.6,1.97) (0.6,1.63)--(0.6,1.37) (0.6,1.03)--(0.6,0.77)
+  (0.6,0.43)--(0.6,0) (1.2,3)--(1.2,2.57) (1.2,2.23)--(1.2,1.97)
+  (1.2,1.63)--(1.2,1.37) (1.2,1.03)--(1.2,0.77) (1.2,0.43)--(1.2,0)
+  (1.8,3)--(1.8,2.57) (1.8,2.23)--(1.8,1.97) (1.8,1.63)--(1.8,1.37)
+  (1.8,1.03)--(1.8,0.77) (1.8,0.43)--(1.8,0) (2.4,3)--(2.4,2.57)
+  (2.4,2.23)--(2.4,1.97) (2.4,1.63)--(2.4,1.37) (2.4,1.03)--(2.4,0.77)
+  (2.4,0.43)--(2.4,0);
+\draw[cutB,thick] (0.77,2.4)--(0.685,2.485) (0.43,2.4)--(0.515,2.315) (1.37,2.4)--(1.285,2.485)
+  (1.03,2.4)--(1.115,2.315) (1.63,2.4)--(1.715,2.485) (1.97,2.4)--(1.885,2.315)
+  (2.23,2.4)--(2.315,2.485) (2.57,2.4)--(2.485,2.315) (0.77,1.8)--(0.685,1.885)
+  (0.43,1.8)--(0.515,1.715) (1.37,1.8)--(1.285,1.885) (1.03,1.8)--(1.115,1.715)
+  (1.97,1.8)--(1.885,1.885) (1.63,1.8)--(1.715,1.715) (2.23,1.8)--(2.315,1.885)
+  (2.57,1.8)--(2.485,1.715) (0.43,1.2)--(0.515,1.285) (0.77,1.2)--(0.685,1.115)
+  (1.37,1.2)--(1.285,1.285) (1.03,1.2)--(1.115,1.115) (1.63,1.2)--(1.715,1.285)
+  (1.97,1.2)--(1.885,1.115) (2.57,1.2)--(2.485,1.285) (2.23,1.2)--(2.315,1.115)
+  (0.43,0.6)--(0.515,0.685) (0.77,0.6)--(0.685,0.515) (1.03,0.6)--(1.115,0.685)
+  (1.37,0.6)--(1.285,0.515) (1.97,0.6)--(1.885,0.685) (1.63,0.6)--(1.715,0.515)
+  (2.57,0.6)--(2.485,0.685) (2.23,0.6)--(2.315,0.515) (0,0.6)--(0.43,0.6)
+  (0.77,0.6)--(1.03,0.6) (1.37,0.6)--(1.63,0.6) (1.97,0.6)--(2.23,0.6)
+  (2.57,0.6)--(3,0.6) (0,1.2)--(0.43,1.2) (0.77,1.2)--(1.03,1.2)
+  (1.37,1.2)--(1.63,1.2) (1.97,1.2)--(2.23,1.2) (2.57,1.2)--(3,1.2)
+  (0,1.8)--(0.43,1.8) (0.77,1.8)--(1.03,1.8) (1.37,1.8)--(1.63,1.8)
+  (1.97,1.8)--(2.23,1.8) (2.57,1.8)--(3,1.8) (0,2.4)--(0.43,2.4)
+  (0.77,2.4)--(1.03,2.4) (1.37,2.4)--(1.63,2.4) (1.97,2.4)--(2.23,2.4)
+  (2.57,2.4)--(3,2.4);
+\draw[hid,thick,densely dashed] (0.685,2.485)--(0.515,2.315) (1.285,2.485)--(1.115,2.315) (1.715,2.485)--(1.885,2.315)
+  (2.315,2.485)--(2.485,2.315) (0.685,1.885)--(0.515,1.715) (1.285,1.885)--(1.115,1.715)
+  (1.885,1.885)--(1.715,1.715) (2.315,1.885)--(2.485,1.715) (0.515,1.285)--(0.685,1.115)
+  (1.285,1.285)--(1.115,1.115) (1.715,1.285)--(1.885,1.115) (2.485,1.285)--(2.315,1.115)
+  (0.515,0.685)--(0.685,0.515) (1.115,0.685)--(1.285,0.515) (1.885,0.685)--(1.715,0.515)
+  (2.485,0.685)--(2.315,0.515);
+\node[font=\small] at (1.5,-.3) {(b)};
+\end{scope}
+\end{tikzpicture}
+\caption{Two weaves with the fewest hidden cuts. Blue: in $\A$ only; orange:
+in $\B$ only; dashed green: hidden. (a) An island beside a cross needs two.
+Both cuts go around the island, one on each side. (b) The comb $C_2$ as a
+smoothing of the $4\times4$ grid, with 16 hidden cuts.}
+\label{fig:least}
+\end{figure}
+
 \paragraph{Grids.}
 The bound of Lemma~\ref{lem:meet} is attained exactly by the pictures
 obtained from a grid. Take $k$ vertical and $l$ horizontal lines. At each
@@ -597,24 +738,41 @@ points that were hidden cuts.
 
 \begin{corollary}[Combs]\label{cor:comb}
 Let $C_m$ be a square in the middle of $Q$ with $m$ arms reaching each
-side. Its boundary has $O(m)$ vertices and corners, $k=l=2m$ and no
-touchings, so every weave of $C_m$ has at least $4m^2$ hidden cuts. The
-number of hidden cuts needed is therefore not linear in the size of the
-picture.
+side. Then $h^*(C_m)=4m^2$, although the boundary of $C_m$ has only $O(m)$
+vertices and corners.
 \end{corollary}
+\begin{proof}
+Here $k=l=2m$ and there are no touchings, so Lemma~\ref{lem:meet} gives
+$h^*\ge4m^2$. For the other direction we smooth the $2m\times2m$ grid to a
+comb. Colour the $(2m+1)^2$ faces of the grid like a checkerboard with white
+corners. Then $m$ black faces lie on each side of $Q$. Two white and two
+black faces meet at each crossing, and a smoothing joins either the white
+pair or the black pair there. Let $W$ be the graph of white faces, with an
+edge for each crossing, and let $W'$ be $W$ with all white faces on $\bd Q$
+merged into one vertex. $W'$ is connected, and the graph of black faces is its
+plane dual. Choose a spanning tree of $W'$, join the white pair at its
+crossings, and join the black pair at all others. The edges outside a spanning
+tree form a spanning tree of the dual, so the black faces become one disc,
+which reaches each side $m$ times. Each white piece is a tree of faces with
+exactly one face on $\bd Q$, so it is a disc too, and there are no closed
+curves. Up to a homeomorphism as in Proposition~\ref{prop:grid}, this picture
+is $C_m$ (Figure~\ref{fig:least}b).
+\end{proof}
 
-In fact $h^*(C_m)=4m^2$: a suitable smoothing of the $2m\times2m$ grid is
-the comb \cite{note}. In the other direction, a more careful construction
-than the one of Section~2 weaves every picture satisfying
-Theorem~\ref{thm:main} with $O(n^2)$ hidden cuts, where $n$ is the size of
-$\Gamma$ \cite{note}; by the combs this is the right order.
+In the other direction, a different and longer construction weaves every
+picture satisfying Theorem~\ref{thm:main} with $O(n^2)$ hidden cuts, where
+$n$ is the number of vertices and edges of $\Gamma$ \cite{note}. By the combs
+this is the right order.
 
 \section{No hidden cuts at all is hard}
 
 \begin{theorem}\label{thm:hard}
 It is NP-complete to decide whether a picture can be woven without hidden
-cuts. Hence computing $h^*$ is NP-hard.
+cuts, even if $k=l=1$.
 \end{theorem}
+
+So computing $h^*$ is NP-hard. Theorem~\ref{thm:gap} below says more: $h^*$
+cannot even be approximated.
 
 Without hidden cuts the two families simply share out the boundary:
 $\A\cup\B=\Gamma$, each edge of $\Gamma$ lies in one of them, and both pass
@@ -633,14 +791,22 @@ less an edge). Call the result $Y$ and the new edge at $000$ $e'$. Every
 Hamilton cycle of $Y$ must enter and leave the diamond, so it uses $e'$.
 Let $X=Y-001$, with terminals $000$, $011$, $101$, the neighbours of
 $001$. A Hamilton path of $X$ between two terminals closes through $001$ to
-a Hamilton cycle of $Y$, so it uses $e'$; and each pair of terminals is
-joined by such a path, as one checks by hand. Now replace a vertex $v$ of
+a Hamilton cycle of $Y$, so it uses $e'$. Each pair of terminals is joined by
+such a path: writing $D$ for a Hamilton path of the diamond between its two
+vertices of degree $2$,
+\begin{gather*}
+000,\,D,\,100,\,101,\,111,\,110,\,010,\,011;\qquad
+000,\,D,\,100,\,110,\,010,\,011,\,111,\,101;\\
+011,\,010,\,000,\,D,\,100,\,110,\,111,\,101 .
+\end{gather*}
+Now replace a vertex $v$ of
 a plane cubic graph $H$ by $X$, attaching the terminals to the neighbours
 of $v$ in the right cyclic order. The result $H'$ is plane and cubic. A
 Hamilton cycle of $H'$ crosses the three edges at $X$ exactly twice, so it
 restricts to a Hamilton path of $X$ and contracts to a Hamilton cycle of
 $H$; conversely every Hamilton cycle of $H$ expands. So $H'$ has a
-Hamilton cycle through $e'$ if and only if $H$ is Hamiltonian.
+Hamilton cycle through $e'$ if and only if $H$ is Hamiltonian. Moreover,
+every Hamilton cycle of $H'$ uses $e'$.
 \end{proof}
 
 \begin{figure}[ht]
@@ -727,15 +893,68 @@ For each edge $zw$ of $N$, give the two sides of $\Delta_z$ at its midpoint
 to one family and the two sides of $\Delta_w$ there to the other; the third
 side of each triangle goes to the family that did not get the other two.
 Each family then follows $C$ through every triangle and passes every
-midpoint once, so each is a single closed curve. Cut at infinity, they are
-an arc from $T$ to $B$ and an arc from $L$ to $R$ that share out $\Gamma$.
+midpoint once, so each is a single closed curve.
+
+It remains to see that the two cross at the midpoint of $e$; if they only
+touched there, they would join $T$ to $L$ or to $R$. Here we use that the
+choice is free on each edge of $N$. Follow $C$ in one direction. Inside each
+triangle one family runs to the left of the other, and changing the choice at
+an edge $zw$ of $N$ exchanges left and right in $\Delta_z$ and in $\Delta_w$
+and nowhere else. The families cross at the midpoint of $e=xy$ exactly when the
+one on the left in $\Delta_x$ is on the right in $\Delta_y$. Since $e\in C$, the
+vertices $x$ and $y$ lie on different edges of $N$, so we can choose this. Cut
+at infinity, the two curves are then an arc from $T$ to $B$ and an arc from
+$L$ to $R$ that share out $\Gamma$.
 \end{proof}
 
 Lemmas~\ref{lem:edge} and~\ref{lem:claim} prove Theorem~\ref{thm:hard}.
-Lemma~\ref{lem:claim} is a form of Kotzig's theorem that a cubic graph is
-Hamiltonian exactly when its line graph splits into two Hamilton cycles.
-The contrast with Theorem~\ref{thm:main} is the point: whether a picture
-can be woven is easy, and whether it can be woven \emph{simply} is hard.
+Lemma~\ref{lem:claim} is a form of Kotzig's theorem \cite{kotzig} that a
+cubic graph is Hamiltonian exactly when its line graph splits into two
+Hamilton cycles. The contrast with Theorem~\ref{thm:main} is the point:
+whether a picture can be woven is easy, and whether it can be woven
+\emph{simply} is hard.
+
+\paragraph{No approximation either.}
+Since $h^*=0$ is hard to recognize, no polynomial algorithm approximates $h^*$
+within any factor, unless P${}={}$NP. By repeating the picture we also rule
+out a small additive error.
+
+\begin{theorem}\label{thm:gap}
+For every $\varepsilon>0$ it is NP-hard to tell pictures with $h^*=0$ from
+pictures with $h^*\ge n^{1-\varepsilon}$, where $n$ is the size of $\Gamma$,
+even if $k=l=1$.
+\end{theorem}
+\begin{proof}
+Let $H$ be a plane cubic graph, and let $H'$ and $e'$ be as in
+Lemma~\ref{lem:edge}. Let $q$ be odd, and place $q$ copies of $M(H',e')$ in
+small squares along the diagonal of $Q$ from the corner between $T$ and $L$
+to the corner between $B$ and $R$. The four ends of each copy lie on the sides
+of its square. Join the end on the right side of each square to the end on the
+top side of the next, and the end on the bottom side to the end on the left
+side of the next. Let the first copy's top and left ends run to $T$ and $L$, and
+the last copy's bottom and right ends to $B$ and $R$. These curves do not
+cross, and the colours fit, so this is a picture $M_q$ with $k=l=1$ and size
+$n=O(q|H|)$.
+
+If $H$ is Hamiltonian, each copy can be woven without hidden cuts, by one arc
+joining its top to its bottom and one joining its left to its right. Along the
+chain, the arc that leaves one copy at the bottom enters the next at the left,
+and the other way around. Since $q$ is odd, the arc that starts at $T$ ends at
+$B$ and the one that starts at $L$ ends at $R$. So $h^*(M_q)=0$.
+
+If $H$ is not Hamiltonian, we claim that in every weave each copy has a switch
+on its part of $\Gamma$. Suppose that one has none. Then each family follows
+$\Gamma$ throughout the copy, in paths that begin and end at the four ends, and
+both families pass every touching. So each family has exactly one path there,
+which goes through all the touchings. Joining the two ends of each path at the
+midpoint of $e'$, we get two closed curves through all midpoints that share out
+the sides of the triangles. The first half of the proof of
+Lemma~\ref{lem:claim} now gives a Hamilton cycle of $H'$, whether the curves
+cross at the midpoint of $e'$, touch, or turn back there. Hence $H$ is
+Hamiltonian, a contradiction. A hidden cut has two switches, so
+$h^*(M_q)\ge q/2$. With $q$ a large enough power of $|H|$, made odd, this is at
+least $n^{1-\varepsilon}$.
+\end{proof}
 
 \section{The smallest pictures}
 
@@ -743,15 +962,18 @@ Although $h^*$ is hard in general, it can be computed for the pictures
 people weave. A weave is determined, up to homeomorphism, by the order of
 the switches along each edge of $\Gamma$, the family of each piece between
 them, and the pairing of the switches by hidden cuts inside each
-face, together with the side on which each hidden cut passes the holes of
-its face. A
+face, together with the way the hidden cuts separate the holes of
+their face. A
 weave with $h$ hidden cuts has at most $2h$ switches, so a search over
 these data with at most $2(h-1)$ switches per edge that finds nothing
 proves that $h$ hidden cuts are needed. Such a search, with the two lemmas
 of Section~3 as lower bounds, settles the pictures of
-Table~\ref{tab:small} and almost all the designs on \url{https://juleflet.dk},
-where the designers' own hearts turn out to use the fewest hidden cuts
-possible \cite{note}.
+Table~\ref{tab:small}. It was also run on the 64 hearts that were on
+\url{https://juleflet.dk} in October 2026. It settled 62 of them, and in each
+of these the designer had used the fewest hidden cuts possible; 38 of the 64
+need none \cite{note}. These minima, and the counts in
+Table~\ref{tab:classes}, rest on computer search. The lower bounds in
+Table~\ref{tab:small} do not.
 
 \begin{table}[ht]
 \centering
@@ -762,43 +984,70 @@ Picture & $k$ & $l$ & touchings & $h^*$ & no fewer, by\\
 Cross (two cuts crossing) & 1 & 1 & 1 & 0 & \\
 $3\times3$ checkerboard & 2 & 2 & 4 & 0 & \\
 Diagonal band & 1 & 1 & 0 & 1 & Lemma~\ref{lem:meet}\\
-Island beside a cross & 1 & 1 & 1 & 2 & Lemma~\ref{lem:island}\\
+Island beside a cross & 1 & 1 & 1 & 2 & Corollary~\ref{cor:faces}\\
 Plus sign & 2 & 2 & 0 & 4 & Lemma~\ref{lem:meet}\\
-Necklace with a pearl & 1 & 1 & 4 & 4 & Lemma~\ref{lem:island}, twice\\
-Four islands & 1 & 1 & 1 & 5 & Lemma~\ref{lem:island}, for every set of islands\\
-Rings inside rings (three) & 1 & 1 & 8 & 6 & Lemma~\ref{lem:island}, three times\\
+Necklace with a pearl & 1 & 1 & 4 & 4 & Corollary~\ref{cor:faces}: $2+2$\\
+Four islands & 1 & 1 & 1 & 5 & Corollary~\ref{cor:faces}\\
+Rings inside rings (three) & 1 & 1 & 8 & 6 & Corollary~\ref{cor:faces}: $2+2+2$\\
 \bottomrule
 \end{tabular}
 \caption{The least number of hidden cuts for some small pictures
 \cite{note}. A boundary that fails to cross where the grid would cross
-costs one hidden cut for each crossing left out; a single island costs
-two, and several islands can share.}
+costs one hidden cut for each crossing left out. A single island costs two;
+$p$ islands in one face can share, and cost $p+1$.}
 \label{tab:small}
 \end{table}
 
-For $k=l=1$ the table can be read as the start of a list. With no hidden
-cut the two cuts cross or touch at every meeting, and the pictures are the
-cross and its relatives in which the two curves touch several times. With
-one hidden cut and no touching, Proposition~\ref{prop:grid} gives exactly
-the two diagonal bands. With two hidden cuts the first island appears. Four
-islands need only five, not eight: one pair of hidden cuts can string
-several islands together.
+For $k=l=1$, a heart with two strips in each sheet, the pictures can be
+listed. We count them up to deformation and the symmetries of the square, and
+measure their size by the number of touchings plus the number of components of
+$\Gamma$ that do not meet $\bd Q$. Table~\ref{tab:classes} gives the least
+number of hidden cuts for all 264 of size at most three. The only picture of
+size $0$ is the diagonal band, which needs one hidden cut by
+Proposition~\ref{prop:grid}. The cross has size $1$ and needs none.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}crrrrrrrrr@{}}
+\toprule
+ & \multicolumn{8}{c}{$h^*$} & \\
+\cmidrule(lr){2-9}
+Size & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & Pictures\\
+\midrule
+0 &   & 1  &    &    &    &    &    &   & 1\\
+1 & 1 & 1  & 2  & 1  &    &    &    &   & 5\\
+2 & 1 & 4  & 9  & 10 & 6  & 2  &    &   & 32\\
+3 & 2 & 14 & 43 & 62 & 56 & 34 & 13 & 2 & 226\\
+\midrule
+All & 4 & 20 & 54 & 73 & 62 & 36 & 13 & 2 & 264\\
+\bottomrule
+\end{tabular}
+\caption{The pictures with $k=l=1$ and size at most three, by the least number
+of hidden cuts \cite{note}.}
+\label{tab:classes}
+\end{table}
 
 \paragraph{Open questions.}
 Is $h^*=kl-t$ decidable in polynomial time? Proposition~\ref{prop:grid}
 turns it into a question about smoothings of a grid, which a transfer
-matrix answers in time exponential only in $\min(k,l)$. And how well can
-$h^*$ be approximated?
+matrix answers in time exponential only in $\min(k,l)$ when $t=0$. And how
+large can $h^*$ be when $k$ and $l$ are bounded? The combs need many cuts in
+each sheet, and for $k=l=1$ we know no picture that needs more than a linear
+number of hidden cuts.
 
 \begin{thebibliography}{9}
 \bibitem{mogensen}
-T.~Mogensen, \emph{Braided Christmas Hearts}, 2021.
+T.~Mogensen, \emph{Braided Christmas Hearts}, 2021, Section~4.
 \url{https://hjemmesider.diku.dk/~torbenm/hearts.pdf}
 \bibitem{gjt}
 M.~R.~Garey, D.~S.~Johnson and R.~E.~Tarjan, The planar Hamiltonian circuit
 problem is NP-complete, \emph{SIAM J.\ Comput.}\ 5 (1976), 704--714.
+\bibitem{kotzig}
+A.~Kotzig, Hamilton graphs and Hamilton circuits, in \emph{Theory of Graphs
+and its Applications (Proc.\ Sympos.\ Smolenice 1963)}, Nakl.\ \v{C}SAV,
+Praha, 1964, 63--82.
 \bibitem{note}
 T.~D.~Ahle, \emph{Alternating-weave representability: a local criterion},
-working note with computations, October 2026.
+unpublished working note with computations, October 2026.
 \end{thebibliography}
 \end{document}
