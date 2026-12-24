@@ -230,7 +230,7 @@ Choose the route that fits what you can reach:
 
 **You control the person's own browser** (a browser extension, or a browser they are watching). Import
 the SVG in the editor as in section 5 (the heart takes its name from the file's `<title>`), and press the
-red **On to the template** button (Videre til skabelonen; on a phone the header's reads **Next**, Videre), in the header or the Actions box. It
+red **Done** button (Færdig) in the header. It
 saves the heart and opens its own page at `/hjerte/heart-…/`; the message "… is saved in My hearts"
 confirms it, and the heart appears on the front page under **My hearts** (Mine hjerter). On that page
 **Edit name and description** (Ret navn og beskrivelse) changes its name, author and description. To
@@ -270,7 +270,7 @@ compressed one) after `https://juleflet.dk/editor/?edit=true#design=` opens the 
 instead. Test your link in a browser before sending it if you can.
 
 **Or send the SVG file** and tell them: open juleflet.dk/editor/, press Avanceret and then Importér SVG,
-choose the file, press Videre til skabelonen.
+choose the file, press Færdig.
 
 Do not write to the browser's storage yourself. The stored form is versioned and the site's own Save
 button is the supported way in.
