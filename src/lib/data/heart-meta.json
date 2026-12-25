@@ -112,7 +112,10 @@
       "sharedTemplate": false
     },
     "photo": null,
-    "film": null
+    "film": {
+      "v": "a8dad72cbc",
+      "bytes": 409130
+    }
   },
   "sun": {
     "name": "Sol",
