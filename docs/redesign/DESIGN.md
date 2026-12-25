@@ -806,7 +806,7 @@ agent tester dragged where it had put nodes on a cut not yet chosen and moved th
 owner wanted the cuts to move it again.) However the pattern is moved, sized or turned, the heart is a window onto an endless tiling: it cuts every
 line whose whole cut keeps 0.15 of the way to the next line (and twice the paper's clearance) from the edge, so
 narrow tiles make more strips one way than the other (6 × 3, say), and a 3 × 3 pattern moved off a whole line
-makes a 4 × 3 or 4 × 4 heart; the strip count says so. The size buttons set a tile to the size of a cell of the
+makes a 4 × 3 or 4 × 4 heart. The size buttons set a tile to the size of a cell of the
 n × n grid, stretched and turned as it was. An end of a cut where the edge cuts a curve is drawn white and
 slides along the edge, reshaping the curve. A heart drawn in the tab keeps its tile
 (`HeartDesign.pattern`, plain numbers) wherever the heart goes — the draft, "Mine hjerter", a shared link, an
@@ -851,13 +851,13 @@ panning or zooming with the heart. A 40% sheet of `--sky` over it leaves the dra
 the heart stays the subject; washing the scene rather than fading the drawing keeps the drawing's snow and the
 strip under it the same colour, so the bottom edge has no seam. This is the editor page's one inlined copy of
 the landscape, so the page must not grow a second. Below 900px the wash goes opaque and the canvas keeps the
-sky alone: the short box there hid the drawing behind the floating panels and left a torn strip of firs. All
-three lines of canvas chrome — hint, selection chip, strip count — carry the same white pill, the strip count
-included, because its corner is where the drawing's darkest firs are.
+sky alone: the short box there hid the drawing behind the floating panels and left a torn strip of firs. Both
+lines of canvas chrome — hint and selection chip — carry the same white pill. (A strip count stood bottom left
+until 2026-12-25; the user took it out, as it did nothing.)
 
 The rail's and the panel's widths survive as two insets (`--editor-rail-inset`, `--editor-panel-inset`; the
 panel's drops to 60px while it is collapsed) with exactly two jobs: they place the canvas chrome (hint,
-selection chip, strip count, notices), and they size the **fit band** — an unpainted box, `.canvas-fit-band`,
+selection chip, notices), and they size the **fit band** — an unpainted box, `.canvas-fit-band`,
 16px in from the top and bottom and inset by the two widths, which is what the default zoom and "Tilpas
 visning" target. So the heart at rest is whole and clear of both, and collapsing the panel widens the band and
 re-centres it. The band is measured, not assumed: it is a real element next to the SVG, watched by the same

@@ -94,7 +94,7 @@
 	import { EditorView, type ViewBoxRect } from '$lib/editor/view.svelte';
 	import { DEFAULT_COLORS, type HeartColors } from '$lib/stores/colors';
 	import { subscribeWorkColors, workColors } from '$lib/stores/workColors';
-	import { stripsLabel as formatStrips, t as translate, type Language, type TranslationKey } from '$lib/i18n';
+	import { t as translate, type Language, type TranslationKey } from '$lib/i18n';
 
 		interface Props {
 			lang?: Language;
@@ -2769,8 +2769,7 @@
 	});
 
 	// Canvas chrome (DESIGN.md §7): what a chosen point of the Escher tab's tile does, top right (a plain
-	// point's kind is the pressed button in the tool rail and is not said twice), and the strip count,
-	// bottom left. `stripsCount` is the shared '{n} striber' key; the grid fills in '3 × 3'.
+	// point's kind is the pressed button in the tool rail and is not said twice).
 	let selectedPatternNode = $derived(selectedAnchors.length === 1 ? patternNodes?.get(selectedAnchors[0]!) : undefined);
 	let selectedPointLabel = $derived(
 		selectedPatternNode === 'frame'
@@ -2783,7 +2782,6 @@
 				? tr('patternEdgeSlide')
 				: null
 	);
-	let stripsLabel = $derived(formatStrips(gridSize, lang));
 
 	/**
 	 * The line above the heart: what can be done with what is chosen, in the tab it is chosen in
@@ -3202,7 +3200,7 @@
 			</div>
 
 				<!-- Canvas chrome (DESIGN.md §7): the line that says what can be done with what is
-				     chosen (`canvasHint`), what is selected and the strip count. Desktop only — the
+				     chosen (`canvasHint`) and what is selected. Desktop only — the
 				     mobile editor keeps its stacked panels, and the same line comes as a tip there. -->
 				{#if canvasHint}<p class="canvas-hint">{tr(canvasHint)}</p>{/if}
 				{#if selectedPointLabel}
@@ -3210,7 +3208,6 @@
 						<span class="canvas-selection-dot" class:black={!!selectedPatternNode && selectedPatternNode !== 'slide'} aria-hidden="true"></span>{selectedPointLabel}
 					</p>
 				{/if}
-				<p class="canvas-strips">{stripsLabel}</p>
 				<div class="canvas-notices">
 					{#if dragStop}
 						<div class="canvas-notice info drag-stop" role="status">{tr(DRAG_STOP_TEXT[dragStop])}</div>
@@ -3386,7 +3383,7 @@
 		}
 
 		/* The drawing surface. Everything that floats over the heart (hint, selection,
-		   strip count, notices) lives inside it, so it is anchored to the canvas and not
+		   notices) lives inside it, so it is anchored to the canvas and not
 		   to the rail and the panel that float above it. */
 		.canvas-box {
 			position: relative;
@@ -3449,10 +3446,9 @@
 		}
 
 		/* Canvas chrome — DESIGN.md §7. Desktop only: below 900px the editor keeps the
-		   stacked panels it has always had, so these three lines stay hidden there. */
+		   stacked panels it has always had, so these two lines stay hidden there. */
 		.canvas-hint,
-		.canvas-selection,
-		.canvas-strips {
+		.canvas-selection {
 			display: none;
 			margin: 0;
 			position: absolute;
@@ -3463,12 +3459,10 @@
 			user-select: none;
 		}
 
-		/* All three sit on the canvas, which is a picture and not a flat colour, so
-		   all three carry the same pill. The strip count especially: its corner is
-		   where the landscape's darkest firs are, and --muted on those is unreadable. */
+		/* Both sit on the canvas, which is a picture and not a flat colour, so both
+		   carry the same pill. */
 		.canvas-hint,
-		.canvas-selection,
-		.canvas-strips {
+		.canvas-selection {
 			align-items: center;
 			gap: 8px;
 			padding: 8px 12px;
@@ -3516,12 +3510,6 @@
 		/* A black point's chip: its dot black, as the point is. */
 		.canvas-selection-dot.black {
 			background: #1e2a25;
-		}
-
-		.canvas-strips {
-			left: 16px;
-			bottom: 14px;
-			color: var(--muted);
 		}
 
 		/* Short notices above the heart (strip-count hint, intersection warning, first-visit tip). */
@@ -3703,8 +3691,7 @@
 				overflow: hidden;
 			}
 
-			.paper-heart.fullPage .canvas-hint,
-			.paper-heart.fullPage .canvas-strips {
+			.paper-heart.fullPage .canvas-hint {
 				display: block;
 			}
 
@@ -3715,8 +3702,7 @@
 
 			/* The chrome lines up with the drawing area rather than with the canvas,
 			   so they read against paper instead of against a floating panel. */
-			.paper-heart.fullPage .canvas-hint,
-			.paper-heart.fullPage .canvas-strips {
+			.paper-heart.fullPage .canvas-hint {
 				left: var(--editor-rail-inset);
 				max-width: var(--editor-canvas-width);
 			}
