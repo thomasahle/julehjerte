@@ -2,8 +2,9 @@
 	/**
 	 * The mathematics behind the cuts, the second half of the maths page
 	 * ($lib/pages/MathsPage) on how a motif becomes a weave: that every picture can be woven
-	 * once shared cuts are allowed (in three drawings of the argument), that
-	 * how many the pictures of the smallest heart need, and that finding the
+	 * once shared cuts are allowed (in three drawings of the argument), how many
+	 * the pictures of the smallest heart and the site's own hearts need, that a
+	 * simple picture can need many (a plus sign and a comb), and that finding the
 	 * fewest is hard (a network of roads made into a heart). The full argument
 	 * is in docs/weaving-paper, which the page ends by pointing to.
 	 */
@@ -16,6 +17,7 @@
 	let paper = $derived(t('mathsPaper', lang).split('{link}'));
 
 	const steps = ['aboutMathsStep1', 'aboutMathsStep2', 'aboutMathsStep3'] as const;
+	const many = ['aboutMathsMany1', 'aboutMathsMany2', 'aboutMathsMany3'] as const;
 	const hard = ['aboutMathsHard1', 'aboutMathsHard2', 'aboutMathsHard3'] as const;
 	const total = PICTURES_BY_SHARED_CUTS.reduce((sum, n) => sum + n, 0);
 	// The numbers from four shared cuts on, which have no drawings here.
@@ -27,6 +29,17 @@
 	const island = { x: 73, y: 27, r: 14 };
 	const long = `M${island.x - island.r},${island.y}A${island.r},${island.r} 0 1 1 ${island.x},${island.y + island.r}`;
 	const short = `M${island.x - island.r},${island.y}A${island.r},${island.r} 0 0 0 ${island.x},${island.y + island.r}`;
+
+	// A plus sign, and a weave of it with its four shared cuts, one for each
+	// meeting of a cut from the top with a cut from the side (checked by
+	// docs/weaving-paper/figures/figures.py). With two arms to each side, 16.
+	const plus = {
+		picture: 'M33.3,0H66.7V33.3H100V66.7H66.7V100H33.3V66.7H0V33.3H33.3Z',
+		down: 'M33.3,0V33.3H25M25,66.7H13.3M33.3,86.7V100M66.7,0V33.3M33.3,66.7V75M66.7,75V100',
+		across: 'M0,33.3H25M25,66.7H33.3M33.3,75V86.7M100,33.3H66.7M0,66.7H13.3M66.7,75V66.7H100',
+		shared: 'M25,33.3V66.7M13.3,66.7L33.3,86.7M66.7,33.3L33.3,66.7M33.3,75H66.7'
+	};
+	const twoArms = 'M29,0H43V20H57V0H71V20H80V29H100V43H80V57H100V71H80V80H71V100H57V80H43V100H29V80H20V71H0V57H20V43H0V29H20V20H29Z';
 
 	// The simplest network with three roads at each point has four points. It
 	// is drawn the way its picture lies in the heart: x at the top, y at the
@@ -119,6 +132,28 @@
 		{/each}
 	</ul>
 	<p>{t('aboutMathsCountRest', lang, { list: rest.join(', ') })}</p>
+
+	<p class="more">{t('aboutMathsCountSite', lang)}</p>
+
+	<h2>{t('aboutMathsManyTitle', lang)}</h2>
+	<p>{t('aboutMathsManyText', lang)}</p>
+	<ol class="steps">
+		{#each many as step, i (step)}
+			<li>
+				<svg viewBox="-3 -3 106 106" role="img" aria-label={t(step, lang)}>
+					<rect width="100" height="100" class="paper" />
+					<path d={i === 2 ? twoArms : plus.picture} class="colour" class:soft={i === 1} />
+					<rect width="100" height="100" class="edge" />
+					{#if i === 1}
+						<path d={plus.down} class="a" />
+						<path d={plus.across} class="b" />
+						<path d={plus.shared} class="shared" />
+					{/if}
+				</svg>
+				<p><span class="number">{i + 1}</span>{t(step, lang)}</p>
+			</li>
+		{/each}
+	</ol>
 
 	<h2>{t('aboutMathsHardTitle', lang)}</h2>
 	<p>{t('aboutMathsHardText', lang)}</p>
@@ -286,6 +321,9 @@
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 92px));
 		gap: 8px;
+	}
+	.maths > .more {
+		margin-top: 16px;
 	}
 	.maths > .onward {
 		margin: 32px 0 20px;
