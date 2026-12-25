@@ -6513,6 +6513,17 @@ No heart became hard again, and hearts that were easy take the same time. The
 longest took 158 s (before 151 s). Sixteen freed hearts laid over those before
 differ by 0.0-3.7% of their area.
 
+## A fitted frame's leg may move while its figure is eased
+
+Kiler and Tæt om figuren are built from the figure's outermost points, so a
+push there moves the frame too, and the eased heart was refused. Now up to a
+twentieth of the picture may change about the figure in these two frames, as
+where a leg goes to the outline's next tip, if the frame gets no more lopsided
+about the heart's middle. Of their 41 hearts still hard after the first easing
+24 stay hard (33 before this), none became hard again, and the time is the
+same. The wedge under the wreath, which had stood to one side, now stands in the middle.
+Without any limit five more came free, but the cow got another frame altogether.
+
 ## Reproduce
 
 See [the harness instructions](README.md). Run `npm run test:generator:robustness` for the full matrix. Per-case results go to `tmp/generator/report.json`, with timings, failure reasons and strip counts. The ordinary test suite includes 35 focused generation/export regressions.

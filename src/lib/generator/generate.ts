@@ -2235,26 +2235,29 @@ function figureEased(request: GeneratorRequest, made: GeneratorResult): Generato
 	const rings = unlessRefused(() => picture(drawn, known) ?? picture(drawn, { ...known, board: undefined }))?.rings, placement = rings && placementOf(contours, rings);
 	if (!placement) return made;
 	const placed = contours.map(ring => ring.map(placement.to)), before = rasterizeDesign(made.design, FRAME_CELLS).data;
-	// The frame stays as it is: a frame fitted to the motif would else jump (the bands about a cow), or lose its
-	// symmetry (the wedges about a wreath).
+	const at = (k: number) => (k + .5) * 100 / FRAME_CELLS, around = Array.from(before, (_, i) => awayFrom(placed, [at(i % FRAME_CELLS), at(Math.floor(i / FRAME_CELLS))]));
+	/** Cells about the figure unlike their mirror image across the heart's middle. */
+	const lopsided = (cells: typeof before) => cells.reduce((n, cell, i) => n + +(around[i] && cell !== cells[i % FRAME_CELLS * FRAME_CELLS + Math.floor(i / FRAME_CELLS)]), 0);
+	// The frame stays as it is. One fitted to the motif would else jump (the bands about a cow), or lose its symmetry
+	// (the wedges about a wreath): a leg of it may go to the outline's next tip, but leaves the frame no more lopsided.
+	const fitted = request.style === 'fitted' || request.style === 'wedges', skew = fitted ? lopsided(before) : 0;
 	const frameMoved = (heart: GeneratorResult) => {
-		const after = rasterizeDesign(heart.design, FRAME_CELLS).data, at = (k: number) => (k + .5) * 100 / FRAME_CELLS;
-		let moved = 0;
-		for (const [i, cell] of after.entries()) if (cell !== before[i] && awayFrom(placed, [at(i % FRAME_CELLS), at(Math.floor(i / FRAME_CELLS))])) moved++;
-		return moved;
+		const after = rasterizeDesign(heart.design, FRAME_CELLS).data, moved = after.reduce((n, cell, i) => n + +(around[i] && cell !== before[i]), 0);
+		return moved > FRAME_MOVED && !(fitted && moved <= LEG_MOVED && lopsided(after) <= skew + FRAME_MOVED);
 	};
 	// With the last resort the hard heart needed, from the start.
 	const resort = resorted, again = (build: () => GeneratorResult) => easing.during(() => unheard.during(() => resort === undefined ? build() : allowingLastResort(resort, build)));
 	const same = (heart: GeneratorResult) => heart.design.gridSize.x === made.design.gridSize.x && heart.scale === made.scale && !heart.enclosed === !made.enclosed && !heart.whole === !made.whole;
 	return easedAside(made, placed, mirroredMotif(contours), false, heart => { if (!unheard.on) progressListener?.(heart, true); }, rounds => {
 		const heart = again(() => generateDrawn({ ...request, contours: eased(placed, rounds).map(ring => ring.map(placement.back)) }));
-		if (!same(heart) || frameMoved(heart) > FRAME_MOVED) throw new ConstructionError('topology', 'Eased aside it takes another board, size or frame');
+		if (!same(heart) || frameMoved(heart)) throw new ConstructionError('topology', 'Eased aside it takes another board, size or frame');
 		return heart;
 	});
 }
 /** The picture is compared on this many cells a side (see `figureEased`), and the frame has moved where more
- * of them than this change away from the figure. */
-const FRAME_CELLS = 240, FRAME_MOVED = 100;
+ * of them than this change away from the figure; LEG_MOVED, a twentieth of them all, where a leg of a frame
+ * fitted to the motif went to another tip. */
+const FRAME_CELLS = 240, FRAME_MOVED = 100, LEG_MOVED = 2900;
 /** The heart for a request, its figure's outline as drawn (see `figureEased`). */
 export function generateDrawn(request: GeneratorRequest): GeneratorResult {
 	// A picture solved once by the exact-outline search keeps the cuts found

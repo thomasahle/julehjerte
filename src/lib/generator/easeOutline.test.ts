@@ -5,6 +5,7 @@ import type { Point, Ring } from './geometry';
 import { eased, placementOf } from './easeOutline';
 import pinCat from '../../../static/generator/motifs/pin-cat.json';
 import { rasterizeDesign } from '$lib/paint/rasterize';
+import rabbit from '../../../static/generator/motifs/mdi-rabbit.json';
 import tree from '../../../static/generator/motifs/tree.json';
 
 const apart = (p: Point, q: Point) => Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -63,4 +64,11 @@ slow('eases a hard figure in a frame aside, the frame and its size as they were'
 	expect([heart.design.gridSize, heart.scale]).toEqual([drawn.design.gridSize, drawn.scale]);
 	const [a, b] = [drawn, heart].map(({ design }) => rasterizeDesign(design, 200).data);
 	expect(a.filter((cell, k) => cell !== b[k]).length / a.length).toBeLessThan(.005);
+}, 60000);
+
+slow('lets a wedge go to the next tip of a rabbit eased aside', () => {
+	const heart = generate({ mode: 'figure', name: rabbit.name, contours: rabbit.contours as Ring[], style: 'wedges', frame: 'circle', frameSize: 70, gap: 3, colors: { left: '#ffffff', right: '#b91313' }, scale: .9 });
+	expect(heart.hardToCut).toBeUndefined();
+	// None of its own: as large as asked.
+	expect(heart.scale).toBeUndefined();
 }, 60000);
