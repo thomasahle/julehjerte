@@ -3,7 +3,8 @@
  * outline is eased aside there, by no more than anyone sees (see
  * `easedAside`). */
 import { inferOverlapRect } from '$lib/utils/overlapRect';
-import type { HeartDesign } from '$lib/types/heart';
+import type { HeartDesign, Vec } from '$lib/types/heart';
+import { searchIssuePlaces } from './searchClearance';
 import { mix, type Point, type Ring } from './geometry';
 
 /** The outline moves by `by` at `at` (see `eased`): away from another part of
@@ -28,9 +29,24 @@ export function distanceTo(p: Point, a: Point, b: Point): number {
 	return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
+/** Two points of cuts too near each other, one of each. */
+export type Spot = [Point, Point];
+/** The nearest of the spots found about each place, the nearest first. */
+function apartOnly(found: { d: number; p: Point; q: Point }[]): Spot[] {
+	const kept: Spot[] = [];
+	for (const { p, q } of found.sort((a, b) => a.d - b.d))
+		if (!kept.some(([r, s]) => apart(mix(p, q, .5), mix(r, s, .5)) < REACH / 3)) kept.push([p, q]);
+	return kept;
+}
+/** The places that make the design hard to cut (see `searchIssuePlaces`), cuts of one sheet nearer than `room`. */
+export function hardSpots(design: HeartDesign, room: number): Spot[] {
+	const rect = inferOverlapRect(design.fingers, design.gridSize), at = ({ x, y }: Vec): Point => [(x - rect.left) / rect.width * 100, (y - rect.top) / rect.height * 100];
+	return apartOnly(searchIssuePlaces(design.fingers, room / 100 * rect.width).map(([a, b]) => ({ d: apart(at(a), at(b)), p: at(a), q: at(b) })));
+}
 /** The places where two cuts of one sheet, or two parts of one cut, are
- * nearer than `room`, the nearest first: a point of each. */
-export function tightSpots(design: HeartDesign, room: number): [Point, Point][] {
+ * nearer than `room`, the nearest first: more of them than `hardSpots`, which
+ * leaves out where a cut only bends. */
+export function tightSpots(design: HeartDesign, room: number): Spot[] {
 	const rect = inferOverlapRect(design.fingers, design.gridSize), found: { d: number; p: Point; q: Point }[] = [];
 	for (const lobe of ['left', 'right'] as const) {
 		const cells = new Map<string, { cut: number; along: number; p: Point }[]>(), all: { cut: number; along: number; p: Point }[] = [];
@@ -59,21 +75,18 @@ export function tightSpots(design: HeartDesign, room: number): [Point, Point][] 
 			cells.set(key, [...cells.get(key) ?? [], spot]);
 		}
 	}
-	const kept: [Point, Point][] = [];
-	for (const { p, q } of found.sort((a, b) => a.d - b.d))
-		if (!kept.some(([r, s]) => apart(mix(p, q, .5), mix(r, s, .5)) < REACH / 3)) kept.push([p, q]);
-	return kept;
+	return apartOnly(found);
 }
 
-/** The pushes that would open the design's tight spots to `room` where the
+/** The pushes that would open the tight `spots` to `room` where the
  * outline is a side of them; for a motif that is its own mirror image, their
  * images too. */
-export function pushesFor(design: HeartDesign, outline: Ring[], room: number, mirrored: boolean): Push[] {
+export function pushesFor(spots: Spot[], outline: Ring[], room: number, mirrored: boolean): Push[] {
 	const pushes: Push[] = [], off = (p: Point) => Math.min(...outline.map(ring => Math.min(...ring.map((a, k) => distanceTo(p, a, ring[(k + 1) % ring.length])))));
 	const add = (at: Point, by: Point, from?: Point) => {
 		if (!pushes.some(push => apart(push.at, at) < 1 && apart(push.by, by) < .5)) pushes.push({ at, by, from });
 	};
-	for (const [p, q] of tightSpots(design, room)) {
+	for (const [p, q] of spots) {
 		const d = apart(p, q);
 		// Cuts that meet part by no push.
 		if (d < 1e-3) continue;

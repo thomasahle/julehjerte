@@ -7,7 +7,7 @@ import { generateFittedFigure, mirrorMean, mirrorSymmetric, type GateTies } from
 import { sunburstBorder as borderedSunburst } from './sunburst';
 import { generateTextGrid, roomOf, squareCellScale, type TextGridOptions } from './textGrid';
 import { NO_WHOLE_STRIPS, STRIPS, crowdedHiddenCutsSetAside, placeMotif, slidePlace, stripFigures, untouch, withCrowdedHiddenCuts } from './stripFigure';
-import { awayFrom, eased, placementOf, pushesFor, tightSpots, type Push } from './easeOutline';
+import { awayFrom, eased, hardSpots, placementOf, pushesFor, tightSpots, type Push, type Spot } from './easeOutline';
 import { BOARD_STRIPS, MOTIF, boardPlacement, boardRadius, boardScale, boardSetting, boardSteps, enclosedAlong, motifChoices, squareChoices, type BoardStyle } from './boardMotif';
 import { TEXT_LAST_STRIPS, TEXT_STRIPS, isTextFigure, textFigureRequest } from './textFigure';
 import { CIRCLE_STYLES, fillSquare, fitCircle, inOneField, withNarrowCrown, crowdsCrown } from './frameFit';
@@ -2991,7 +2991,7 @@ function generateStrips(request: GeneratorRequest): GeneratorResult {
 /** The figure in the checks (see `stripsAt`), its outline then eased aside
  * where the cuts lack room (see `easedAside`), and a little further where
  * paper hangs by less than holds it. Of 294 hearts (49 figures at six sizes)
- * 219 were hard to cut, now 90. A text's letters keep their shapes. */
+ * on four strips 219 were hard to cut, now 49. A text's letters keep their shapes. */
 function stripsEased(request: GeneratorRequest, scale: number,
 	where: Parameters<typeof stripFigures>[5], curveFitter: ReturnType<typeof createExactCurveFitter>,
 	keep: number | undefined): GeneratorResult {
@@ -3015,13 +3015,14 @@ function mirroredMotif(contours: Ring[]): boolean {
  * comes of it. */
 function easedAside(made: GeneratorResult, placed: Ring[], mirrored: boolean, paper: boolean,
 	shown: (heart: GeneratorResult) => void, make: (rounds: Push[][]) => GeneratorResult): GeneratorResult {
+	type Find = (design: HeartDesign, room: number) => Spot[];
 	type Eased = { heart: GeneratorResult; rounds: Push[][]; tight: number; weak: number; loose: number };
 	const { x, y } = made.design.gridSize, room = gridClearance(x, y);
-	const judged = (heart: GeneratorResult, rounds: Push[][]): Eased => {
+	const judged = (heart: GeneratorResult, rounds: Push[][], find: Find): Eased => {
 		const { weak, loose } = paperFaults(heart.design);
-		return { heart, rounds, tight: tightSpots(heart.design, room).length, weak, loose };
+		return { heart, rounds, tight: find(heart.design, room).length, weak, loose };
 	};
-	let best = judged(made, []);
+	let best = judged(made, [], tightSpots);
 	const done = () => !best.heart.hardToCut && (!paper || !best.weak && !best.loose);
 	if (done()) return made;
 	shown(made);
@@ -3031,10 +3032,11 @@ function easedAside(made: GeneratorResult, placed: Ring[], mirrored: boolean, pa
 		if (!hard && was) return paper || a.weak + a.loose <= b.weak + b.loose + b.tight;
 		return hard ? !!was && hard.spacing >= was.spacing && a.tight < b.tight && holds : holds && a.weak + a.loose < b.weak + b.loose;
 	};
-	const ease = (room: number, most: number, enough: () => boolean) => {
+	/** From `best`, the spots found by `find` nearer than `room` pushed apart. */
+	const ease = (find: Find, room: number, most: number, enough: () => boolean) => {
 		let now = best;
 		for (let round = 0, idle = 0; round < most && idle < EASE_IDLE && !enough(); round++) {
-			const pushes = pushesFor(now.heart.design, eased(placed, now.rounds), room, mirrored);
+			const pushes = pushesFor(find(now.heart.design, room), eased(placed, now.rounds), room, mirrored);
 			if (!pushes.length) return;
 			let next: Eased | undefined;
 			// Where the whole pushes leave nothing that can be built, half of each.
@@ -3042,7 +3044,7 @@ function easedAside(made: GeneratorResult, placed: Ring[], mirrored: boolean, pa
 				const rounds = [...now.rounds, pushes.map((push): Push => ({ ...push, by: [push.by[0] * share, push.by[1] * share] }))];
 				const heart = unlessRefused(() => make(rounds));
 				if (!heart) continue;
-				next = judged(heart, rounds);
+				next = judged(heart, rounds, find);
 				break;
 			}
 			if (!next) return;
@@ -3051,8 +3053,16 @@ function easedAside(made: GeneratorResult, placed: Ring[], mirrored: boolean, pa
 			if (better(now, best)) [best, idle] = [now, 0];
 		}
 	};
-	if (best.heart.hardToCut) ease(room, EASE_ROUNDS, () => !best.heart.hardToCut);
-	if (paper && !best.heart.hardToCut) ease(Math.max(room, EASE_PAPER), EASE_ROUNDS / 2, done);
+	const free = () => !best.heart.hardToCut;
+	if (!free()) ease(tightSpots, room, EASE_ROUNDS, free);
+	if (!free()) {
+		// Afresh, opening only the places that make it hard to cut: fewer pushes, that get less in each other's way.
+		const first = best;
+		best = judged(made, [], hardSpots);
+		ease(hardSpots, room, EASE_ROUNDS, free);
+		best = free() ? judged(best.heart, best.rounds, tightSpots) : first;
+	}
+	if (paper && free()) ease(tightSpots, Math.max(room, EASE_PAPER), EASE_ROUNDS / 2, done);
 	return best.heart;
 }
 /** Rounds of easing at most, and those in a row that open nothing. */

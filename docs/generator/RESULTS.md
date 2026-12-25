@@ -6488,6 +6488,31 @@ Of 104 hearts changed the picture differs by 0.2% at the median and 0.9% at
 most. A heart that was not hard to cut is made as before, in the same time.
 The hard heart can be taken while it is eased.
 
+## A second easing, by the places that make it hard
+
+A heart still hard to cut after the easing above is eased once more from its
+own outline, this time opening only the places the rule for "hard to cut"
+itself objects to (`searchIssuePlaces`). The first easing also opens where a
+cut merely bends; those pushes get in the way of the ones that matter. The
+second result is kept only if it comes free, by the same conditions; else the
+first stands. Using the rule's places alone would leave more hard, and put
+hearts back that the first easing freed, so both are tried.
+
+The hearts of the two sections above, measured on what was live (before) and
+with the second easing (after):
+
+| | Hearts | Hard to cut | Needles | Sharp tips | Loose pieces | Median time | 95% under |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Other frames, the 149 still hard | 149 | 149 → 98 | 181 → 196 | 452 → 479 | 39 → 36 | 15.2 → 22.3 s | 56 → 86 s |
+| In the checks, 3 strips | 294 | 72 → 46 | 124 → 108 | 365 → 339 | 19 → 12 | 1.5 → 1.7 s | 7.8 → 9.4 s |
+| 4 strips | 294 | 90 → 49 | 112 → 95 | 422 → 409 | 64 → 46 | 2.1 → 2.5 s | 9.2 → 11.7 s |
+| 5 strips | 294 | 74 → 41 | 127 → 111 | 556 → 522 | 57 → 36 | 2.8 → 3.4 s | 10.6 → 14.1 s |
+| 6 strips | 294 | 91 → 40 | 157 → 158 | 830 → 772 | 53 → 25 | 4.2 → 4.6 s | 14.5 → 22.4 s |
+
+No heart became hard again, and hearts that were easy take the same time. The
+longest took 158 s (before 151 s). Sixteen freed hearts laid over those before
+differ by 0.0-3.7% of their area.
+
 ## Reproduce
 
 See [the harness instructions](README.md). Run `npm run test:generator:robustness` for the full matrix. Per-case results go to `tmp/generator/report.json`, with timings, failure reasons and strip counts. The ordinary test suite includes 35 focused generation/export regressions.

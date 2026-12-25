@@ -249,6 +249,8 @@ function segmentsHaveIssues(
 		/** Along-curve distance below which a curve returning near itself is one
 		 * bend, not a neck of paper. Defaults to `minDistance`. */
 		resolution?: number;
+		/** Told of every place the curves come too near each other, the search then going on to the end. */
+		found?: (a: Vec, b: Vec) => void;
 	}
 ): boolean {
 	const same = segsA === segsB;
@@ -290,6 +292,7 @@ function segmentsHaveIssues(
 						if (atEndpoint) continue;
 						const loopSize = curveLoopSizeBetween(segsA, prefixLengths, i, hitA.t, j, hitB.t);
 						if (loopSize != null && loopSize < loopThreshold) continue;
+						if (opts.found) continue;
 						return true;
 					}
 					const atEndpoint =
@@ -297,7 +300,7 @@ function segmentsHaveIssues(
 						vecDist(pt, endpointsA.end) < opts.endpointTolerance ||
 						vecDist(pt, endpointsB.start) < opts.endpointTolerance ||
 						vecDist(pt, endpointsB.end) < opts.endpointTolerance;
-					if (!atEndpoint) return true;
+					if (!atEndpoint && !opts.found) return true;
 				}
 			}
 
@@ -330,7 +333,8 @@ function segmentsHaveIssues(
 						(!isLocalDistanceMinimum(segsA, i, hit.u, delta) ||
 						 !isLocalDistanceMinimum(segsA, j, hit.v, { x: -delta.x, y: -delta.y }))) continue;
 				}
-				return true;
+				if (!opts.found) return true;
+				opts.found(hit.pointA, hit.pointB);
 			}
 		}
 	}
@@ -398,6 +402,21 @@ export function searchCurvePairIssues(curve: SearchCurve, other: SearchCurve, mi
 	return segmentsHaveIssues(curve.segs, curve.boxes, curve.endpoints, other.segs, other.boxes, other.endpoints, {
 		minDistance, endpointTolerance: 0, proximityEndpointTolerance: 0
 	});
+}
+
+/** The places where `findSearchIssues` finds two cuts of one lobe, or two parts of one cut, too near each other: the
+ * nearest points of each. Cuts that cross are not among them. */
+export function searchIssuePlaces(fingers: Finger[], minDistance: number, resolution = minDistance): [Vec, Vec][] {
+	const places: [Vec, Vec][] = [], found = (a: Vec, b: Vec) => void places.push([a, b]);
+	const curves = fingers.map(finger => ({ lobe: finger.lobe, curve: searchCurve(finger) }));
+	for (const [k, { lobe, curve }] of curves.entries()) {
+		const { segs, boxes, endpoints } = curve;
+		segmentsHaveIssues(segs, boxes, endpoints, segs, boxes, endpoints, { minDistance, endpointTolerance: SELF_ENDPOINT_TOLERANCE,
+			proximityEndpointTolerance: SELF_ENDPOINT_TOLERANCE * 2, skipAdjacent: true, intersectionLoopThreshold: resolution, resolution, found });
+		for (const other of curves.slice(k + 1)) if (other.lobe === lobe) segmentsHaveIssues(segs, boxes, endpoints, other.curve.segs, other.curve.boxes,
+			other.curve.endpoints, { minDistance, endpointTolerance: 0, proximityEndpointTolerance: 0, found });
+	}
+	return places;
 }
 
 /** Ids of every curve that has an intersection issue with itself or another curve in its lobe. */
