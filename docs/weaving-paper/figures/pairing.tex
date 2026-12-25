@@ -1,0 +1,26 @@
+% made by figures.py: change it there
+\begin{tikzpicture}[line join=round]
+\begin{scope}[xshift=0cm,yshift=0cm]
+\draw[frame] (0,0) rectangle (2.3,2.3);
+\node[font=\small] at (-0.25,1.5) {$L_j$};
+\node[font=\small] at (2.57,1.5) {$R_j$};
+\node[font=\small] at (0.75,-0.2) {$x$};
+\node[font=\small] at (1.55,-0.2) {$y$};
+\draw[seenB] (0,1.5) .. controls (.8,1.5) and (.75,.9) .. (.75,0) (2.3,1.5) .. controls (1.5,1.5) and (1.55,.9) .. (1.55,0);
+\draw[cutB!55,thick] (0,2) -- (2.3,2);
+\draw[black!70,thick,dotted] (.6,1.2)--(1.7,1.2);
+\node[font=\small,cutB] at (0.33,0.9) {$\omega'$};
+\node[font=\small,cutB] at (1.95,0.9) {$\omega$};
+\node[font=\footnotesize,anchor=base] at (1.15,-0.74) {before};
+\end{scope}
+\begin{scope}[xshift=4.4cm,yshift=0cm]
+\draw[frame] (0,0) rectangle (2.3,2.3);
+\node[font=\small] at (-0.25,1.5) {$L_j$};
+\node[font=\small] at (2.57,1.5) {$R_j$};
+\node[font=\small] at (0.75,-0.2) {$x$};
+\node[font=\small] at (1.55,-0.2) {$y$};
+\draw[cutB!55,thick] (0,2) -- (2.3,2);
+\draw[seenB] (0,1.5) .. controls (.7,1.5) and (.6,1.32) .. (1.15,1.32) .. controls (1.7,1.32) and (1.6,1.5) .. (2.3,1.5) (.75,0) .. controls (.75,.7) and (.8,1.02) .. (1.15,1.02) .. controls (1.5,1.02) and (1.55,.7) .. (1.55,0);
+\node[font=\footnotesize,anchor=base] at (1.15,-0.74) {after};
+\end{scope}
+\end{tikzpicture}

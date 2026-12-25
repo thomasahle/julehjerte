@@ -23,9 +23,17 @@
 \newcommand{\intr}{\operatorname{int}}
 \newcommand{\bd}{\partial}
 \definecolor{paper}{HTML}{B72B3C}
-\definecolor{cutA}{HTML}{007CA8}
-\definecolor{cutB}{HTML}{DF791B}
-\definecolor{hid}{HTML}{3A7D44}
+\definecolor{cream}{HTML}{FBF4E6}
+\definecolor{cutA}{HTML}{0072A8}
+\definecolor{cutB}{HTML}{E07B00}
+\definecolor{hid}{HTML}{2E7D32}
+\colorlet{tint}{paper!32}
+% The styles of the figures. Those in figures/ are made, and their weaves
+% checked, by figures/figures.py.
+\tikzset{frame/.style={black!50},gamma/.style={black!80,very thick},
+  seenA/.style={cutA,very thick},seenB/.style={cutB,very thick},
+  unseen/.style={hid,very thick,dash pattern=on 2.2pt off 1.4pt},
+  num/.style={font=\scriptsize,black!75}}
 \setlist{itemsep=2pt,topsep=4pt,leftmargin=*}
 \setlength{\emergencystretch}{1.5em}
 \title{Which pictures can a woven heart show?}
@@ -35,39 +43,53 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-A woven paper heart is made of two slitted sheets whose strips pass over and
-under each other. Seen from the front it shows a picture in two colours.
-We ask which pictures can arise. In the usual model, where the cuts of the
-two sheets may cross, touch and run together, the answer is a local
-condition: wherever the picture's boundary meets itself, exactly four pieces
-meet, and it reaches opposite sides of the square equally often (and, with
-one degenerate exception, that is all). So every reasonable picture can be
-woven, and this is decided in linear time. The
+A woven paper heart is made of two sheets, each cut into strips, and the
+strips of one pass over and under the strips of the other. Seen from the
+front it shows a picture in two colours. Which pictures can arise? In the
+usual model, where cuts of the two sheets may cross, touch and run together,
+the answer is a local condition and a count: wherever pieces of the picture's
+boundary meet inside the square, exactly four of them meet, and the boundary
+reaches opposite sides of the square equally often. Apart from one degenerate
+case nothing more is needed. So weavability is decided in linear time, and
+every picture can be woven after a small change near finitely many points. The
 proof is elementary: one sheet is cut almost arbitrarily, and the other is
-repaired with two local moves. The stretches where the two cuts run together
-are invisible in the finished heart, and they are what a designer pays
-with. We show that $\Omega(n^2)$ of them are sometimes needed. Deciding
-whether a picture needs none at all is NP-complete, even for hearts with one
-cut in each sheet, and it is NP-hard to tell pictures that need none from
-pictures that need $n^{1-\varepsilon}$. We also count the smallest pictures
-by the number they need.
+repaired with two local moves. What a designer pays with are hidden cuts, the
+stretches where cuts of the two sheets run together and the picture shows
+nothing. A picture of size $n$ can need $\Omega(n^2)$ of them. It is
+NP-complete to decide whether a picture needs any at all, even with one cut
+in each sheet, and NP-hard to tell the pictures that need none from those that
+need $n^{1-\varepsilon}$. For small pictures the least number can be computed,
+and we tabulate it.
 \end{abstract}
 
 \section{Hearts, cuts and pictures}
 
 A woven heart (Danish \emph{flettet julehjerte}) is made from two pieces of
 glossy paper of different colours. Each is folded and cut into strips from
-the fold; the strips of one are then woven through the strips of the other.
-The woven part is a square, and it is all we look at. Classic hearts have
-straight cuts and show a checkerboard. Curved cuts give stars, animals and
-letters, and the question of which pictures can be made at all is an old one
-among the people who design them. Mogensen \cite{mogensen} describes the
-model we use, and the device that makes most pictures possible: where a cut
-of one sheet lies exactly on a cut of the other, two changes of colour cancel
-and the weave shows nothing. His recipe is to draw the picture's boundary,
-add such invisible lines, and share the boundary out between the two sheets.
-He lists the rules that the finished drawing must obey. We ask for which
-pictures the recipe can succeed, and how many invisible lines it takes.
+the fold, and the strips of one are woven through the strips of the other
+(Figure~\ref{fig:star}). The woven part is a square, and it is all we look
+at. Classic hearts have straight cuts and show a checkerboard. Other cuts give
+stars, animals and letters, and the people who design them have long asked
+which pictures can be made at all.
+
+\begin{figure}[ht]
+\centering
+\input{figures/star}
+\caption{A heart from \url{https://juleflet.dk}. (a) The two sheets, each
+folded double and cut from the fold, which is its straight end. (b) The heart woven from them. (c) Its
+square, turned upright, with the cuts of the first sheet in blue and those of
+the second in orange. Along the four dashed stretches both sheets are cut, and
+the picture shows nothing.}
+\label{fig:star}
+\end{figure}
+
+Mogensen \cite{mogensen} describes the model we use, and the device that makes
+most pictures possible: where a cut of one sheet lies exactly on a cut of the
+other, two changes of colour cancel, and the weave shows nothing. His recipe
+is to draw the picture's boundary, add such invisible lines, and share
+everything out between the two sheets; he lists the rules that the finished
+drawing must obey. We ask for which pictures the recipe can succeed, and how
+many invisible lines it takes.
 
 \paragraph{The model.}
 Let $Q$ be a closed square with sides $T$, $R$, $B$, $L$ (top, right,
@@ -80,53 +102,26 @@ endpoints only. An arc of $\A$ and an arc of $\B$ may cross, touch, or
 share subarcs.
 
 The arcs of $\A$ cut $Q$ into $k+1$ strips, numbered $0,\dots,k$ from the
-left; let $a(p)$ be the number of the strip of a point $p$ off $\A$, and
-define $b(p)\in\{0,\dots,l\}$ likewise for $\B$, counting from the top.
-Strips alternate over and under, so the colour seen at $p$ is
+left. Let $a(p)$ be the number of the strip that contains a point $p$ off
+$\A$, and define $b(p)\in\{0,\dots,l\}$ likewise for $\B$, counting from the
+top. Strips pass alternately over and under, so the colour seen at $p$ is
 \[
   c(p) \;=\; a(p)+b(p)+\varphi \pmod 2 ,
 \]
 where the \emph{phase} $\varphi\in\{0,1\}$ says which sheet is on top in the
 top left corner. We call $(\A,\B,\varphi)$ a \emph{weave} and the closure of
-$\{c=1\}$ its \emph{picture}.
+$\{c=1\}$ its \emph{picture}. Figure~\ref{fig:model} shows two weaves with
+their strip numbers.
 
 \begin{figure}[ht]
 \centering
-\begin{tikzpicture}[scale=1.15,line cap=round,line join=round]
-\begin{scope}
-\fill[paper!75] (1.8,3)--(3,3)--(3,1.8)--(1.8,1.8)--cycle;
-\fill[paper!75] (0,0)--(1.2,0)--(1.2,1.2)--(0,1.2)--cycle;
-\draw[gray] (0,0) rectangle (3,3);
-\draw[cutA,very thick] (1.8,3)--(1.8,1.8) (1.2,1.2)--(1.2,0);
-\draw[cutB,very thick] (0,1.2)--(1.2,1.2) (1.8,1.8)--(3,1.8);
-\draw[hid,very thick,densely dashed] (1.2,1.2)--(1.8,1.8);
-\node[font=\small] at (1.5,-.35) {(a)};
-\node[font=\scriptsize,cutA] at (2.02,2.6) {$\A$};
-\node[font=\scriptsize,cutB] at (.35,1.4) {$\B$};
-\end{scope}
-\begin{scope}[xshift=4.2cm]
-\fill[paper!75] (1.5,3)--(3,3)--(3,1.5)--(1.5,1.5)--cycle;
-\fill[paper!75] (0,0)--(1.5,0)--(1.5,1.5)--(0,1.5)--cycle;
-\draw[gray] (0,0) rectangle (3,3);
-\draw[cutA,very thick] (1.5,3)--(1.5,0);
-\draw[cutB,very thick] (0,1.5)--(3,1.5);
-\node[font=\small] at (1.5,-.35) {(b)};
-\end{scope}
-\begin{scope}[xshift=8.4cm]
-\fill[paper!75] (0,0) rectangle (3,3);
-\fill[white] (1.2,0) rectangle (1.8,3);
-\fill[paper!75] (.35,1.9) circle (.0);
-\fill[white] (.6,1.6) circle (.33);
-\draw[gray] (0,0) rectangle (3,3);
-\draw[black,very thick] (1.2,0)--(1.2,3) (1.8,0)--(1.8,3) (.6,1.6) circle (.33);
-\node[font=\small] at (1.5,-.35) {(c)};
-\end{scope}
-\end{tikzpicture}
-\caption{(a) A weave with one cut in each sheet. The cuts run together
-along the dashed stretch, which the picture does not show: the white band
-passes through it. (b) The same cuts crossing give a checkerboard. (c) A
-picture no heart can show: its boundary never reaches the left or right
-side, so the second sheet has no cuts, and the first cannot draw a circle.}
+\input{figures/model}
+\caption{Each region is marked with its strip numbers $a,b$; it is coloured
+when $a+b$ is odd. (a) One cut in each sheet. Where they run together, along
+the dashed stretch, both numbers change at once and the colour stays the
+same. (b) The same cuts crossing give a checkerboard. (c) A picture no heart
+can show: its boundary never reaches the left or right side, so the second
+sheet has no cuts, and the first sheet alone cannot draw a circle.}
 \label{fig:model}
 \end{figure}
 
@@ -140,8 +135,9 @@ the unions of the arcs, and let
 \]
 be the closure of their symmetric difference: the \emph{visible} cuts. A
 component of $\A\cap\B$ that is an arc is a \emph{hidden cut}; the colour is
-the same on both sides of it (Figure~\ref{fig:model}a). The endpoints of a
-hidden cut are its \emph{switches}.
+the same on both sides of it. The endpoints of a hidden cut are its
+\emph{switches}, because there the visible boundary passes from one sheet to
+the other.
 
 \begin{definition}
 A \emph{picture} is a closed set $M\subseteq Q$, a finite union of polygons,
@@ -159,7 +155,21 @@ A picture and its complement have the same boundary, and a weave for one
 becomes a weave for the other by changing the phase. So weavability is a
 property of $\Gamma$, and we mostly work with $\Gamma$.
 
-\section{The criterion}
+\paragraph{Results.}
+Section~\ref{sec:criterion} characterizes the weavable pictures
+(Theorem~\ref{thm:main}): a designer can check the condition by
+looking at the points where the boundary meets itself or a side. Every other
+picture is a small change away from a weavable one (Corollary~\ref{cor:near}).
+Section~\ref{sec:cost} asks for the least number $h^*$ of hidden cuts. We
+bound it from below by counting meetings of arcs and by counting islands,
+determine when the first bound is attained (Proposition~\ref{prop:grid}), and
+find simple pictures for which $h^*$ is quadratic in their size
+(Corollary~\ref{cor:comb}). Section~\ref{sec:hard} shows that $h^*=0$ is
+NP-complete to recognize and that $h^*$ cannot be approximated
+(Theorems~\ref{thm:hard} and~\ref{thm:gap}). Section~\ref{sec:small} gives
+$h^*$ for small pictures.
+
+\section{The criterion}\label{sec:criterion}
 
 \begin{theorem}\label{thm:main}
 A picture $M$ with boundary $\Gamma$ is weavable if and only if
@@ -173,12 +183,12 @@ A picture $M$ with boundary $\Gamma$ is weavable if and only if
 \end{enumerate}
 \end{theorem}
 
-Conditions (i) and (ii) are local, and (iii) is a count. When the boundary
-reaches all four sides, (iv) is void: then \emph{any} picture, with islands,
-rings inside rings, and regions of any shape, can be woven. Condition (iv)
-is the one exception (Figure~\ref{fig:model}c). All four conditions are
-checked in one pass over $\Gamma$, so weavability is decided in time linear
-in the size of $\Gamma$.
+Conditions (i) and (ii) are local, and (iii) is a count. Condition (iv) says
+something only when the boundary misses two opposite sides, as in
+Figure~\ref{fig:model}(c). When it reaches all four sides there is no further
+obstacle: islands, rings inside rings and regions of any shape can all be
+woven. The four conditions are checked in one pass over $\Gamma$, so
+weavability is decided in time linear in the size of $\Gamma$.
 
 Designers have found in practice that every picture can be woven after a
 small change. The theorem makes this precise.
@@ -188,17 +198,30 @@ For every picture $M$ and every $\varepsilon>0$ there is a weavable picture
 that differs from $M$ only within distance $\varepsilon$ of finitely many
 points.
 \end{corollary}
+
+\begin{figure}[ht]
+\centering
+\input{figures/repair}
+\caption{Pictures that cannot be woven, and small changes after which they
+can. Taking a small disc out of the picture removes a bad point. Changing the
+colour of a half disc adds two to the count of a side; the last picture had
+two boundary points on $T$ and none on $B$.}
+\label{fig:repair}
+\end{figure}
+
 \begin{proof}
-Around each vertex in $\intr Q$ that is not a touching, and each point of
-$\bd Q$ where (i) fails, take a small disc out of $M$. Now (i) and (ii) hold,
-and the colour changes at each point of $\Gamma\cap\bd Q$. Going once around
-$\bd Q$ it changes an even number of times, so $t_T-t_B$ and $t_L-t_R$ are
-both even or both odd. If they are odd, change the colour of a small triangle
-at the corner between $T$ and $L$; this adds one to $t_T$ and one to $t_L$.
-Changing the colour of a small half disc on a side adds two to that side's
-count. With such half discs we make $t_T=t_B\ge1$ and $t_L=t_R\ge1$, and
-(iv) is void.
+The changes are shown in Figure~\ref{fig:repair}. Around each vertex in
+$\intr Q$ that is not a touching, and each point of $\bd Q$ where (i) fails,
+take a small disc out of $M$. Now (i) and (ii) hold, and the colour changes at
+each point of $\Gamma\cap\bd Q$. Going once around $\bd Q$ it changes an even
+number of times, so $t_T-t_B$ and $t_L-t_R$ are both even or both odd. If they
+are odd, change the colour of a small triangle at the corner between $T$ and
+$L$; this adds one to $t_T$ and one to $t_L$. Changing the colour of a small
+half disc on a side adds two to that side's count. With such half discs we
+make $t_T=t_B\ge1$ and $t_L=t_R\ge1$, and then (iv) says nothing.
 \end{proof}
+
+One direction of the theorem is quick.
 
 \begin{proof}[Proof of necessity in Theorem~\ref{thm:main}]
 Let $M$ be the picture of a weave. Only arcs of $\A$ reach $T$ and $B$; they
@@ -214,8 +237,34 @@ their number is even. For (iv), if $l=0$ there is no $\B$, so nothing is
 hidden and $\Gamma=\A$.
 \end{proof}
 
-When $l=0$ and (iv) holds, $\Gamma$ itself is the family $\A$, and likewise
-when $k=0$. The rest of this section proves sufficiency for $k,l\ge 1$.
+For the other direction, note first that when $l=0$ and (iv) holds, $\Gamma$
+itself is the family $\A$, and likewise when $k=0$. The rest of this section
+proves sufficiency for $k,l\ge 1$.
+
+\subsection{The proof in one picture}
+
+The proof is a procedure one can watch, and Figure~\ref{fig:example} runs it on
+an island beside a cross. First cut the first sheet along any curves that
+follow the picture's boundary for a stretch on every edge and through every
+touching, as in (b). This decides what the second sheet must cut: the rest of
+the boundary, together with the stretches where the first cut strayed from it.
+In (c) that is an arc from $L$ to $R$, as it should be, and a loop $\gamma$. A
+sheet cannot be cut along a loop. But a narrow band $D$ leads from a hidden
+part of $\gamma$ to the arc. Cut both sheets along the two long walls of the
+band: the walls are hidden, so the picture does not change, and $\gamma$ has
+been opened into the arc, as in (d). In general there are many loops, and once
+they are gone the arcs may still join the wrong points of $L$ and $R$; bands
+repair that too.
+
+\begin{figure}[ht]
+\centering
+\input{figures/example}
+\caption{Weaving an island beside a cross. Blue: cut in the first sheet only;
+orange: cut in the second only; dashed green: cut in both, and invisible. The
+weave in (d) has six hidden cuts. The construction is not economical: two are
+enough (Figure~\ref{fig:gallery}).}
+\label{fig:example}
+\end{figure}
 
 \subsection{Configurations and two moves}
 
@@ -224,8 +273,8 @@ $\Gamma\cap T$ as $T_1,\dots,T_k$ from the left and those of $\Gamma\cap B$
 as $B_1,\dots,B_k$ from the left; number $L_1,\dots,L_l$ and
 $R_1,\dots,R_l$ from the top.
 
-The idea is to give up, for a while, the demand that the second sheet's cuts
-are $l$ arcs from $L$ to $R$. We ask only that they form disjoint curves.
+We give up, for a while, the demand that the second sheet's cuts are $l$ arcs
+from $L$ to $R$, and ask only that they form disjoint curves.
 
 \begin{definition}\label{def:config}
 A \emph{configuration} is a pair $(\A,\B)$ of subsets of $Q$ such that
@@ -261,9 +310,10 @@ $\overline{\A\triangle\B}=\Gamma$, so its picture is $M$ or the closure of
 the complement of $M$; choose the phase accordingly.
 \end{proof}
 
-Three local facts about a configuration will be used repeatedly.
+Three local facts will be used repeatedly.
 
 \begin{lemma}\label{lem:local}
+In a configuration:
 \begin{enumerate}[label=\textup{(\alph*)}]
 \item At a switch $p$, the edge of $\Gamma$ through $p$ is $a$-visible on
   one side of $p$ and $b$-visible on the other.
@@ -278,15 +328,18 @@ Three local facts about a configuration will be used repeatedly.
 $f^-$, $f^+$ of the edge of $\Gamma$. The point $p$ is interior to an arc of
 $\A$, which contains $h$, so exactly one of $f^\pm$ lies in $\A$. The same
 holds for $\B$, and each of $f^\pm$ lies in exactly one of the two.
-(b) follows, since no arc of $\A$ is closed and so no hidden cut is.
+
+(b) This follows from (a), since no arc of $\A$ is closed and so no hidden cut
+is.
+
 (c) Let $U$ be a face with no such piece on its boundary. Since $k\ge 1$,
 $U\neq\intr Q$, so $\bd U$ contains a point $z$ in the interior of an edge
-$f$ of $\Gamma$, and $f$ is $b$-visible at $z$. By (C4), $f$ has an $a$-visible piece; walk
-along $f$ from $z$ to the nearest one. Up to the switch $p$ where it begins,
-$f$ is $b$-visible and nothing branches off, so $U$ borders $f$ all the way
-to $p$. At $p$ the hidden cut leaves $f$ either on the side of $U$, and then
-it lies on $\bd U$, or on the other side, and then $U$ also borders the
-$a$-visible piece. Either way we have a contradiction.
+$f$ of $\Gamma$, and $f$ is $b$-visible at $z$. By (C4), $f$ has an
+$a$-visible piece; walk along $f$ from $z$ to the nearest one. Up to the
+switch $p$ where it begins, $f$ is $b$-visible and nothing branches off, so
+$U$ borders $f$ all the way to $p$. At $p$ the hidden cut leaves $f$ either on
+the side of $U$, and then it lies on $\bd U$, or on the other side, and then
+$U$ also borders the $a$-visible piece. Either way we have a contradiction.
 \end{proof}
 
 \paragraph{Flipping a band.}
@@ -294,15 +347,15 @@ Let $U$ be a face of $G$, and let $e_1$, $e_2$ be disjoint short segments
 on $\bd U$, each inside an $a$-visible, $b$-visible or hidden piece and
 away from its ends. A \emph{band} from $e_1$ to $e_2$ is a closed disc
 $D\subset\overline U$ with $D\cap G=e_1\cup e_2$, bounded by $e_1$, $e_2$
-and two \emph{walls} $w_1,w_2$ through $U$. Since $U$ is connected, a band exists between any two such segments; where
-$U$ lies on both sides of a segment, the band says from which side it
-leaves. \emph{Flipping} $D$ replaces
-$(\A,\B)$ by
+and two \emph{walls} $w_1,w_2$ through $U$. Since $U$ is connected, a band
+exists between any two such segments; where $U$ lies on both sides of a
+segment, the band says from which side it leaves. \emph{Flipping} $D$
+replaces $(\A,\B)$ by
 \[
   \A'=\overline{\A\triangle\bd D},\qquad \B'=\overline{\B\triangle\bd D}.
 \]
-In terms of strip numbers, the flip moves the band to the neighbouring
-strip of both sheets at once, which does not change its colour. Indeed
+In terms of strips, the flip moves the band to a neighbouring strip in both
+sheets at once, and this does not change its colour. Indeed
 $\A'\triangle\B'=\A\triangle\B$, so the visible cuts stay $\Gamma$. The
 walls belonged to neither family and now belong to both: they become
 hidden cuts. What happens at the ends depends on their kinds
@@ -310,48 +363,48 @@ hidden cuts. What happens at the ends depends on their kinds
 
 \begin{figure}[ht]
 \centering
-\begin{tikzpicture}[scale=.95,line cap=round,line join=round]
+\begin{tikzpicture}[scale=.95,line join=round]
 % swap, before
 \begin{scope}
-\draw[cutA,very thick] (0,0)--(0,2.2);
-\draw[cutB,very thick] (2.6,0)--(2.6,2.2);
-\fill[gray!18] (0,.8) rectangle (2.6,1.4);
-\draw[gray,thin,densely dotted] (0,.8)--(2.6,.8) (0,1.4)--(2.6,1.4);
+\fill[black!18] (0,.8) rectangle (2.6,1.4);
+\draw[seenA] (0,0)--(0,2.2);
+\draw[seenB] (2.6,0)--(2.6,2.2);
 \node[font=\scriptsize] at (1.3,1.1) {$D$};
-\node[font=\scriptsize,cutA] at (-.25,1.9) {$a$};
-\node[font=\scriptsize,cutB] at (2.85,1.9) {$b$};
-\node[font=\small] at (1.3,-.4) {swap: before};
+\node[font=\scriptsize,cutA] at (-.25,1.1) {$e_1$};
+\node[font=\scriptsize,cutB] at (2.87,1.1) {$e_2$};
+\node[font=\footnotesize] at (1.3,-.4) {swap: before};
 \end{scope}
 \begin{scope}[xshift=3.9cm]
-\draw[cutA,very thick] (0,0)--(0,.8) (0,1.4)--(0,2.2) (2.6,.8)--(2.6,1.4);
-\draw[cutB,very thick] (2.6,0)--(2.6,.8) (2.6,1.4)--(2.6,2.2) (0,.8)--(0,1.4);
-\draw[hid,very thick,densely dashed] (0,.8)--(2.6,.8) (0,1.4)--(2.6,1.4);
-\node[font=\small] at (1.3,-.4) {after};
+\draw[seenA] (0,0)--(0,.8) (0,1.4)--(0,2.2) (2.6,.8)--(2.6,1.4);
+\draw[seenB] (2.6,0)--(2.6,.8) (2.6,1.4)--(2.6,2.2) (0,.8)--(0,1.4);
+\draw[unseen] (0,.8)--(2.6,.8) (0,1.4)--(2.6,1.4);
+\node[font=\scriptsize] at (1.3,1.62) {$w_1$};
+\node[font=\scriptsize] at (1.3,.58) {$w_2$};
+\node[font=\footnotesize] at (1.3,-.4) {after};
 \end{scope}
 % merge, before
 \begin{scope}[xshift=8.4cm]
-\draw[hid,very thick,densely dashed] (0,0)--(0,2.2);
-\draw[cutB,very thick] (2.6,0)--(2.6,2.2);
-\fill[gray!18] (0,.8) rectangle (2.6,1.4);
-\draw[gray,thin,densely dotted] (0,.8)--(2.6,.8) (0,1.4)--(2.6,1.4);
+\fill[black!18] (0,.8) rectangle (2.6,1.4);
+\draw[unseen] (0,0)--(0,2.2);
+\draw[seenB] (2.6,0)--(2.6,2.2);
 \node[font=\scriptsize] at (1.3,1.1) {$D$};
-\node[font=\scriptsize,hid] at (-.55,1.9) {hidden};
-\node[font=\scriptsize,cutB] at (2.85,1.9) {$b$};
-\node[font=\small] at (1.3,-.4) {merge: before};
+\node[font=\scriptsize,hid] at (-.25,1.1) {$e_1$};
+\node[font=\scriptsize,cutB] at (2.87,1.1) {$e_2$};
+\node[font=\footnotesize] at (1.3,-.4) {merge: before};
 \end{scope}
 \begin{scope}[xshift=12.3cm]
-\draw[hid,very thick,densely dashed] (0,0)--(0,.8) (0,1.4)--(0,2.2);
-\draw[cutB,very thick] (2.6,0)--(2.6,.8) (2.6,1.4)--(2.6,2.2);
-\draw[cutA,very thick] (2.6,.8)--(2.6,1.4);
-\draw[hid,very thick,densely dashed] (0,.8)--(2.6,.8) (0,1.4)--(2.6,1.4);
-\node[font=\small] at (1.3,-.4) {after};
+\draw[unseen] (0,0)--(0,.8)--(2.6,.8) (0,2.2)--(0,1.4)--(2.6,1.4);
+\draw[seenB] (2.6,0)--(2.6,.8) (2.6,1.4)--(2.6,2.2);
+\draw[seenA] (2.6,.8)--(2.6,1.4);
+\node[font=\footnotesize] at (1.3,-.4) {after};
 \end{scope}
 \end{tikzpicture}
-\caption{Flipping a band $D$ in a face. Blue: in $\A$ only; orange: in $\B$
-only; dashed green: in both (hidden). \emph{Swap}: each family is pushed
-across the band, and neither changes its shape. \emph{Merge}: $\A$ is
-pushed across the band, while the two curves of $\B$ at its ends are cut
-and joined to each other along the walls.}
+\caption{Flipping a band $D$ in a face; colours as in
+Figure~\ref{fig:example}. In a \emph{swap} each family is pushed across the
+band, and neither changes its shape. In a \emph{merge} the first family is
+pushed across the band, while the two curves of the second at its ends are cut
+and joined to each other along the walls: after the merge, no orange or green
+line leads from the upper half to the lower.}
 \label{fig:moves}
 \end{figure}
 
@@ -372,25 +425,32 @@ Let $D$ be a band from $e_1$ to $e_2$ in a configuration.
 In both cases $e_1\subset\A$ and $e_2\not\subset\A$, so $\A'$ is $\A$ with
 the segment $e_1$ replaced by the path $w_1\cup e_2\cup w_2$, which has the
 same ends and meets $\A$ nowhere else. This is a push of one arc across the
-disc $D$, so (C1) holds. In (a), $e_2\subset\B$ and $e_1\not\subset\B$, and
-$\B'$ is a push of $\B$ in the same way. In (b), both ends lie in $\B$, and
+disc $D$, so (C1) holds.
+
+For (C2), in (a) $e_2\subset\B$ and $e_1\not\subset\B$, and $\B'$ is a push of
+$\B$ in the same way. In (b) both ends lie in $\B$, and
 $\B'=(\B\setminus(e_1\cup e_2))\cup w_1\cup w_2$ up to closure, which is the
 surgery described; it is again a compact $1$-manifold with the same
-endpoints. (C3) holds since $\A'\triangle\B'=\A\triangle\B$. In a swap the new
-common points are the two walls, which end at the ends of $e_1$ and $e_2$,
-interior points of edges of $\Gamma$. In a merge $e_1$ leaves both
-families, so the hidden cut through it falls into two parts, and each part
-together with one wall is a new hidden cut, from an old switch to an end
-of $e_2$. For (C4), a flip takes a subarc out of
-$\A$ only in a swap, where $e_1$ is a proper part of an $a$-visible piece.
+endpoints.
+
+(C3) holds since $\A'\triangle\B'=\A\triangle\B$. In a swap the new common
+points are the two walls, which end at the ends of $e_1$ and $e_2$, interior
+points of edges of $\Gamma$. In a merge $e_1$ leaves both families, so the
+hidden cut through it falls into two parts, and each part together with one
+wall is a new hidden cut, from an old switch to an end of $e_2$. For (C4), a
+flip takes a subarc of $\Gamma$ out of $\A$ only in a swap, where $e_1$ is a
+proper part of an $a$-visible piece.
 \end{proof}
 
-Cutting two different components of a $1$-manifold and joining the ends the
-other way has a simple effect. A closed curve and any other component
-become one component. Two arcs become two arcs, each made of a half of
-each old one.
+A merge is useful when its two ends lie on different components of $\B$. If one
+of them is a closed curve, the two become one component. If both are arcs, they
+become two arcs again, each made of a half of each old one.
 
 \subsection{Joining two curves of the second sheet}
+
+A merge needs a hidden piece of one curve and a $b$-visible piece of the other
+on the boundary of the same face. The next lemma says that swaps can always
+arrange this.
 
 \begin{lemma}[Surgery]\label{lem:surgery}
 Let $(\A,\B)$ be a configuration, and let $\beta_1\ne\beta_2$ be components
@@ -400,12 +460,23 @@ $\B$, up to an isotopy of $Q$ that moves no endpoint, by cutting $\beta_1$
 and $\beta_2$ once each and joining each end of $\beta_1$ to an end of
 $\beta_2$.
 \end{lemma}
-\begin{proof}
-We use swaps to bring a $b$-visible piece of $\beta_1$ and a hidden piece of
-$\beta_1$ or $\beta_2$ to the boundary of one face, next to a piece of the
-other curve of the right kind, and then merge.
 
-Two tools first. Let $h$ be a hidden cut on the boundary of a face $U$,
+\begin{figure}[ht]
+\centering
+\input{figures/surgery}
+\caption{The proof of Lemma~\ref{lem:surgery}. (a) A swap at a switch $p$, on
+the far side of $f$: whichever part of $f$ the face $U$ borders, it then
+borders a piece of the other kind too. (b) The path $\rho$ from $\beta_1$ to
+$\beta_2$. (c) Two swaps have carried $\beta_1$ to the last face. (d) The swap
+of $D'$ gives $\beta_1$ hidden pieces there. (e) A merge along the grey band
+of (d) joins the two curves.}
+\label{fig:surgery}
+\end{figure}
+
+\begin{proof}
+Figure~\ref{fig:surgery} shows the steps.
+
+\emph{A tool.} Let $h$ be a hidden cut on the boundary of a face $U$,
 ending at a switch $p$ on an edge $f$, and let $f_a$, $f_b$ be the
 $a$-visible and $b$-visible parts of $f$ at $p$ (Lemma~\ref{lem:local}a).
 Near $p$ the face $U$ lies between $h$ and one of $f_a$, $f_b$. Inside a
@@ -423,33 +494,34 @@ $U$.) With Lemma~\ref{lem:local}(c) this gives, for any face $U$:
 \item[(T2)] after at most one swap, $\bd U$ contains an $a$-visible piece.
 \end{itemize}
 
-Now let $\rho$ be the given path. We may take it simple, crossing $G$
-transversally, and staying away from switches, touchings and $\bd Q$; an
-end that sits at such a point is slid a little along $\B$. The swaps of
-(T1) and (T2) are made in neighbourhoods of switches that $\rho$ avoids.
+\emph{The path.} Let $\rho$ be the given path. We may take it simple, crossing
+$G$ transversally, and staying away from switches, touchings and $\bd Q$; an
+end that sits at such a point is slid a little along $\B$. Its interior misses
+$\B$, so it crosses only $a$-visible pieces, say $x_1,\dots,x_m$ in this order,
+and it passes through faces $U_0,\dots,U_m$. It starts on a piece $g$ of
+$\beta_1$ on $\bd U_0$ and ends on a piece $d$ of $\beta_2$ on $\bd U_m$.
+
 Every flip below subdivides faces; by ``the face $U_i$'' we always mean the
-face of the current graph that contains the corresponding stretch of
-$\rho$. The new walls lie in thin bands around stretches of $\rho$
-already used, so the rest of $\rho$ still meets $\B$ nowhere. Its interior misses $\B$, so it crosses
-only $a$-visible pieces, say $x_1,\dots,x_m$ in this order, and it passes
-through faces $U_0,\dots,U_m$. It starts on a piece $g$ of $\beta_1$ on
-$\bd U_0$ and ends on a piece $d$ of $\beta_2$ on $\bd U_m$.
+face of the current graph that contains the corresponding stretch of $\rho$.
+The swaps of (T1) and (T2) are made in neighbourhoods of switches that $\rho$
+avoids, and all other new walls lie in thin bands around stretches of $\rho$
+already used. So the rest of $\rho$ still meets $\B$ nowhere.
 
 \emph{Walking.} By (T1) we may assume that $g$ is $b$-visible, moving the
-start of $\rho$ inside $U_0$. Flip a thin band along $\rho$ in $U_0$, from $g$ to a short segment $s_1$ of $x_1$ around the point where $\rho$
-crosses it: a swap, after which $s_1$ is a
-$b$-visible piece of (the pushed) $\beta_1$, and it borders $U_1$. Repeat
-in $U_1$ with a thinner band from the middle of $s_1$ to a segment
-$s_2\subset x_2$, and so on. The bands are disjoint, since $\rho$ is
-simple. After $m$ swaps a $b$-visible piece $e$ of $\beta_1$ lies on
+start of $\rho$ inside $U_0$. Flip a thin band along $\rho$ in $U_0$, from $g$
+to a short segment $s_1$ of $x_1$ around the point where $\rho$ crosses it: a
+swap, after which $s_1$ is a $b$-visible piece of (the pushed) $\beta_1$, and
+it borders $U_1$. Repeat in $U_1$ with a thinner band from the middle of $s_1$
+to a segment $s_2\subset x_2$, and so on. The bands are disjoint, since $\rho$
+is simple. After $m$ swaps a $b$-visible piece $e$ of $\beta_1$ lies on
 $\bd U_m$, and so does $d$.
 
 \emph{Joining.} If $d$ is hidden, flip a band in $U_m$ from $d$ to $e$: a
 merge, which cuts $\beta_2$ at $d$ and $\beta_1$ at $e$ and joins them.
 If $d$ is $b$-visible, we first need an $a$-visible piece $y$ on
-$\bd U_m$. If $m\ge1$ the part of $x_m$ beside $s_m$ is one; if $m=0$, (T2) gives one.
-Flip a band $D'$ in $U_m$ from $y$ to part of $e$, a swap. Its walls are
-now hidden pieces of $\beta_1$. The band cuts $U_m$ into at most two
+$\bd U_m$. If $m\ge1$ the part of $x_m$ beside $s_m$ is one; if $m=0$, (T2)
+gives one. Flip a band $D'$ in $U_m$ from $y$ to part of $e$, a swap. Its walls
+are now hidden pieces of $\beta_1$. The band cuts $U_m$ into at most two
 faces, each bordering a wall, and $d$ lies on the boundary of one of them.
 In that face, flip a band from the wall to $d$: a merge of $\beta_1$ and
 $\beta_2$.
@@ -465,9 +537,9 @@ A configuration exists.
 \end{lemma}
 \begin{proof}
 We draw $\A$ and then let $\B=\overline{\Gamma\triangle\A}$. For this to be
-a $1$-manifold, $\A$ has to pass every touching, entering and leaving
-along pieces of $\Gamma$; it must begin and end along $\Gamma$; and it must
-never cross an edge of $\Gamma$ in a single point.
+a $1$-manifold, $\A$ has to begin and end along $\Gamma$, to pass every
+touching, entering and leaving along pieces of $\Gamma$, and never to cross an
+edge of $\Gamma$ in a single point.
 
 Choose the following \emph{stations}, pairwise disjoint and short: at each
 touching, a path along two of the four pieces of $\Gamma$ that meet there;
@@ -476,17 +548,19 @@ $B_i$, an initial segment of the edge of $\Gamma$ ending there.
 
 The first arc $a_1$ starts at $T_1$ with its station, visits every station
 that is not at some $T_i$ or $B_i$ with $i\ge2$, running through each from
-end to end, and ends with the station at $B_1$. Between stations it runs through $\intr Q$, avoiding the touchings and
-the other stations. This is possible: the part of $a_1$ drawn so far is an
-arc attached to $\bd Q$, the remaining stations are disjoint arcs, and the
-complement of all of these in $\intr Q$ is connected, so the next station
-can always be reached. Wherever such a connecting path would cross an edge
-of $\Gamma$, we let it run along the edge for a short stretch before
-leaving on the other side. The points $T_i$, $B_i$ with $i\ge2$ now lie on
-one side of $a_1$, on the boundary of a disc, in an order that allows
-disjoint arcs $a_i$ from $T_i$ to $B_i$ inside it. Draw these, each
-beginning and ending with its station and crossing edges of $\Gamma$ only
-in the same way, by a short stretch along the edge.
+end to end, and ends with the station at $B_1$. Between stations it runs
+through $\intr Q$, avoiding the touchings and the other stations. This is
+possible: the part of $a_1$ drawn so far is an arc attached to $\bd Q$, the
+remaining stations are disjoint arcs, and the complement of all of these in
+$\intr Q$ is connected, so the next station can always be reached. Wherever
+such a connecting path would cross an edge of $\Gamma$, we let it run along
+the edge for a short stretch before leaving on the other side.
+
+The points $T_i$, $B_i$ with $i\ge2$ now lie on one side of $a_1$, on the
+boundary of a disc, in an order that allows disjoint arcs $a_i$ from $T_i$ to
+$B_i$ inside it. Draw these, each beginning and ending with its station and
+crossing edges of $\Gamma$ only in the same way, by a short stretch along the
+edge.
 
 (C1) holds by construction and (C4) by the stations on the edges. Let
 $\B=\overline{\Gamma\triangle\A}$. At a point of an edge of $\Gamma$ where
@@ -503,7 +577,7 @@ with the stretches of $\A$ off $\Gamma$ as hidden cuts.
 
 Start from the configuration of Lemma~\ref{lem:start}. In any
 configuration $\B$ has exactly $l$ arcs, since it has $2l$ endpoints, and
-some closed curves.
+some closed curves. We first remove the closed curves and then sort the arcs.
 
 \emph{Closed curves.} Let $\gamma$ be a closed curve of $\B$. Since
 $l\ge1$, $\B$ has another component. Take a path from $\gamma$ to
@@ -518,19 +592,30 @@ arcs.
 some $j\ge 1$ the arcs at $L_1,\dots,L_{j-1}$ end at
 $R_1,\dots,R_{j-1}$ respectively. Let $\omega'$ be the arc at $L_j$ and
 $\omega$ the arc at $R_j$. If they are the same arc, there is nothing to
-do. Otherwise let $x$ and $y$ be their other ends. Consider the region of
-$Q\setminus\B$ just below the arc from $L_{j-1}$ to $R_{j-1}$, or below $T$
-if $j=1$. Its boundary runs down $L$ to $L_j$ and down $R$ to $R_j$, so
-both $\omega'$ and $\omega$ lie on it, and a path through the region joins
-them. Apply Lemma~\ref{lem:surgery}. The two new arcs each consist of half
-of $\omega'$ and half of $\omega$, so they pair the four ends either as
-$\{L_jR_j,\ xy\}$ or as $\{L_jy,\ R_jx\}$. Going around $\bd Q$, no end of
-an arc of $\B$ other than those of the first $j-1$ arcs lies between $L_j$
-and $R_j$ on the upper side. Since $\omega'$ and $\omega$ were disjoint, the
-four ends therefore lie in the cyclic order $L_j,R_j,y,x$. In this order
-the chords $L_jy$ and $R_jx$ cross, and disjoint arcs in a disc cannot
-realize crossing chords. So the new arcs are $L_jR_j$ and $xy$: the arc at
-$L_j$ now ends at $R_j$, and the first $j-1$ arcs were not touched.
+do. Otherwise let $x$ and $y$ be their other ends (Figure~\ref{fig:pairing}).
+Consider the region of $Q\setminus\B$ just below the arc from $L_{j-1}$ to
+$R_{j-1}$, or below $T$ if $j=1$. Its boundary runs down $L$ to $L_j$ and down
+$R$ to $R_j$, so both $\omega'$ and $\omega$ lie on it, and a path through the
+region joins them. Apply Lemma~\ref{lem:surgery}. The two new arcs each
+consist of half of $\omega'$ and half of $\omega$, so they pair the four ends
+either as $\{L_jR_j,\ xy\}$ or as $\{L_jy,\ R_jx\}$.
+
+\begin{figure}[ht]
+\centering
+\input{figures/pairing}
+\caption{Sorting the arcs of the second sheet. Joining $\omega'$ and $\omega$
+along the dotted path must connect $L_j$ to $R_j$: the other way to pair the
+ends would make the new arcs cross.}
+\label{fig:pairing}
+\end{figure}
+
+The second is impossible. Going around $\bd Q$, no end of an arc of $\B$ other
+than those of the first $j-1$ arcs lies between $L_j$ and $R_j$ on the upper
+side. Since $\omega'$ and $\omega$ were disjoint, the four ends therefore lie
+in the cyclic order $L_j,R_j,y,x$. In this order the chords $L_jy$ and $R_jx$
+cross, and disjoint arcs in a disc cannot realize crossing chords. So the new
+arcs are $L_jR_j$ and $xy$: the arc at $L_j$ now ends at $R_j$, and the first
+$j-1$ arcs were not touched.
 
 By induction on $j$ we reach a configuration in which the arc at $L_j$
 ends at $R_j$ for every $j$. Here we use $t_L=t_R$. By
@@ -552,24 +637,15 @@ that triangle, a single hidden cut ends on its edge, and it can be shrunk
 back into the corner.
 \end{remark}
 
-\begin{remark}[Proof by picture]
-The proof is a procedure one can watch. Cut the first sheet along any
-curves that follow the picture's boundary for a stretch at every edge and
-through every touching. What is left of the boundary, together with the
-stretches where the first cut strayed, is what the second sheet must cut:
-a few arcs and many loops. A sheet cannot be cut along a loop. Each loop
-is then opened into a neighbouring curve by a narrow band whose two walls
-are cut in both sheets, and so vanish from the picture.
-\end{remark}
+\section{How many hidden cuts?}\label{sec:cost}
 
-\section{How many hidden cuts?}
-
-Hidden cuts cost the weaver: each is a place where two strips must be
-threaded through each other exactly, and thin paper tears there. Let
-$h^*(M)$ be the least number of hidden cuts in a weave with picture $M$.
-The proof above is not meant to be economical: each repair may have to cross
-the hidden cuts left by the earlier ones, and we do not bound their number.
-Two counting arguments bound $h^*$ from below.
+Hidden cuts cost the weaver: at each of them two strips must be threaded
+through each other exactly, and thin paper tears there. Let $h^*(M)$ be the
+least number of hidden cuts in a weave with picture $M$. The proof above is
+not meant to be economical: each repair may have to cross the hidden cuts left
+by the earlier ones, and we do not bound their number. From below, $h^*$ is
+bounded by two counting arguments. One counts meetings of arcs, and the other
+counts what it takes to reach an island.
 
 \begin{lemma}[Meetings]\label{lem:meet}
 A weave whose picture has $t$ touchings has at least $kl-t$ hidden cuts.
@@ -589,13 +665,13 @@ $\bd Q$. The number of hidden cuts with exactly one end on $S$ is even and
 at least two.
 \end{lemma}
 \begin{proof}
-Some arc $a$ of $\A$ has a visible piece on $S$: an arc of $\A$ passes
+Some arc $a$ of $\A$ has a visible piece on $S$. Indeed an arc of $\A$ passes
 every touching, and a component without touchings is a closed curve, which
-cannot lie entirely in arcs of $\B$, since an arc contains no closed
-curve. The ends of $a$ are on $\bd Q$,
-off $S$, and $a$ can pass between $S$ and the rest of $\Gamma$ only along
-hidden cuts with one end on $S$. It does so an even, positive number of
-times. Each hidden cut lies on one arc of $\A$; sum over these arcs.
+cannot lie entirely in arcs of $\B$, since an arc contains no closed curve.
+The ends of $a$ are on $\bd Q$, off $S$, and $a$ can pass between $S$ and the
+rest of $\Gamma$ only along hidden cuts with one end on $S$. It does so an
+even, positive number of times. Each hidden cut lies on one arc of $\A$; sum
+over these arcs.
 \end{proof}
 
 \begin{corollary}[Faces with holes]\label{cor:faces}
@@ -615,109 +691,34 @@ face, so one with exactly one end on $S$ lies in $U$, and by
 Lemma~\ref{lem:island} there are at least two. Taking one hole, or all of
 them, we see that every component of $\bd U$, the outer one included, is
 joined to the others by at least two hidden cuts in $U$. Each hidden cut
-joins two components, so $U$ contains at least $c(U)$ of them, and different faces contain different ones. For the
-last claim, each of the $p$ components bounds a hole of exactly one face, so
-the sum is $p$ plus the number of faces with holes.
+joins two components, so $U$ contains at least $c(U)$ of them, and different
+faces contain different ones. For the last claim, each of the $p$ components
+bounds a hole of exactly one face, so the sum is $p$ plus the number of faces
+with holes.
 \end{proof}
+
+Each of the small pictures in Figure~\ref{fig:gallery} attains one of the two
+bounds. The four islands there show how islands in one face can share. Hidden
+cuts lead from the cross to the first island, from each island to the next, and
+from the last back to the cross. The two arcs follow this ring together, and
+part at each island to pass it on either side.
 
 \begin{figure}[ht]
 \centering
-\begin{tikzpicture}[scale=1.35,line cap=round,line join=round]
-\begin{scope}
-\fill[paper!75] (1.5,1.5) rectangle (3,3) (0,0) rectangle (1.5,1.5) (.4,1.9) rectangle (1,2.6);
-\draw[gray] (0,0) rectangle (3,3);
-\draw[cutA,very thick] (1.5,3)--(1.5,2.25) (1,2.25)--(1,2.6)--(.4,2.6)--(.4,1.9)--(.7,1.9) (.7,1.5)--(1.5,1.5)--(1.5,0);
-\draw[cutB,very thick] (0,1.5)--(.7,1.5) (.7,1.9)--(1,1.9)--(1,2.25) (1.5,2.25)--(1.5,1.5)--(3,1.5);
-\draw[hid,very thick,densely dashed] (1,2.25)--(1.5,2.25) (.7,1.9)--(.7,1.5);
-\node[font=\small] at (1.5,-.3) {(a)};
-\end{scope}
-\begin{scope}[xshift=4.6cm]
-\fill[paper!75] (0.6,3) rectangle (1.2,2.4);
-\fill[paper!75] (1.8,3) rectangle (2.4,2.4);
-\fill[paper!75] (0,2.4) rectangle (0.6,1.8);
-\fill[paper!75] (1.2,2.4) rectangle (1.8,1.8);
-\fill[paper!75] (2.4,2.4) rectangle (3,1.8);
-\fill[paper!75] (0.6,1.8) rectangle (1.2,1.2);
-\fill[paper!75] (1.8,1.8) rectangle (2.4,1.2);
-\fill[paper!75] (0,1.2) rectangle (0.6,0.6);
-\fill[paper!75] (1.2,1.2) rectangle (1.8,0.6);
-\fill[paper!75] (2.4,1.2) rectangle (3,0.6);
-\fill[paper!75] (0.6,0.6) rectangle (1.2,0);
-\fill[paper!75] (1.8,0.6) rectangle (2.4,0);
-\fill[white] (0.6,2.57)--(0.77,2.4)--(0.6,2.23)--(0.43,2.4)--cycle;
-\fill[paper!75] (1.2,2.57)--(1.37,2.4)--(1.2,2.23)--(1.03,2.4)--cycle;
-\fill[paper!75] (1.8,2.57)--(1.97,2.4)--(1.8,2.23)--(1.63,2.4)--cycle;
-\fill[white] (2.4,2.57)--(2.57,2.4)--(2.4,2.23)--(2.23,2.4)--cycle;
-\fill[paper!75] (0.6,1.97)--(0.77,1.8)--(0.6,1.63)--(0.43,1.8)--cycle;
-\fill[white] (1.2,1.97)--(1.37,1.8)--(1.2,1.63)--(1.03,1.8)--cycle;
-\fill[paper!75] (1.8,1.97)--(1.97,1.8)--(1.8,1.63)--(1.63,1.8)--cycle;
-\fill[paper!75] (2.4,1.97)--(2.57,1.8)--(2.4,1.63)--(2.23,1.8)--cycle;
-\fill[paper!75] (0.6,1.37)--(0.77,1.2)--(0.6,1.03)--(0.43,1.2)--cycle;
-\fill[paper!75] (1.2,1.37)--(1.37,1.2)--(1.2,1.03)--(1.03,1.2)--cycle;
-\fill[paper!75] (1.8,1.37)--(1.97,1.2)--(1.8,1.03)--(1.63,1.2)--cycle;
-\fill[paper!75] (2.4,1.37)--(2.57,1.2)--(2.4,1.03)--(2.23,1.2)--cycle;
-\fill[white] (0.6,0.77)--(0.77,0.6)--(0.6,0.43)--(0.43,0.6)--cycle;
-\fill[paper!75] (1.2,0.77)--(1.37,0.6)--(1.2,0.43)--(1.03,0.6)--cycle;
-\fill[paper!75] (1.8,0.77)--(1.97,0.6)--(1.8,0.43)--(1.63,0.6)--cycle;
-\fill[white] (2.4,0.77)--(2.57,0.6)--(2.4,0.43)--(2.23,0.6)--cycle;
-\draw[gray] (0,0) rectangle (3,3);
-\draw[cutA,thick] (0.6,2.57)--(0.685,2.485) (0.6,2.23)--(0.515,2.315) (1.2,2.57)--(1.285,2.485)
-  (1.2,2.23)--(1.115,2.315) (1.8,2.57)--(1.715,2.485) (1.8,2.23)--(1.885,2.315)
-  (2.4,2.57)--(2.315,2.485) (2.4,2.23)--(2.485,2.315) (0.6,1.97)--(0.685,1.885)
-  (0.6,1.63)--(0.515,1.715) (1.2,1.97)--(1.285,1.885) (1.2,1.63)--(1.115,1.715)
-  (1.8,1.97)--(1.885,1.885) (1.8,1.63)--(1.715,1.715) (2.4,1.97)--(2.315,1.885)
-  (2.4,1.63)--(2.485,1.715) (0.6,1.37)--(0.515,1.285) (0.6,1.03)--(0.685,1.115)
-  (1.2,1.37)--(1.285,1.285) (1.2,1.03)--(1.115,1.115) (1.8,1.37)--(1.715,1.285)
-  (1.8,1.03)--(1.885,1.115) (2.4,1.37)--(2.485,1.285) (2.4,1.03)--(2.315,1.115)
-  (0.6,0.77)--(0.515,0.685) (0.6,0.43)--(0.685,0.515) (1.2,0.77)--(1.115,0.685)
-  (1.2,0.43)--(1.285,0.515) (1.8,0.77)--(1.885,0.685) (1.8,0.43)--(1.715,0.515)
-  (2.4,0.77)--(2.485,0.685) (2.4,0.43)--(2.315,0.515) (0.6,3)--(0.6,2.57)
-  (0.6,2.23)--(0.6,1.97) (0.6,1.63)--(0.6,1.37) (0.6,1.03)--(0.6,0.77)
-  (0.6,0.43)--(0.6,0) (1.2,3)--(1.2,2.57) (1.2,2.23)--(1.2,1.97)
-  (1.2,1.63)--(1.2,1.37) (1.2,1.03)--(1.2,0.77) (1.2,0.43)--(1.2,0)
-  (1.8,3)--(1.8,2.57) (1.8,2.23)--(1.8,1.97) (1.8,1.63)--(1.8,1.37)
-  (1.8,1.03)--(1.8,0.77) (1.8,0.43)--(1.8,0) (2.4,3)--(2.4,2.57)
-  (2.4,2.23)--(2.4,1.97) (2.4,1.63)--(2.4,1.37) (2.4,1.03)--(2.4,0.77)
-  (2.4,0.43)--(2.4,0);
-\draw[cutB,thick] (0.77,2.4)--(0.685,2.485) (0.43,2.4)--(0.515,2.315) (1.37,2.4)--(1.285,2.485)
-  (1.03,2.4)--(1.115,2.315) (1.63,2.4)--(1.715,2.485) (1.97,2.4)--(1.885,2.315)
-  (2.23,2.4)--(2.315,2.485) (2.57,2.4)--(2.485,2.315) (0.77,1.8)--(0.685,1.885)
-  (0.43,1.8)--(0.515,1.715) (1.37,1.8)--(1.285,1.885) (1.03,1.8)--(1.115,1.715)
-  (1.97,1.8)--(1.885,1.885) (1.63,1.8)--(1.715,1.715) (2.23,1.8)--(2.315,1.885)
-  (2.57,1.8)--(2.485,1.715) (0.43,1.2)--(0.515,1.285) (0.77,1.2)--(0.685,1.115)
-  (1.37,1.2)--(1.285,1.285) (1.03,1.2)--(1.115,1.115) (1.63,1.2)--(1.715,1.285)
-  (1.97,1.2)--(1.885,1.115) (2.57,1.2)--(2.485,1.285) (2.23,1.2)--(2.315,1.115)
-  (0.43,0.6)--(0.515,0.685) (0.77,0.6)--(0.685,0.515) (1.03,0.6)--(1.115,0.685)
-  (1.37,0.6)--(1.285,0.515) (1.97,0.6)--(1.885,0.685) (1.63,0.6)--(1.715,0.515)
-  (2.57,0.6)--(2.485,0.685) (2.23,0.6)--(2.315,0.515) (0,0.6)--(0.43,0.6)
-  (0.77,0.6)--(1.03,0.6) (1.37,0.6)--(1.63,0.6) (1.97,0.6)--(2.23,0.6)
-  (2.57,0.6)--(3,0.6) (0,1.2)--(0.43,1.2) (0.77,1.2)--(1.03,1.2)
-  (1.37,1.2)--(1.63,1.2) (1.97,1.2)--(2.23,1.2) (2.57,1.2)--(3,1.2)
-  (0,1.8)--(0.43,1.8) (0.77,1.8)--(1.03,1.8) (1.37,1.8)--(1.63,1.8)
-  (1.97,1.8)--(2.23,1.8) (2.57,1.8)--(3,1.8) (0,2.4)--(0.43,2.4)
-  (0.77,2.4)--(1.03,2.4) (1.37,2.4)--(1.63,2.4) (1.97,2.4)--(2.23,2.4)
-  (2.57,2.4)--(3,2.4);
-\draw[hid,thick,densely dashed] (0.685,2.485)--(0.515,2.315) (1.285,2.485)--(1.115,2.315) (1.715,2.485)--(1.885,2.315)
-  (2.315,2.485)--(2.485,2.315) (0.685,1.885)--(0.515,1.715) (1.285,1.885)--(1.115,1.715)
-  (1.885,1.885)--(1.715,1.715) (2.315,1.885)--(2.485,1.715) (0.515,1.285)--(0.685,1.115)
-  (1.285,1.285)--(1.115,1.115) (1.715,1.285)--(1.885,1.115) (2.485,1.285)--(2.315,1.115)
-  (0.515,0.685)--(0.685,0.515) (1.115,0.685)--(1.285,0.515) (1.885,0.685)--(1.715,0.515)
-  (2.485,0.685)--(2.315,0.515);
-\node[font=\small] at (1.5,-.3) {(b)};
-\end{scope}
-\end{tikzpicture}
-\caption{Two weaves with the fewest hidden cuts. Blue: in $\A$ only; orange:
-in $\B$ only; dashed green: hidden. (a) An island beside a cross needs two.
-Both cuts go around the island, one on each side. (b) The comb $C_2$ as a
-smoothing of the $4\times4$ grid, with 16 hidden cuts.}
-\label{fig:least}
+\input{figures/gallery}
+\caption{Weaves with the fewest hidden cuts; colours as in
+Figure~\ref{fig:example}. That no weave has fewer follows from
+Lemma~\ref{lem:meet} and Corollary~\ref{cor:faces}; see
+Table~\ref{tab:small}.}
+\label{fig:gallery}
 \end{figure}
 
 \paragraph{Grids.}
 The bound of Lemma~\ref{lem:meet} is attained exactly by the pictures
 obtained from a grid. Take $k$ vertical and $l$ horizontal lines. At each
 of the $kl$ crossings either keep the crossing, or \emph{smooth} it in one
-of the two ways, joining the four ends in pairs without crossing.
+of the two ways, joining the four ends in pairs without crossing
+(Figure~\ref{fig:comb}a).
 
 \begin{proposition}\label{prop:grid}
 A picture with $t$ touchings has $h^*=kl-t$ if and only if its boundary is
@@ -727,7 +728,7 @@ the $k\times l$ grid by keeping $t$ crossings and smoothing the others.
 \begin{proof}
 Given such a smoothing, draw the lines and, at each smoothed crossing, let
 the two lines run together along a short diagonal placed so that the
-visible cuts form the chosen smoothing, as in Figure~\ref{fig:model}(a).
+visible cuts form the chosen smoothing.
 Conversely, with $kl-t$ hidden cuts the count in Lemma~\ref{lem:meet} is
 exact: every arc of $\A$ meets every arc of $\B$ once, at a touching or
 along a hidden cut. Shrinking each hidden cut to a point gives $k$ disjoint
@@ -735,6 +736,18 @@ arcs from $T$ to $B$ and $l$ from $L$ to $R$, any two meeting once, which
 is a grid up to homeomorphism; and $\Gamma$ is the smoothing of it at the
 points that were hidden cuts.
 \end{proof}
+
+\begin{figure}[ht]
+\centering
+\input{figures/comb}
+\caption{(a) A crossing kept, and smoothed in the two ways. (b) The
+$4\times4$ grid, with a tree that joins the white faces inside to those on
+the sides of the square, which count as one (open circles). (c) Joining the
+white pairs along the tree and the black pairs at the other eleven crossings
+leaves one black disc that reaches every side twice: the comb $C_2$, woven
+with 16 hidden cuts.}
+\label{fig:comb}
+\end{figure}
 
 \begin{corollary}[Combs]\label{cor:comb}
 Let $C_m$ be a square in the middle of $Q$ with $m$ arms reaching each
@@ -744,19 +757,19 @@ vertices and corners.
 \begin{proof}
 Here $k=l=2m$ and there are no touchings, so Lemma~\ref{lem:meet} gives
 $h^*\ge4m^2$. For the other direction we smooth the $2m\times2m$ grid to a
-comb. Colour the $(2m+1)^2$ faces of the grid like a checkerboard with white
-corners. Then $m$ black faces lie on each side of $Q$. Two white and two
-black faces meet at each crossing, and a smoothing joins either the white
-pair or the black pair there. Let $W$ be the graph of white faces, with an
-edge for each crossing, and let $W'$ be $W$ with all white faces on $\bd Q$
-merged into one vertex. $W'$ is connected, and the graph of black faces is its
-plane dual. Choose a spanning tree of $W'$, join the white pair at its
-crossings, and join the black pair at all others. The edges outside a spanning
-tree form a spanning tree of the dual, so the black faces become one disc,
-which reaches each side $m$ times. Each white piece is a tree of faces with
-exactly one face on $\bd Q$, so it is a disc too, and there are no closed
+comb (Figure~\ref{fig:comb}b,c). Colour the $(2m+1)^2$ faces of the grid like a
+checkerboard with white corners. Then $m$ black faces lie on each side of $Q$.
+Two white and two black faces meet at each crossing, and a smoothing joins
+either the white pair or the black pair there. Let $W$ be the graph of white
+faces, with an edge for each crossing, and let $W'$ be $W$ with all white faces
+on $\bd Q$ merged into one vertex. $W'$ is connected, and the graph of black
+faces is its plane dual. Choose a spanning tree of $W'$, join the white pair at
+its crossings, and join the black pair at all others. The edges outside a
+spanning tree form a spanning tree of the dual, so the black faces become one
+disc, which reaches each side $m$ times. Each white piece is a tree of faces
+with exactly one face on $\bd Q$, so it is a disc too, and there are no closed
 curves. Up to a homeomorphism as in Proposition~\ref{prop:grid}, this picture
-is $C_m$ (Figure~\ref{fig:least}b).
+is $C_m$.
 \end{proof}
 
 In the other direction, a different and longer construction weaves every
@@ -764,97 +777,62 @@ picture satisfying Theorem~\ref{thm:main} with $O(n^2)$ hidden cuts, where
 $n$ is the number of vertices and edges of $\Gamma$ \cite{note}. By the combs
 this is the right order.
 
-\section{No hidden cuts at all is hard}
+\section{No hidden cuts at all is hard}\label{sec:hard}
 
 \begin{theorem}\label{thm:hard}
 It is NP-complete to decide whether a picture can be woven without hidden
 cuts, even if $k=l=1$.
 \end{theorem}
 
-So computing $h^*$ is NP-hard. Theorem~\ref{thm:gap} below says more: $h^*$
-cannot even be approximated.
+The contrast with Theorem~\ref{thm:main} is the point of this section:
+whether a picture can be woven is easy to see, and whether it can be woven
+\emph{simply} is hard.
 
-Without hidden cuts the two families simply share out the boundary:
+Without hidden cuts the two families just share out the boundary:
 $\A\cup\B=\Gamma$, each edge of $\Gamma$ lies in one of them, and both pass
 through every touching. A proposed sharing is checked at once, so the
 problem is in NP. For hardness we use Hamilton cycles in planar cubic
-graphs, which are NP-complete to find \cite{gjt}.
+graphs, which are NP-complete to find \cite{gjt}. We need the cycle to pass
+through a given edge, and a small gadget arranges that.
 
 \begin{lemma}\label{lem:edge}
 It is NP-complete to decide whether a plane cubic graph has a Hamilton
 cycle through a given edge.
 \end{lemma}
+
+\begin{figure}[ht]
+\centering
+\input{figures/gadget}
+\caption{(a) The gadget $X$ that replaces a vertex: a cube without the vertex
+$001$, with a diamond on the edge between $000$ and $100$. (b)--(d) Hamilton
+paths between each two of its three terminals. All of them use $e'$.}
+\label{fig:gadget}
+\end{figure}
+
 \begin{proof}
 Take the cube on the $3$-bit strings, delete the edge $000$--$100$, and
 join $000$ and $100$ to the two vertices of degree $2$ of a diamond ($K_4$
 less an edge). Call the result $Y$ and the new edge at $000$ $e'$. Every
 Hamilton cycle of $Y$ must enter and leave the diamond, so it uses $e'$.
 Let $X=Y-001$, with terminals $000$, $011$, $101$, the neighbours of
-$001$. A Hamilton path of $X$ between two terminals closes through $001$ to
-a Hamilton cycle of $Y$, so it uses $e'$. Each pair of terminals is joined by
-such a path: writing $D$ for a Hamilton path of the diamond between its two
-vertices of degree $2$,
+$001$ (Figure~\ref{fig:gadget}). A Hamilton path of $X$ between two terminals
+closes through $001$ to a Hamilton cycle of $Y$, so it uses $e'$. Each pair of
+terminals is joined by such a path: writing $D$ for a Hamilton path of the
+diamond between its two vertices of degree $2$,
 \begin{gather*}
 000,\,D,\,100,\,101,\,111,\,110,\,010,\,011;\qquad
 000,\,D,\,100,\,110,\,010,\,011,\,111,\,101;\\
 011,\,010,\,000,\,D,\,100,\,110,\,111,\,101 .
 \end{gather*}
-Now replace a vertex $v$ of
-a plane cubic graph $H$ by $X$, attaching the terminals to the neighbours
-of $v$ in the right cyclic order. The result $H'$ is plane and cubic. A
-Hamilton cycle of $H'$ crosses the three edges at $X$ exactly twice, so it
-restricts to a Hamilton path of $X$ and contracts to a Hamilton cycle of
-$H$; conversely every Hamilton cycle of $H$ expands. So $H'$ has a
-Hamilton cycle through $e'$ if and only if $H$ is Hamiltonian. Moreover,
+
+Now replace a vertex $v$ of a plane cubic graph $H$ by $X$, attaching the
+terminals to the neighbours of $v$ in the right cyclic order. The result $H'$
+is plane and cubic. A Hamilton cycle of $H'$ crosses the three edges at $X$
+exactly twice, so it restricts to a Hamilton path of $X$ and contracts to a
+Hamilton cycle of $H$; conversely every Hamilton cycle of $H$ expands. So $H'$
+has a Hamilton cycle through $e'$ if and only if $H$ is Hamiltonian. Moreover,
 every Hamilton cycle of $H'$ uses $e'$.
 \end{proof}
-
-\begin{figure}[ht]
-\centering
-\begin{tikzpicture}[scale=1.05,line cap=round,line join=round]
-\begin{scope}
-\coordinate (x) at (0,0); \coordinate (y) at (4,0);
-\coordinate (z) at (2,3.4); \coordinate (w) at (2,1.25);
-\coordinate (xy) at (2,0); \coordinate (yz) at (3,1.7);
-\coordinate (zx) at (1,1.7); \coordinate (wx) at (1,.625);
-\coordinate (wy) at (3,.625); \coordinate (wz) at (2,2.325);
-\draw[gray!70,thick] (x)--(y)--(z)--cycle (w)--(x) (w)--(y) (w)--(z);
-\draw[black,line width=1.6pt] (x)--(y)--(z)--(w)--cycle;
-\foreach \p/\n/\q in {x/x/below left,y/y/below right,z/z/above,w/w/right}
-  {\fill (\p) circle (2pt); \node[font=\small,\q] at (\p) {$\n$};}
-\node[font=\scriptsize] at (2,-.3) {$e$};
-\node[font=\small] at (2,-1.05) {$H=K_4$, a cycle through $e$};
-\end{scope}
-\begin{scope}[xshift=6.2cm]
-\coordinate (x) at (0,0); \coordinate (y) at (4,0);
-\coordinate (z) at (2,3.4); \coordinate (w) at (2,1.25);
-\coordinate (xy) at (2,0); \coordinate (yz) at (3,1.7);
-\coordinate (zx) at (1,1.7); \coordinate (wx) at (1,.625);
-\coordinate (wy) at (3,.625); \coordinate (wz) at (2,2.325);
-% The triangles of x, y and z each have one side in the outer face: it runs
-% round the outside of its vertex.
-\fill[paper!55] (zx) .. controls (-1,-.433) and (-.667,-1) .. (xy)--(wx)--cycle;
-\fill[paper!55] (xy) .. controls (4.667,-1) and (5,-.433) .. (yz)--(wy)--cycle;
-\fill[paper!55] (yz) .. controls (2.333,4.3) and (1.667,4.3) .. (zx)--(wz)--cycle;
-\fill[paper!55] (wx)--(wy)--(wz)--cycle;
-\draw[cutA,line width=1.5pt] (xy) .. controls (-.667,-1) and (-1,-.433) .. (zx)
-  --(wx)--(wy)--(wz)--(yz) .. controls (5,-.433) and (4.667,-1) .. (xy);
-\draw[cutB,line width=1.5pt] (yz) .. controls (2.333,4.3) and (1.667,4.3) .. (zx)
-  --(wz)--(wx)--(xy)--(wy)--cycle;
-\foreach \p in {xy,yz,zx,wx,wy,wz} {\fill (\p) circle (1.6pt);}
-\node[font=\scriptsize] at (2,-.55) {midpoint of $e$};
-\node[font=\small] at (2,-1.05) {the triangles, shared out};
-\end{scope}
-\end{tikzpicture}
-\caption{The reduction for $H=K_4$. Each vertex becomes a triangle, and two
-triangles touch at the middle of their common edge; the triangles of $x$,
-$y$ and $z$ reach round the outside of their vertices. Opened at the midpoint
-of $e$ and stretched to the four sides of $Q$, this is a picture. Its
-boundary can be shared between the two sheets, blue and orange, exactly
-when $H$ has a Hamilton cycle through $e$: each sheet's cut follows the
-cycle, and turns back where the cycle leaves out an edge.}
-\label{fig:k4}
-\end{figure}
 
 \paragraph{The triangle picture.}
 Let $H$ be a plane cubic graph and $e=xy$ an edge. For each vertex $z$ let
@@ -866,6 +844,52 @@ four pieces end at one point on each of $T$, $R$, $B$, $L$, and
 $\Delta_x$, $\Delta_y$ become regions holding two opposite corners of
 $Q$. The result is a picture $M(H,e)$ with $k=l=1$, of size linear in $H$,
 in which every other midpoint is a touching.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.05,line cap=round,line join=round]
+\begin{scope}
+\coordinate (x) at (0,0); \coordinate (y) at (4,0);
+\coordinate (z) at (2,3.4); \coordinate (w) at (2,1.25);
+\draw[gray!70,thick] (x)--(y)--(z)--cycle (w)--(x) (w)--(y) (w)--(z);
+\draw[black,line width=1.6pt] (x)--(y)--(z)--(w)--cycle;
+\foreach \p/\n/\q in {x/x/below left,y/y/below right,z/z/above,w/w/right}
+  {\fill (\p) circle (2pt); \node[font=\small,\q] at (\p) {$\n$};}
+\node[font=\scriptsize] at (2,-.3) {$e$};
+\node[font=\small] at (2,-1.05) {$H=K_4$, a cycle through $e$};
+\end{scope}
+\begin{scope}[xshift=6.2cm]
+\coordinate (xy) at (2,0); \coordinate (yz) at (3,1.7);
+\coordinate (zx) at (1,1.7); \coordinate (wx) at (1,.625);
+\coordinate (wy) at (3,.625); \coordinate (wz) at (2,2.325);
+% The triangles of x, y and z each have one side in the outer face: it runs
+% round the outside of its vertex.
+\fill[tint] (zx) .. controls (-1,-.433) and (-.667,-1) .. (xy)--(wx)--cycle;
+\fill[tint] (xy) .. controls (4.667,-1) and (5,-.433) .. (yz)--(wy)--cycle;
+\fill[tint] (yz) .. controls (2.333,4.3) and (1.667,4.3) .. (zx)--(wz)--cycle;
+\fill[tint] (wx)--(wy)--(wz)--cycle;
+\draw[cutA,line width=1.5pt] (xy) .. controls (-.667,-1) and (-1,-.433) .. (zx)
+  --(wx)--(wy)--(wz)--(yz) .. controls (5,-.433) and (4.667,-1) .. (xy);
+\draw[cutB,line width=1.5pt] (yz) .. controls (2.333,4.3) and (1.667,4.3) .. (zx)
+  --(wz)--(wx)--(xy)--(wy)--cycle;
+\foreach \p in {xy,yz,zx,wx,wy,wz} {\fill (\p) circle (1.6pt);}
+\node[font=\scriptsize] at (.75,.6) {$\Delta_x$};
+\node[font=\scriptsize] at (3.28,.6) {$\Delta_y$};
+\node[font=\scriptsize] at (2,3) {$\Delta_z$};
+\node[font=\scriptsize] at (2,1.15) {$\Delta_w$};
+\node[font=\scriptsize] at (2,-.55) {midpoint of $e$};
+\node[font=\small] at (2,-1.05) {the triangles, shared out};
+\end{scope}
+\end{tikzpicture}
+\caption{The reduction for $H=K_4$. Each vertex becomes a triangle, and two
+triangles touch at the middle of their common edge; those of $x$, $y$ and $z$
+reach round the outside of their vertices. Opened at the midpoint of $e$ and
+stretched to the four sides of $Q$, this is a picture. Its boundary can be
+shared between the two sheets, blue and orange, exactly when $H$ has a Hamilton
+cycle through $e$: each sheet's cut follows the cycle, and turns back where
+the cycle leaves out an edge.}
+\label{fig:k4}
+\end{figure}
 
 \begin{lemma}\label{lem:claim}
 $M(H,e)$ can be woven without hidden cuts if and only if $H$ has a
@@ -892,27 +916,36 @@ Conversely let $C$ be a Hamilton cycle through $e$ and $N$ its complement.
 For each edge $zw$ of $N$, give the two sides of $\Delta_z$ at its midpoint
 to one family and the two sides of $\Delta_w$ there to the other; the third
 side of each triangle goes to the family that did not get the other two.
-Each family then follows $C$ through every triangle and passes every
-midpoint once, so each is a single closed curve.
+There are two ways to do this, and the choice is free on each edge of $N$
+(Figure~\ref{fig:sides}a). Each family then follows $C$ through every triangle
+and passes every midpoint once, so each is a single closed curve.
 
-It remains to see that the two cross at the midpoint of $e$; if they only
-touched there, they would join $T$ to $L$ or to $R$. Here we use that the
-choice is free on each edge of $N$. Follow $C$ in one direction. Inside each
-triangle one family runs to the left of the other, and changing the choice at
-an edge $zw$ of $N$ exchanges left and right in $\Delta_z$ and in $\Delta_w$
-and nowhere else. The families cross at the midpoint of $e=xy$ exactly when the
-one on the left in $\Delta_x$ is on the right in $\Delta_y$. Since $e\in C$, the
-vertices $x$ and $y$ lie on different edges of $N$, so we can choose this. Cut
-at infinity, the two curves are then an arc from $T$ to $B$ and an arc from
-$L$ to $R$ that share out $\Gamma$.
+It remains to see that the two cross at the midpoint of $e$. If they only
+touched there, they would join $T$ to $L$ or to $R$ (Figure~\ref{fig:sides}b).
+Follow $C$ in one direction. Inside each triangle one family runs to the left
+of the other, and changing the choice at an edge $zw$ of $N$ exchanges left and
+right in $\Delta_z$ and in $\Delta_w$ and nowhere else. The families cross at
+the midpoint of $e=xy$ exactly when the one on the left in $\Delta_x$ is on the
+right in $\Delta_y$. Since $e\in C$, the vertices $x$ and $y$ lie on different
+edges of $N$, so we can choose this. Cut at infinity, the two curves are then
+an arc from $T$ to $B$ and an arc from $L$ to $R$ that share out $\Gamma$.
 \end{proof}
+
+\begin{figure}[ht]
+\centering
+\input{figures/sides}
+\caption{(a) The two ways to share out the triangles at an edge $zw$ of $N$.
+The arrows show the cycle $C$, here drawn upwards past both triangles; from one
+choice to the other, blue and orange change sides in both. (b) At the midpoint
+of $e$, which lies on $C$, the families cross if they change sides between
+$\Delta_x$ and $\Delta_y$, and only touch if they do not.}
+\label{fig:sides}
+\end{figure}
 
 Lemmas~\ref{lem:edge} and~\ref{lem:claim} prove Theorem~\ref{thm:hard}.
 Lemma~\ref{lem:claim} is a form of Kotzig's theorem \cite{kotzig} that a
 cubic graph is Hamiltonian exactly when its line graph splits into two
-Hamilton cycles. The contrast with Theorem~\ref{thm:main} is the point:
-whether a picture can be woven is easy, and whether it can be woven
-\emph{simply} is hard.
+Hamilton cycles.
 
 \paragraph{No approximation either.}
 Since $h^*=0$ is hard to recognize, no polynomial algorithm approximates $h^*$
@@ -924,17 +957,28 @@ For every $\varepsilon>0$ it is NP-hard to tell pictures with $h^*=0$ from
 pictures with $h^*\ge n^{1-\varepsilon}$, where $n$ is the size of $\Gamma$,
 even if $k=l=1$.
 \end{theorem}
+
+\begin{figure}[ht]
+\centering
+\input{figures/chain}
+\caption{The picture $M_q$ for $q=3$. Each box holds a copy of
+$M=M(H',e')$. The arc that leaves one copy at the bottom enters the next at the
+left, so blue and orange exchange roles from copy to copy, and since $q$ is odd
+each ends on the side opposite its start.}
+\label{fig:chain}
+\end{figure}
+
 \begin{proof}
 Let $H$ be a plane cubic graph, and let $H'$ and $e'$ be as in
 Lemma~\ref{lem:edge}. Let $q$ be odd, and place $q$ copies of $M(H',e')$ in
 small squares along the diagonal of $Q$ from the corner between $T$ and $L$
-to the corner between $B$ and $R$. The four ends of each copy lie on the sides
-of its square. Join the end on the right side of each square to the end on the
-top side of the next, and the end on the bottom side to the end on the left
-side of the next. Let the first copy's top and left ends run to $T$ and $L$, and
-the last copy's bottom and right ends to $B$ and $R$. These curves do not
-cross, and the colours fit, so this is a picture $M_q$ with $k=l=1$ and size
-$n=O(q|H|)$.
+to the corner between $B$ and $R$ (Figure~\ref{fig:chain}). The four ends of
+each copy lie on the sides of its square. Join the end on the right side of
+each square to the end on the top side of the next, and the end on the bottom
+side to the end on the left side of the next. Let the first copy's top and
+left ends run to $T$ and $L$, and the last copy's bottom and right ends to $B$
+and $R$. These curves do not cross, and the colours fit, so this is a picture
+$M_q$ with $k=l=1$ and size $n=O(q|H|)$.
 
 If $H$ is Hamiltonian, each copy can be woven without hidden cuts, by one arc
 joining its top to its bottom and one joining its left to its right. Along the
@@ -956,24 +1000,15 @@ $h^*(M_q)\ge q/2$. With $q$ a large enough power of $|H|$, made odd, this is at
 least $n^{1-\varepsilon}$.
 \end{proof}
 
-\section{The smallest pictures}
+\section{The smallest pictures}\label{sec:small}
 
-Although $h^*$ is hard in general, it can be computed for the pictures
-people weave. A weave is determined, up to homeomorphism, by the order of
-the switches along each edge of $\Gamma$, the family of each piece between
-them, and the pairing of the switches by hidden cuts inside each
-face, together with the way the hidden cuts separate the holes of
-their face. A
-weave with $h$ hidden cuts has at most $2h$ switches, so a search over
-these data with at most $2(h-1)$ switches per edge that finds nothing
-proves that $h$ hidden cuts are needed. Such a search, with the two lemmas
-of Section~3 as lower bounds, settles the pictures of
-Table~\ref{tab:small}. It was also run on the 64 hearts that were on
-\url{https://juleflet.dk} in October 2026. It settled 62 of them, and in each
-of these the designer had used the fewest hidden cuts possible; 38 of the 64
-need none \cite{note}. These minima, and the counts in
-Table~\ref{tab:classes}, rest on computer search. The lower bounds in
-Table~\ref{tab:small} do not.
+Although $h^*$ is hard to compute in general, it can be found for most of the
+pictures people weave. Those of Table~\ref{tab:small} need no computer: Figure~\ref{fig:gallery}
+shows a weave for each, and the lemma named in the last column shows that no
+weave has fewer hidden cuts. The table also shows what hidden cuts are spent
+on. Where the grid would cross and the boundary does not, each missing crossing
+costs one. A single island costs two; $p$ islands in one face can share, and
+cost $p+1$.
 
 \begin{table}[ht]
 \centering
@@ -981,22 +1016,34 @@ Table~\ref{tab:small} do not.
 \toprule
 Picture & $k$ & $l$ & touchings & $h^*$ & no fewer, by\\
 \midrule
-Cross (two cuts crossing) & 1 & 1 & 1 & 0 & \\
+Cross & 1 & 1 & 1 & 0 & \\
 $3\times3$ checkerboard & 2 & 2 & 4 & 0 & \\
 Diagonal band & 1 & 1 & 0 & 1 & Lemma~\ref{lem:meet}\\
 Island beside a cross & 1 & 1 & 1 & 2 & Corollary~\ref{cor:faces}\\
 Plus sign & 2 & 2 & 0 & 4 & Lemma~\ref{lem:meet}\\
 Necklace with a pearl & 1 & 1 & 4 & 4 & Corollary~\ref{cor:faces}: $2+2$\\
 Four islands & 1 & 1 & 1 & 5 & Corollary~\ref{cor:faces}\\
-Rings inside rings (three) & 1 & 1 & 8 & 6 & Corollary~\ref{cor:faces}: $2+2+2$\\
+Three rings & 1 & 1 & 1 & 6 & Corollary~\ref{cor:faces}: $2+2+2$\\
 \bottomrule
 \end{tabular}
-\caption{The least number of hidden cuts for some small pictures
-\cite{note}. A boundary that fails to cross where the grid would cross
-costs one hidden cut for each crossing left out. A single island costs two;
-$p$ islands in one face can share, and cost $p+1$.}
+\caption{The least number of hidden cuts for the pictures of
+Figure~\ref{fig:gallery}.}
 \label{tab:small}
 \end{table}
+
+For other pictures one can search. A weave is determined, up to homeomorphism,
+by the order of the switches along each edge of $\Gamma$, the family of each
+piece between them, the pairing of the switches by hidden cuts inside each
+face, and the way the hidden cuts separate the holes of their face. A weave
+with $h$ hidden cuts has at most $2h$ switches. So a search over these data
+with at most $2(h-1)$ switches per edge that finds nothing proves that $h$
+hidden cuts are needed. The results in the rest of this section come from such
+a computer search, with the bounds of Section~\ref{sec:cost} as a start
+\cite{note}.
+
+It was run on the 64 hearts that were on \url{https://juleflet.dk} in October
+2026, and settled 62 of them. In each of the 62 the designer had used the
+fewest hidden cuts possible. Of the 64 hearts, 38 need none.
 
 For $k=l=1$, a heart with two strips in each sheet, the pictures can be
 listed. We count them up to deformation and the symmetries of the square, and
@@ -1004,7 +1051,7 @@ measure their size by the number of touchings plus the number of components of
 $\Gamma$ that do not meet $\bd Q$. Table~\ref{tab:classes} gives the least
 number of hidden cuts for all 264 of size at most three. The only picture of
 size $0$ is the diagonal band, which needs one hidden cut by
-Proposition~\ref{prop:grid}. The cross has size $1$ and needs none.
+Lemma~\ref{lem:meet}. The cross has size $1$ and needs none.
 
 \begin{table}[ht]
 \centering

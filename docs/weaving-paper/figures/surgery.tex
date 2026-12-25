@@ -1,0 +1,70 @@
+% made by figures.py: change it there
+\begin{tikzpicture}[line join=round]
+\begin{scope}[xshift=0.6cm,yshift=0cm]
+\fill[black!18] (0.45,1)--(0.45,0.3)--(1.95,0.3)--(1.95,1)--(1.6,1)--(1.6,0.62)--(0.8,0.62)--(0.8,1)--cycle;
+\draw[seenA] (0,1)--(1.2,1);
+\draw[seenB] (2.4,1)--(1.2,1);
+\draw[unseen] (1.2,1)--(1.2,2.3);
+\node[font=\small] at (1.42,1.95) {$h$};
+\node[font=\small] at (0.45,1.75) {$U$};
+\node[font=\small] at (1.02,1.2) {$p$};
+\node[font=\small,cutA] at (0.1,0.78) {$f_a$};
+\node[font=\small,cutB] at (2.35,0.78) {$f_b$};
+\node[font=\footnotesize,anchor=base] at (1.2,-0.49) {(a) at a switch: before};
+\end{scope}
+\begin{scope}[xshift=5.1cm,yshift=0cm]
+\draw[seenA] (0,1)--(0.45,1) (0.8,1)--(1.2,1) (1.95,1)--(1.6,1);
+\draw[seenB] (0.8,1)--(0.45,1) (1.6,1)--(1.2,1) (2.4,1)--(1.95,1);
+\draw[unseen] (0.45,1)--(0.45,0.3)--(1.95,0.3)--(1.95,1) (1.6,1)--(1.6,0.62)--(0.8,0.62)--(0.8,1) (1.2,1)--(1.2,2.3);
+\node[font=\small] at (1.42,1.95) {$h$};
+\node[font=\small] at (0.45,1.75) {$U$};
+\node[font=\footnotesize,anchor=base] at (1.2,-0.49) {after};
+\end{scope}
+\begin{scope}[xshift=9.9cm,yshift=0cm]
+\draw[seenA] (1.2,0)--(1.2,2.3) (2.4,0)--(2.4,2.3);
+\draw[seenB] (0,0)--(0,2.3) (3.6,0)--(3.6,2.3);
+\draw[black!70,thick,dotted] (0,1)--(3.6,1);
+\node[font=\small,cutB] at (0,2.52) {$\beta_1$};
+\node[font=\small,cutB] at (3.6,2.52) {$\beta_2$};
+\node[font=\small,cutA] at (1.2,2.52) {$x_1$};
+\node[font=\small,cutA] at (2.4,2.52) {$x_2$};
+\node[font=\small] at (0.6,1.2) {$\rho$};
+\node[font=\scriptsize,black!70] at (0.6,0.3) {$U_0$};
+\node[font=\scriptsize,black!70] at (1.8,0.3) {$U_1$};
+\node[font=\scriptsize,black!70] at (3,0.3) {$U_2$};
+\node[font=\footnotesize,anchor=base] at (1.8,-0.49) {(b) the path};
+\end{scope}
+\begin{scope}[xshift=0cm,yshift=-3.7cm]
+\node[font=\small,cutB] at (0,2.52) {$\beta_1$};
+\node[font=\small,cutB] at (3.6,2.52) {$\beta_2$};
+\node[font=\small,cutA] at (1.2,2.52) {$x_1$};
+\node[font=\small,cutA] at (2.4,2.52) {$x_2$};
+\fill[black!18] (2.4,1.75)--(3,1.75)--(3,0.85)--(2.4,0.85)--(2.4,1.05)--(2.8,1.05)--(2.8,1.5)--(2.4,1.5)--cycle;
+\draw[seenA] (0,1.45)--(0,0.55) (1.2,0)--(1.2,0.55) (1.2,1.3)--(1.2,0.7) (1.2,1.45)--(1.2,2.3) (2.4,0)--(2.4,0.7) (2.4,1.3)--(2.4,2.3);
+\draw[seenB] (0,0)--(0,0.55) (0,1.45)--(0,2.3) (1.2,0.55)--(1.2,0.7) (1.2,1.3)--(1.2,1.45) (2.4,0.7)--(2.4,1.3) (3.6,0)--(3.6,2.3);
+\draw[unseen] (0,0.55)--(1.2,0.55) (1.2,1.45)--(0,1.45) (1.2,0.7)--(2.4,0.7) (2.4,1.3)--(1.2,1.3);
+\node[font=\scriptsize] at (3.24,1.62) {$D'$};
+\node[font=\footnotesize,anchor=base] at (1.8,-0.49) {(c) after walking};
+\end{scope}
+\begin{scope}[xshift=4.95cm,yshift=-3.7cm]
+\node[font=\small,cutB] at (0,2.52) {$\beta_1$};
+\node[font=\small,cutB] at (3.6,2.52) {$\beta_2$};
+\node[font=\small,cutA] at (1.2,2.52) {$x_1$};
+\node[font=\small,cutA] at (2.4,2.52) {$x_2$};
+\fill[black!18] (3,1.1)--(3.6,1.1)--(3.6,1.45)--(3,1.45)--cycle;
+\draw[seenA] (0,1.45)--(0,0.55) (1.2,0)--(1.2,0.55) (1.2,1.3)--(1.2,0.7) (1.2,1.45)--(1.2,2.3) (2.4,0)--(2.4,0.7) (2.4,0.85)--(2.4,1.05) (2.4,1.3)--(2.4,1.5) (2.4,1.75)--(2.4,2.3);
+\draw[seenB] (0,0)--(0,0.55) (0,1.45)--(0,2.3) (1.2,0.55)--(1.2,0.7) (1.2,1.3)--(1.2,1.45) (2.4,0.7)--(2.4,0.85) (2.4,1.05)--(2.4,1.3) (2.4,1.5)--(2.4,1.75) (3.6,0)--(3.6,2.3);
+\draw[unseen] (0,0.55)--(1.2,0.55) (1.2,1.45)--(0,1.45) (1.2,0.7)--(2.4,0.7) (2.4,1.3)--(1.2,1.3) (2.4,1.75)--(3,1.75)--(3,0.85)--(2.4,0.85) (2.4,1.05)--(2.8,1.05)--(2.8,1.5)--(2.4,1.5);
+\node[font=\footnotesize,anchor=base] at (1.8,-0.49) {(d) after the swap of $D'$};
+\end{scope}
+\begin{scope}[xshift=9.9cm,yshift=-3.7cm]
+\node[font=\small,cutB] at (0,2.52) {$\beta_1$};
+\node[font=\small,cutB] at (3.6,2.52) {$\beta_2$};
+\node[font=\small,cutA] at (1.2,2.52) {$x_1$};
+\node[font=\small,cutA] at (2.4,2.52) {$x_2$};
+\draw[seenA] (0,1.45)--(0,0.55) (1.2,0)--(1.2,0.55) (1.2,1.3)--(1.2,0.7) (1.2,1.45)--(1.2,2.3) (2.4,0)--(2.4,0.7) (2.4,0.85)--(2.4,1.05) (2.4,1.3)--(2.4,1.5) (2.4,1.75)--(2.4,2.3) (3.6,1.1)--(3.6,1.45);
+\draw[seenB] (0,0)--(0,0.55) (0,1.45)--(0,2.3) (1.2,0.55)--(1.2,0.7) (1.2,1.3)--(1.2,1.45) (2.4,0.7)--(2.4,0.85) (2.4,1.05)--(2.4,1.3) (2.4,1.5)--(2.4,1.75) (3.6,0)--(3.6,1.1) (3.6,1.45)--(3.6,2.3);
+\draw[unseen] (0,0.55)--(1.2,0.55) (1.2,1.45)--(0,1.45) (1.2,0.7)--(2.4,0.7) (2.4,1.3)--(1.2,1.3) (3.6,1.1)--(3,1.1)--(3,0.85)--(2.4,0.85) (2.4,1.05)--(2.8,1.05)--(2.8,1.5)--(2.4,1.5) (2.4,1.75)--(3,1.75)--(3,1.45)--(3.6,1.45);
+\node[font=\footnotesize,anchor=base] at (1.8,-0.49) {(e) after the merge};
+\end{scope}
+\end{tikzpicture}
