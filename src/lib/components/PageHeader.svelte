@@ -414,10 +414,10 @@
 		color: var(--red);
 	}
 
+	/* As tall as the site's bar: the buttons are centred in it, with no padding
+	   above or below that could make it grow. */
 	.editor {
-		height: auto;
-		min-height: var(--nav-height);
-		padding: 10px 24px;
+		padding: 0 24px;
 	}
 
 	/* Three cells, so the page's buttons sit in the middle of the window and not
@@ -495,7 +495,7 @@
 		}
 
 		.editor {
-			padding: 8px 16px;
+			padding: 0 16px;
 		}
 	}
 
