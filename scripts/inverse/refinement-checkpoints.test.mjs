@@ -89,8 +89,13 @@ test('fresh photographic fitting selects and exports finer-verified refinement',
   // Keep the extension's policy bound and the caller's actual deadline. The
   // previous 32-second observed runtime is diagnostic, not a portable limit
   // for this 180-second request. Fixed-work checks above still gate quality.
-  const continuationExtension=answer.report.solver.cleanupContinuation?.addedSeconds??0;
-  assert.ok(continuationExtension>=0&&continuationExtension<=4);
+  // An extended continuation gets at most four seconds from its own start.
+  // addedSeconds counts from the cleanup deadline before it, which a slow
+  // machine may already have passed, so it can exceed four by that overrun.
+  const continuation=answer.report.solver.cleanupContinuation;
+  const continuationExtension=continuation?.addedSeconds??0;
+  assert.ok(continuationExtension>=0);
+  if(continuationExtension>0)assert.ok(continuation.budgetSeconds<=4+1e-6);
   assert.ok(answer.report.solver.seconds<cfg.timeLimit,'The fit must stay within the actual caller allowance.');
   t.diagnostic(JSON.stringify({solverSeconds:answer.report.solver.seconds,previousRuntimeTarget:32+continuationExtension}));
   assert.ok(answer.report.solver.candidates.some(c=>c.paperVerification?.source==='rollback-checkpoint'));
