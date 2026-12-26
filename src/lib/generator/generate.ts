@@ -27,6 +27,7 @@ import { NECK_FREE, PIECE_MM, SECOND_TEMPLATE, faultsOf, narrowestNecks, surelyB
 import { ownImageOfHalf, ownImageOfRings } from './ownImage';
 import { trickyLetters } from './trickyLetters';
 import { normalizeContours, closedAtContacts, withoutSpurs } from './contours';
+import { readingsApart } from './crossings';
 import { gridClearance, gridClearanceScale } from '$lib/geometry/clearance';
 import { generatePanelFigure, backgroundJunctions, holdsOnly, mirrorImageOf, mirrorOnly, squareJunctions, withMirrorImage } from './panels';
 import { generateComponentFigure } from './components';
@@ -2464,36 +2465,56 @@ function generateTried(request: GeneratorRequest): GeneratorResult {
 	}
 	return generateMade(request);
 }
-/** A heart made from the motif as `generateTried` trimmed it; one refused
- * every way made again, once, where it is the heart asked for (not one
- * made on the way, a board's default size): of several pieces, up the channels between
- * them (see `withChannelWays`); with rings that cross or touch, joined there
- * by a millimetre of paper (see `closedAtContacts`: the crown and the cross
- * on it, the two squares one excludes from the other). */
+/** A heart made from the motif as `generateTried` trimmed it. One refused,
+ * hard to cut or kept smaller is made again, once, where it is the heart asked
+ * for (not one made on the way, a board's default size): with outlines that
+ * cross or touch, first with those traced apart by a hair, each point as sharp
+ * as drawn (see `readingsApart`). One refused so too: of several pieces, up the
+ * channels between them (see `withChannelWays`), and last, joined by a
+ * millimetre of paper where they touch (see `closedAtContacts`: the radiation
+ * sign's three blades). */
 function generateMade(request: GeneratorRequest): GeneratorResult {
+	let own: GeneratorResult | undefined, failure: unknown;
 	try {
-		return generateTrimmed(request);
+		own = generateTrimmed(request);
 	} catch (error) {
-		if (remaking || easing.on || making > 1 || !isRefusal(error) || request.mode !== 'figure') throw error;
-		const contours = request.contours ?? [], pieces = forest(normalizeContours(contours));
-		const closed = closedAtContacts(contours, 1.25 / ((request.frameSize ?? 70) * (request.scale ?? .7)));
-		const again = [
-			...pieces.length > 1 || pieces.some(piece => piece.children.length) ? [() => withChannelWays(() => generateTrimmed(request))] : [],
-			...closed !== contours ? [() => generateTrimmed({ ...request, contours: closed })] : []
-		];
+		refusal(error);
+		failure = error;
+	}
+	// A heart larger than asked, a hair fitted to its squares, counts as the size asked.
+	const asked = request.scale ?? .7, size = (r: GeneratorResult) => Math.min(asked, r.scale ?? asked), clean = (r?: GeneratorResult) => !!r && !r.hardToCut && size(r) >= asked - 1e-9;
+	const answer = () => {
+		if (own) return own;
+		throw failure;
+	};
+	if (clean(own) || remaking || easing.on || making > 1 || request.mode !== 'figure') return answer();
+	const contours = request.contours ?? [], pieces = forest(normalizeContours(contours)), span = (request.frameSize ?? 70) * asked;
+	const again = (build: () => GeneratorResult) => {
 		remaking = true;
 		try {
-			for (const made of again) try {
-				return withRemaking(made);
-			} catch (againError) {
-				refusal(againError);
-			}
+			return withRemaking(build);
+		} catch (error) {
+			refusal(error);
 		} finally {
 			remaking = false;
 		}
-		throw error;
+	};
+	let hard = own;
+	for (const reading of readingsApart(contours, HAIR / span)) {
+		const made = again(() => generateTrimmed({ ...request, contours: reading() }));
+		if (made && !made.hardToCut && (!own || size(made) >= size(own) - 1e-9 && (own.hardToCut || size(made) > size(own) + 1e-9))) return made;
+		hard ??= made;
 	}
+	if (own) return own;
+	const last = pieces.length > 1 || pieces.some(piece => piece.children.length) ? again(() => withChannelWays(() => generateTrimmed(request))) : undefined;
+	if (last && !last.hardToCut) return last;
+	const closed = closedAtContacts(contours, 1.25 / span), joined = closed === contours ? undefined : again(() => generateTrimmed({ ...request, contours: closed }));
+	// All hard: with paper where it touches before a part hung by a point.
+	own = joined && !joined.hardToCut ? joined : last ?? joined ?? hard;
+	return answer();
 }
+/** How far apart outlines that touch are traced (see `readingsApart`), in millimetres. */
+const HAIR = .01;
 /** Whether a refused heart is being made again (see `generateMade`). */
 let remaking = false;
 function generateTrimmed(request: GeneratorRequest): GeneratorResult {

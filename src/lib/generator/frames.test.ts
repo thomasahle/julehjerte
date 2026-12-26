@@ -1111,13 +1111,13 @@ describe('frames from real hearts', () => {
   expect(heart.design.fingers.length).toBeGreaterThan(0);
   expect(heart.via?.tier).toEqual({ channeled: true });
  }, 60000);
- slow('builds motifs whose rings touch at points, joined there by a neck of paper', () => {
+ slow('builds motifs whose rings touch at points, each point as sharp as drawn', () => {
   // The cross stands on the crown at two points; the two squares cross at
-  // two: refused as drawn, made again with their pieces joined there.
+  // two: refused as drawn, made again with the outlines traced apart there.
   expect(generate({ mode: 'figure', name: 'Crown', contours: crownCross.contours as Ring[], colors, style: 'layers', frame: 'circle', frameSize: 70, scale: .7, gap: 3 }).design.fingers.length).toBeGreaterThan(0);
   expect(generate({ mode: 'figure', name: 'Squares', contours: excludeSquare.contours as Ring[], colors, style: 'corners', frame: 'circle', frameSize: 70, scale: .7, gap: 3 }).design.fingers.length).toBeGreaterThan(0);
  }, 60000);
- slow('builds a tree whose outline touches itself, joined there by a neck of paper', () => {
+ slow('builds a tree whose outline touches itself, each point as sharp as drawn', () => {
   // Its trunk meets its crown at the two corners of its top, where the one
   // ring passes twice: refused in Tern i spidserne as drawn.
   const heart = generate({ mode: 'figure', name: 'Tree', contours: phTree.contours as Ring[], colors, style: 'corners', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });

@@ -45,7 +45,7 @@ that cannot make the heart refuses, and the stage above tries what it has left.
 | `generate` | A picture solved before keeps its stored cuts (`fromStoredRecipe`, `fromSolve`); otherwise the heart is built, and a topology's stored cuts are drawn on it where they are better (`fromTopology`). Hearts made inside another (`making`) skip this. |
 | `withMirrorMean` | Små motiver of a motif a hair off its own mirror image: made as drawn and as the mean, the better kept. |
 | `generateTried` | The motif without its hairline spurs. |
-| `generateMade` | A heart refused every way is made again, once: up the channels between its pieces (`withChannelWays`), or with rings that touch joined by a neck of paper (`closedAtContacts`). |
+| `generateMade` | A heart refused, hard to cut or kept smaller is made again, once. Where outlines cross or touch: traced apart by a hair at those points (`crossings.ts`), each as sharp as drawn. Refused so too: up the channels between its pieces (`withChannelWays`), or joined by a neck of paper where they touch (`closedAtContacts`). |
 | `generateTrimmed` | The second tries (`SECOND_TRIES`: exact outline indices, nearest island ports), each only where the first making met the case it mends. |
 | `generateAsAsked` | A text whose frame is a figure frame (`textFigure.ts`); a board that cannot weave the motif on the strips asked for shows it on the nearest that can. |
 | `generateAtSizeOrSmaller` | The size asked for, else the largest below it that can be made. |
