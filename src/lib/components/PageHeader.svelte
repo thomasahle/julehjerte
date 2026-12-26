@@ -522,4 +522,15 @@
 			font-size: 19px;
 		}
 	}
+
+	/* The narrowest phones: the button's word says enough without its icon. */
+	@media (max-width: 359px) {
+		.page-actions :global(.btn-primary) {
+			padding-inline: 12px;
+		}
+
+		.page-actions :global(.btn-primary svg) {
+			display: none;
+		}
+	}
 </style>
