@@ -109,15 +109,15 @@ export function galleryOpened(design: HeartDesign, lang: Language): OpenedDesign
 	};
 }
 
-/** A draft taken up where it was left ("Fortsæt"), as it was. */
-export function draftOpened(design: HeartDesign): OpenedDesign {
+/** A heart taken up again from "Tidligere hjerter", as it was; with `editMode` where it is one of "Mine hjerter". */
+export function earlierOpened(design: HeartDesign, editMode: boolean): OpenedDesign {
 	return {
 		heart: heartOf(design),
 		name: design.name,
 		author: design.author ?? '',
 		description: design.description ?? '',
 		initial: design,
-		editMode: false
+		editMode
 	};
 }
 

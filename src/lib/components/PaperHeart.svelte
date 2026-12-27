@@ -112,14 +112,6 @@
 			 */
 			panelExtra?: Snippet;
 			/**
-			 * One more notice for the stack above the heart, over the ones this
-			 * component raises itself. The editor route uses it for the "continue
-			 * your draft?" prompt. This component supplies the notice box, so an
-			 * extra notice looks like the others; what goes inside it is authored —
-			 * and styled — by the route.
-			 */
-			notice?: Snippet;
-			/**
 			 * The Escher tab's tile the heart was saved with (`HeartDesign.pattern`): if the cuts are
 			 * still the ones it makes, Tegn opens on the Escher tab with it.
 			 */
@@ -150,7 +142,6 @@
 			initialWeaveParity = 0,
 			fullPage = false,
 			panelExtra,
-			notice,
 			initialPattern = undefined,
 			initialEscherTab = false,
 			onFingersChange
@@ -3214,11 +3205,6 @@
 					{:else if refusal}
 						<div class="canvas-notice info drag-stop" role="status">{refusal}</div>
 					{/if}
-					{#if notice}
-						<!-- role="status": the route's notice appears after mount (it waits on
-						     stored state), so it has to announce itself. -->
-						<div class="canvas-notice hint" role="status">{@render notice()}</div>
-					{/if}
 					{#if hasIntersectionIssues}
 						<div class="canvas-notice warning" role="alert">{tr('editorIntersectionWarning')}</div>
 					{/if}
@@ -3518,8 +3504,8 @@
 			top: 16px;
 			left: 50%;
 			transform: translateX(-50%);
-			/* Above the rail and the panel (26): the draft prompt's buttons and the
-			   tip's close button must stay tappable wherever a card could reach them. */
+			/* Above the rail and the panel (26): the tip's close button must stay
+			   tappable wherever a card could reach it. */
 			z-index: 27;
 			display: flex;
 			flex-direction: column;

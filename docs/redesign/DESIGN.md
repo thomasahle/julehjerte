@@ -809,7 +809,7 @@ narrow tiles make more strips one way than the other (6 × 3, say), and a 3 × 3
 makes a 4 × 3 or 4 × 4 heart. The size buttons set a tile to the size of a cell of the
 n × n grid, stretched and turned as it was. An end of a cut where the edge cuts a curve is drawn white and
 slides along the edge, reshaping the curve. A heart drawn in the tab keeps its tile
-(`HeartDesign.pattern`, plain numbers) wherever the heart goes — the draft, "Mine hjerter", a shared link, an
+(`HeartDesign.pattern`, plain numbers) wherever the heart goes — the earlier hearts, "Mine hjerter", a shared link, an
 exported SVG (`data-pattern`) — and opens on the Escher tab with it, its type chosen, as long as its cuts are
 still the tile's. So does a heart whose cuts are a tile though none was saved with it, like the gallery's Dag og
 nat, drawn from Escher's birds before the tab was there: where every cut of one lobe crosses every cut of the
@@ -867,12 +867,13 @@ surface itself.
 **Gem** means something. A heart that is already in "Mine hjerter" keeps autosaving into it, so re-opening one
 and nudging a curve needs no button. A heart that is *not* — a blank editor, a copy of a gallery heart
 (`?from=`), a shared `#design=` link — writes nothing to the collection until "Gem" is pressed; otherwise every
-stray colour click would leave a "Mit hjerte" card behind. Its work in progress goes to one draft in
-localStorage instead (`paperheart.draft`: the design, where it came from, when it was written), on the same
-debounced path autosave uses. Open the editor as a new heart with a draft waiting and it is offered back in a
-canvas notice — "Du har en kladde fra sidst. Fortsæt hvor du slap?", *Fortsæt* / *Start forfra* — read after
-mount, never during render. Saving the heart, discarding the draft, or starting another one clears it. While a
-heart that is not in "Mine hjerter" holds work — edited since it opened, a draft taken up, an import, a heart
+stray colour click would leave a "Mit hjerte" card behind. Every heart drawn on, saved or not,
+is noted in localStorage (`paperheart.history`, `$lib/editor/earlierHearts`: the newest 25) on the same debounced
+path autosave uses, and "Tidligere hjerter" in the Handlinger box lists them with picture, name and time, to open
+again or take off the list. Opening one writes the heart on screen first, and "Start forfra" on an unsaved heart
+begins a new entry, so neither loses a drawing. The editor asks nothing as it opens (until 2026-12-27 it offered
+one draft back with *Fortsæt* / *Start forfra*, and the wrong button cost a new heart). While a
+heart that is not in "Mine hjerter" holds work — edited since it opened, an earlier heart opened, an import, a heart
 from Mal — "Gem"'s tooltip says the heart is not saved yet (a red dot on the button said so too until 2026-12-24), as tiled.art
 turns its Save button red; a heart already in the collection saves itself, so it shows none unless that
 failed. An edit that changes nothing, or Fortryd back to the cuts it opened with (and no field typed in), leaves

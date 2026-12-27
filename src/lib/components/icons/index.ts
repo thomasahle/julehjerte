@@ -35,6 +35,8 @@ export { default as ExternalIcon } from '@lucide/svelte/icons/external-link';
 export { default as FitIcon } from '@lucide/svelte/icons/maximize';
 export { default as GearIcon } from '@lucide/svelte/icons/settings';
 export { default as HelpIcon } from '@lucide/svelte/icons/circle-help';
+/** The hearts worked on before. */
+export { default as HistoryIcon } from '@lucide/svelte/icons/history';
 export { default as ImageIcon } from '@lucide/svelte/icons/image';
 export { default as InfoIcon } from '@lucide/svelte/icons/info';
 export { default as LineIcon } from '@lucide/svelte/icons/minus';

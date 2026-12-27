@@ -9,14 +9,9 @@
   import { DEFAULT_COLORS, DEFAULT_COLORS_HEX, type HeartColors } from '$lib/stores/colors';
   import { startWork, subscribeWorkColors, workColors, workId } from '$lib/stores/workColors';
   import { getUserCollection, loadStaticHeartById, saveUserDesign } from '$lib/stores/collection';
-  import {
-    clearDraft,
-    gallerySource,
-    readDraft,
-    writeDraft,
-    type DraftSource,
-    type EditorDraft
-  } from '$lib/editor/draft';
+  import { noteWorkedOn, type HistoryEntry } from '$lib/editor/earlierHearts';
+  import { createDefaultFingers } from '$lib/editor/defaultCuts';
+  import { sameCuts } from '$lib/editor/cutProblems';
   import { noteSaved } from '$lib/editor/savedNotice.svelte';
   import { askForName, hasDefaultName } from '$lib/utils/defaultName';
   import type { Finger, GridSize, HeartDesign, HeartPattern } from '$lib/types/heart';
@@ -25,7 +20,7 @@
   import {
     blankOpened,
     stripsOpened,
-    draftOpened,
+    earlierOpened,
     galleryOpened,
     importOpened,
     linkOpened,
@@ -39,6 +34,7 @@
   import { trackImportError } from '$lib/analytics';
   import CanvasBackdrop from '$lib/components/editor/CanvasBackdrop.svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
+  import HistoryMenu from '$lib/components/editor/HistoryMenu.svelte';
   import EditorHelp from '$lib/components/editor/EditorHelp.svelte';
   import { browser } from '$app/environment';
   import {
@@ -188,7 +184,7 @@
   // The heart Mal found, taken exactly once, before the first render so the
   // editor never shows a blank heart it is about to replace. It arrives as a new
   // unsaved heart with its own name, so it goes down the same road as a shared
-  // `#design=` link — only the naming and the draft below differ.
+  // `#design=` link — only the naming below differs.
   //
   // `$lib/editor/handoff` is a module of its own for this one import: reaching
   // the session store from here would pull the mask and symmetry code into the
@@ -202,7 +198,6 @@
   // "Mine hjerter" brings its own, one handed over by Mal or a design page keeps those it was made in,
   // and a blank heart is dealt a pair.
   if (browser && !sessionDesign) startWork(urlDesignFromLink?.id);
-  const urlDesign = sessionDesign ?? urlDesignFromLink;
 
   let lang = $derived(langFromParam($page.params.lang));
   // What the page opens on, from its address, named in the page's language. The name goes into its
@@ -246,23 +241,18 @@
   let autosaveDirty = false;
   // Where autosave writes. Only a heart that is already in "Mine hjerter" goes
   // straight back into the collection; anything new (a blank editor, a copy of a
-  // gallery heart, a shared link) is kept as the single editor draft until the
-  // visitor presses "Gem", so a stray colour click leaves no card behind.
+  // gallery heart, a shared link) is only among "Tidligere hjerter" ($lib/editor/earlierHearts)
+  // until the visitor presses "Gem", so a stray edit leaves no card behind.
   let savesToCollection = $state(false);
-  let draftSource = $state<DraftSource>(
-    urlFromSession ? 'paint' : urlFromId ? gallerySource(urlFromId) : urlDesign ? 'shared' : 'blank'
-  );
-  // A draft found at mount, offered above the canvas until it is taken or dropped.
-  let pendingDraft = $state<EditorDraft | null>(null);
-  // Restoring a draft cancels whatever ?from= is still fetching or importing, so
-  // neither the gallery heart nor Mal's can land on top of the restored one.
+  // Opening an earlier heart cancels whatever ?from= is still fetching, so the
+  // gallery heart cannot land on top of it.
   let pendingLoadSuperseded = false;
   // Serialized design as first emitted by PaperHeart; used to tell real edits from the initial emission.
   let designBaseline: string | null = null;
   let hasDesignEdits = false;
   // The cuts as last reported, so the same cuts again (an edit that moved nothing) are no edit.
   let lastCuts: string | null = null;
-  // The heart came in as work that is in no collection: a restored draft, or the heart Mal found.
+  // The heart came in as work that is in no collection: an earlier heart, or the one Mal found.
   let cameUnsaved = false;
   // Whether the heart holds work that is not in "Mine hjerter": a heart that is not
   // there yet (a new one, a copy, an import, Mal's) edited since it opened. "Gem"
@@ -303,17 +293,10 @@
     // An existing heart is one that is already in "Mine hjerter". Only the detail
     // page of such a heart builds an ?edit=true link, but the collection is asked
     // as well: a hand-made link, or a heart deleted in another tab meanwhile,
-    // must start a draft rather than resurrect a card.
+    // must start a new heart rather than resurrect a card.
     const editedId = isEditMode ? initialDesign?.id : undefined;
     savesToCollection = editedId ? getUserCollection().some((h) => h.id === editedId) : false;
 
-    // Stored state is read after mount, never during render (see $lib/editor/draft).
-    // Not for a heart handed over from Mal: the visitor asked for that one just
-    // now, and offering to restore an older draft over it answers a question
-    // they did not ask. It takes over the draft instead, as an imported SVG does.
-    if (!savesToCollection && !sessionDesign) {
-      pendingDraft = readDraft();
-    }
     if (sessionDesign) {
       cameUnsaved = true;
       scheduleAutosave();
@@ -401,12 +384,30 @@
   }
 
   function takeCuts(told: Told): void {
+    // Not at the first telling, which is the heart as it opened.
+    if (lastCuts !== null && !savesToCollection && startsAgain(told)) keepAndStartNew();
     currentFingers = told.fingers;
     currentGridSize = told.gridSize;
     currentWeaveParity = told.weaveParity;
     // The tile alone is not an edit: it comes and goes with the tab, and is saved with the next change.
     currentPattern = told.pattern() ?? undefined;
     noteCuts(told);
+  }
+
+  /** The heart is as "Start forfra" leaves it: the plain one, or an Escher type's start. */
+  const startsAgain = ({ fingers, gridSize, isStart }: Told): boolean => isStart() || sameCuts(fingers, createDefaultFingers(gridSize));
+
+  /**
+   * "Start forfra", or Fortryd all the way back: what was drawn stays among "Tidligere hjerter", and what
+   * is drawn next is a heart of its own rather than written over it.
+   */
+  function keepAndStartNew(): void {
+    clearAutosaveTimer();
+    flushAutosave();
+    draftId = generateId();
+    unsaved = false;
+    cameUnsaved = false;
+    resetDesignBaseline();
   }
 
   /** Whether the cuts told are an edit, to be saved, or the heart as it opened. */
@@ -421,8 +422,8 @@
         designBaseline = snapshot;
         return;
       }
-      // Nor is an Escher type's start, which the tab draws itself as it opens: "Gem" gets no dot for it, and no
-      // draft is kept of it.
+      // Nor is an Escher type's start, which the tab draws itself as it opens: "Gem" gets no dot for it, and it
+      // is not kept.
       if (isStart()) return;
       hasDesignEdits = true;
     }
@@ -464,7 +465,7 @@
   // ?from=<gallery-id>: fetch the static heart and edit it as a copy (same flow as ?design= links).
   async function loadDesignFromGallery(id: string): Promise<void> {
     const design = await loadStaticHeartById(id);
-    // The visitor restored a draft while this was loading: leave their heart alone.
+    // The visitor opened an earlier heart while this was loading: leave their heart alone.
     if (pendingLoadSuperseded) return;
     if (!design) {
       showStatus('load', 'error', t('heartNotFound', lang));
@@ -586,13 +587,12 @@
     if (!autosaveDirty) return;
     autosaveDirty = false;
     const design = createHeartDesign();
-    if (!savesToCollection) {
-      // Not saved yet: the work in progress goes to the draft, not to "Mine
-      // hjerter". A failure there costs only persistence, so it stays silent —
-      // unlike a failed save, which the visitor has asked for and must hear about.
-      writeDraft({ design, source: draftSource, savedAt: Date.now() });
-      return;
-    }
+    // A plain heart is nobody's work: a drag that ended where it began, say.
+    if (!savesToCollection && !currentPattern && sameCuts(design.fingers, createDefaultFingers(design.gridSize))) return;
+    // A failure here costs only the memory, so it stays silent, unlike a failed
+    // save, which the visitor has asked for and must hear about.
+    noteWorkedOn(design);
+    if (!savesToCollection) return;
     try {
       saveUserDesign(design);
       clearStatus('save');
@@ -620,27 +620,31 @@
     }, AUTOSAVE_DEBOUNCE_MS);
   }
 
-  // "Fortsæt": take the draft up where it was left, in place of whatever the URL
-  // asked for. The heart keeps the draft's id, so pressing "Gem" saves one card.
-  function continueDraft(): void {
-    const draft = pendingDraft;
-    pendingDraft = null;
-    if (!draft) return;
-    pendingLoadSuperseded = true;
-    // The draft is work that never went into "Mine hjerter".
-    unsaved = true;
-    cameUnsaved = true;
-    if (draft.design.id) startWork(draft.design.id);
-    draftId = draft.design.id || generateId();
-    draftSource = draft.source;
-    openDesign(draftOpened(draft.design));
+  /** All that is drawn so far, written now: before another heart is opened, or the page left. */
+  function writeWork(): void {
+    takeDragStep();
+    clearAutosaveTimer();
+    flushAutosave();
   }
 
-  // "Start forfra": the draft is abandoned in favour of the heart on screen, which
-  // becomes the draft itself as soon as it is edited.
-  function discardDraft(): void {
-    pendingDraft = null;
-    clearDraft();
+  /**
+   * "Tidligere hjerter": an earlier heart in place of the one on screen, which is on the list itself by
+   * then. One of "Mine hjerter" opens as it is saved there now, and saves its edits there.
+   */
+  function openEarlier({ design: kept }: HistoryEntry): void {
+    writeWork();
+    pendingLoadSuperseded = true;
+    const saved = getUserCollection().find((h) => h.id === kept.id), design = saved ?? kept;
+    startWork(design.id);
+    draftId = design.id;
+    savesToCollection = !!saved;
+    unsaved = !saved;
+    cameUnsaved = !saved;
+    editingExisting = !!saved;
+    clearStatus();
+    openDesign(earlierOpened(design, !!saved));
+    // The address is the heart's own, or the empty editor's: a reload must not open the heart before it.
+    replaceState(editorHref(lang, saved ? `?edit=true#design=${encodeDesignLink(design)}` : ''), {});
   }
 
   function downloadSVG() {
@@ -675,9 +679,7 @@
       return;
     }
 
-    // The draft that stood in for it has been spent.
-    clearDraft();
-    pendingDraft = null;
+    noteWorkedOn(design);
     savesToCollection = true;
     unsaved = false;
     cameUnsaved = false;
@@ -713,14 +715,12 @@
 
         // What the importer made of the file, so the author sees it at once.
         showStatus('import', 'info', importSummary(design, report, lang).text);
+        writeWork();
         openDesign(importOpened(design, lang));
         editingExisting = false;
         draftId = generateId();
-        // An imported file is another new heart: it replaces the draft on the next
-        // autosave, and it stays out of "Mine hjerter" until "Gem".
+        // An imported file is another new heart: it stays out of "Mine hjerter" until "Gem".
         savesToCollection = false;
-        draftSource = 'import';
-        pendingDraft = null;
         scheduleAutosave();
       } catch (err) {
         trackImportError(file.name, err instanceof Error ? err.message : 'Unknown parse error');
@@ -733,9 +733,7 @@
   $effect(() => {
     if (!browser) return;
     const handler = () => {
-      takeDragStep();
-      clearAutosaveTimer();
-      flushAutosave();
+      writeWork();
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
@@ -743,9 +741,7 @@
 
   beforeNavigate((navigation) => {
     if (!browser || !navigation) return;
-    takeDragStep();
-    clearAutosaveTimer();
-    flushAutosave();
+    writeWork();
   });
 </script>
 
@@ -759,24 +755,6 @@
   one "Skjul panel" control; below 900px the same snippet is rendered under the canvas.
   It is authored here, so the styles below reach it in both places.
 -->
-<!--
-  The draft prompt, handed to PaperHeart so it joins the stack of notices above the
-  heart. PaperHeart supplies the notice box; only the row inside it is styled here.
--->
-{#snippet draftNotice()}
-  <div class="draft-notice">
-    <span>{t('editorDraftPrompt', lang)}</span>
-    <span class="draft-notice-actions">
-      <button type="button" class="btn btn-sm btn-outline" onclick={continueDraft}>
-        {t('editorDraftContinue', lang)}
-      </button>
-      <button type="button" class="btn btn-sm btn-ghost" onclick={discardDraft}>
-        {t('editorDraftStartOver', lang)}
-      </button>
-    </span>
-  </div>
-{/snippet}
-
 {#snippet heartPanels()}
   <section class="editor-panel">
     <h2 class="panel-title">{t('actions', lang)}</h2>
@@ -798,6 +776,7 @@
         {actionLabel}
         <CheckIcon size={16} />
       </button>
+      <HistoryMenu {lang} currentId={isEditMode && initialDesign ? initialDesign.id : draftId} onBeforeRead={writeWork} onOpen={openEarlier} />
       <button type="button" class="advanced" aria-expanded={advancedOpen} onclick={() => (advancedOpen = !advancedOpen)}>
         <span class="marker" class:open={advancedOpen} aria-hidden="true">▸</span>{t('editorAdvanced', lang)}
       </button>
@@ -881,7 +860,6 @@
         initialPattern={currentPattern}
         initialEscherTab={urlEscher}
         panelExtra={isNarrow ? undefined : heartPanels}
-        notice={pendingDraft ? draftNotice : undefined}
       />
     {/key}
   </div>
@@ -953,21 +931,6 @@
   .icon-button {
     flex: none;
     background: var(--white);
-  }
-
-  /* The draft prompt inside PaperHeart's notice box: one quiet line, its two
-     actions wrapping under the question when the canvas is narrow. */
-  .draft-notice {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 0.75rem;
-  }
-
-  .draft-notice-actions {
-    display: flex;
-    flex: none;
-    gap: 0.4rem;
   }
 
   /* .editor-panel and .panel-title come from src/app.css; .field is this

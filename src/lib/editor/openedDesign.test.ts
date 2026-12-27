@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HeartDesign } from '$lib/types/heart';
-import { blankOpened, draftOpened, galleryOpened, importOpened, linkOpened, sessionOpened } from './openedDesign';
+import { blankOpened, earlierOpened, galleryOpened, importOpened, linkOpened, sessionOpened } from './openedDesign';
 
 const heart: HeartDesign = {
 	id: 'boelger',
@@ -22,10 +22,10 @@ const heart: HeartDesign = {
 
 describe('what Tegn opens on', () => {
 	it('draws the heart as it came, its weave 0 where it has none, and a plain 3 × 3 heart for no heart', () => {
-		const opened = draftOpened(heart);
+		const opened = earlierOpened(heart, false);
 		expect(opened.heart).toEqual({ fingers: heart.fingers, gridSize: heart.gridSize, weaveParity: 1, pattern: heart.pattern });
 		expect(opened.heart.fingers).toBe(heart.fingers);
-		expect(draftOpened({ ...heart, weaveParity: undefined }).heart.weaveParity).toBe(0);
+		expect(earlierOpened({ ...heart, weaveParity: undefined }, false).heart.weaveParity).toBe(0);
 		expect(blankOpened('da')).toEqual({
 			heart: { fingers: [], gridSize: { x: 3, y: 3 }, weaveParity: 0, pattern: undefined },
 			name: 'Mit hjerte',
@@ -64,11 +64,11 @@ describe('what Tegn opens on', () => {
 		expect([own.name, own.editMode]).toEqual(['Bølger', true]);
 	});
 
-	it("takes Mal's heart by its own name, and a draft or an imported file as they are", () => {
+	it("takes Mal's heart by its own name, and an earlier heart or an imported file as they are", () => {
 		expect(sessionOpened(heart, 'en').name).toBe('Bølger');
 		expect(sessionOpened({ ...heart, name: '' }, 'en').name).toBe('My heart');
 		expect(sessionOpened(heart, 'da').initial).toBe(heart);
-		const draft = draftOpened({ ...heart, description: undefined });
+		const draft = earlierOpened({ ...heart, description: undefined }, false);
 		expect([draft.name, draft.author, draft.description, draft.editMode]).toEqual(['Bølger', 'Thomas', '', false]);
 		const imported = importOpened({ ...heart, name: '', author: '', description: undefined }, 'da');
 		expect([imported.name, imported.author, imported.description]).toEqual(['Importeret hjerte', '', '']);

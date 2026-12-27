@@ -4,7 +4,7 @@ import { normalizeHeartDesign, serializeHeartDesign } from './heartDesign';
 
 /**
  * The version of a heart's JSON form the site writes, wherever the JSON goes:
- * "Mine hjerter", the editor's draft, a shared or Tegn's own `#design=` link.
+ * "Mine hjerter", the editor's earlier hearts, a shared or Tegn's own `#design=` link.
  * Hearts written before versioning have none.
  */
 export const DESIGN_VERSION = 1;

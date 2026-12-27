@@ -4,7 +4,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import boelgerSvg from '../../../static/hearts/boelger.svg?raw';
 import type { HeartDesign, Vec } from '$lib/types/heart';
 import { parseHeartFromSVG, serializeHeartDesign } from '$lib/utils/heartDesign';
-import { readDraft, writeDraft } from '$lib/editor/draft';
+import { noteWorkedOn, readHistory } from '$lib/editor/earlierHearts';
 import { handoffToDraw } from '$lib/editor/handoff';
 import { getUserCollection, saveUserDesign } from '$lib/stores/collection';
 // The Escher tab's panel, which Tegn loads when a heart opens on the tab, loaded ahead.
@@ -104,6 +104,31 @@ function autosave() {
 const L0 = 0;
 const R2 = 6;
 
+type Page = ReturnType<typeof render>;
+/** Drags the blank heart's R-2 `by` to the right. */
+function dragR2(page: Page, by: number) {
+	const at = { x: 337.5, y: 260 };
+	send(page.cut(R2), 'pointerdown', at);
+	send(page.svg(), 'pointermove', { x: at.x + by / 2, y: at.y });
+	send(page.svg(), 'pointermove', { x: at.x + by, y: at.y });
+	send(page.svg(), 'pointerup', { x: at.x + by, y: at.y });
+}
+/** "Tidligere hjerter" unfolded. */
+async function openMenu(page: Page) {
+	const button = page.target.querySelector<HTMLButtonElement>('.history-button')!;
+	button.focus();
+	button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+	flushSync();
+	await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+}
+/** The hearts on the list. */
+const rows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-forget])')];
+function press(item: HTMLElement) {
+	item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+	item.click();
+	flushSync();
+}
+
 describe('the editor page', () => {
 	it('opens blank, named, with nothing to save', () => {
 		const page = render();
@@ -111,7 +136,7 @@ describe('the editor page', () => {
 		expect(page.cuts()).toBe(8);
 		expect(page.unsaved()).toBe(false);
 		autosave();
-		expect(readDraft(storage)).toBeNull();
+		expect(readHistory(storage)).toEqual([]);
 	});
 
 	it('opens a plain check with straight cuts (?strips=), as a new heart with nothing to save', () => {
@@ -121,7 +146,7 @@ describe('the editor page', () => {
 		expect(page.cuts()).toBe(12);
 		expect(page.unsaved()).toBe(false);
 		autosave();
-		expect(readDraft(storage)).toBeNull();
+		expect(readHistory(storage)).toEqual([]);
 		for (const { segments: [s] } of createStraightFingers(5)) expect((s!.p1.x - s!.p0.x) * (s!.p3.y - s!.p0.y)).toBeCloseTo((s!.p1.y - s!.p0.y) * (s!.p3.x - s!.p0.x));
 	});
 
@@ -148,7 +173,7 @@ describe('the editor page', () => {
 		expect(help(again)?.querySelector('details')?.open).toBe(true);
 	});
 
-	it('takes a drag as an edit once it is let go: unsaved, then the draft with the cut where it was dragged', () => {
+	it('takes a drag as an edit once it is let go: unsaved, then kept with the cut where it was dragged', () => {
 		const page = render();
 		const at = { x: 337.5, y: 260 };
 		send(page.cut(R2), 'pointerdown', at);
@@ -156,16 +181,20 @@ describe('the editor page', () => {
 		send(page.svg(), 'pointermove', { x: at.x + 8, y: at.y });
 		send(page.svg(), 'pointerup', { x: at.x + 8, y: at.y });
 		expect(page.unsaved()).toBe(true);
-		expect(readDraft(storage)).toBeNull();
+		expect(readHistory(storage)).toEqual([]);
 		autosave();
-		const draft = readDraft(storage)!;
-		expect(draft.source).toBe('blank');
-		const r2 = draft.design.fingers.find((f) => f.id === 'R-2')!;
+		const r2 = readHistory(storage)[0]!.design.fingers.find((f) => f.id === 'R-2')!;
 		expect(r2.segments[0]!.p0.x).toBeCloseTo(337.5 + 8);
 		// taken back with Fortryd: nothing left unsaved
 		page.target.querySelector<HTMLButtonElement>('button[aria-label="Fortryd"]')!.click();
 		flushSync();
 		expect(page.unsaved()).toBe(false);
+		// ... and what was drawn is kept, the next edit being a heart of its own
+		dragR2(page, 20);
+		autosave();
+		const kept = readHistory(storage);
+		expect(kept).toHaveLength(2);
+		expect(kept[1]!.design.fingers.find((f) => f.id === 'R-2')!.segments[0]!.p0.x).toBeCloseTo(337.5 + 8);
 	});
 
 	it('keeps a drag going on when the page is left in the middle of it', () => {
@@ -174,7 +203,7 @@ describe('the editor page', () => {
 		send(page.cut(R2), 'pointerdown', at);
 		send(page.svg(), 'pointermove', { x: at.x + 8, y: at.y });
 		window.dispatchEvent(new Event('beforeunload'));
-		const r2 = readDraft(storage)!.design.fingers.find((f) => f.id === 'R-2')!;
+		const r2 = readHistory(storage)[0]!.design.fingers.find((f) => f.id === 'R-2')!;
 		expect(r2.segments[0]!.p0.x).toBeCloseTo(337.5 + 8);
 		send(page.svg(), 'pointerup', { x: at.x + 8, y: at.y });
 	});
@@ -188,7 +217,7 @@ describe('the editor page', () => {
 		expect(page.cuts()).toBe(8);
 		expect(page.unsaved()).toBe(false);
 		autosave();
-		expect(readDraft(storage)?.design.fingers).toHaveLength(8);
+		expect(readHistory(storage)).toEqual([]);
 	});
 
 	it('copies a gallery heart (?from=) as the visitor’s own, with nothing to save until it is edited', async () => {
@@ -199,7 +228,7 @@ describe('the editor page', () => {
 		expect(page.author()).toBe('');
 		expect(page.unsaved()).toBe(false);
 		autosave();
-		expect(readDraft(storage)).toBeNull();
+		expect(readHistory(storage)).toEqual([]);
 	});
 
 	it('opens a shared link (#design=) as a copy that keeps its author', () => {
@@ -224,25 +253,67 @@ describe('the editor page', () => {
 		send(page.svg(), 'pointerup', { x: at.x + 5, y: at.y });
 		expect(page.unsaved()).toBe(false);
 		autosave();
-		expect(readDraft(storage)).toBeNull();
+		expect(readHistory(storage).map(({ design }) => design.id)).toEqual(['heart-mine']);
 		const saved = getUserCollection().find((h) => h.id === 'heart-mine')!;
 		expect(JSON.stringify(saved.fingers)).not.toBe(JSON.stringify(design.fingers));
 	});
 
-	it('takes a draft up where it was left ("Fortsæt"), as work not saved', () => {
-		writeDraft({ design: { ...boelger(), id: 'heart-draft', name: 'Min kladde' }, source: 'blank', savedAt: 1 }, storage);
+	it('opens an earlier heart from the list, and keeps the one on screen on it', async () => {
+		noteWorkedOn({ ...boelger(), id: 'heart-earlier', name: 'Min gamle' }, 1, storage);
 		const page = render();
+		// Nothing asks about it.
 		expect(page.name()).toBe('Mit hjerte');
-		const resume = page.target.querySelector<HTMLButtonElement>('.draft-notice button')!;
-		resume.click();
-		flushSync();
+		expect(page.target.querySelector('.canvas-notice button')).toBeNull();
+		dragR2(page, 20);
+		// Before the autosave has run: opening the other heart writes this one first.
+		await openMenu(page);
+		expect(rows()).toHaveLength(1);
+		press(rows()[0]!);
+		expect(page.name()).toBe('Min gamle');
 		expect(page.cuts()).toBe(10);
-		expect(page.name()).toBe('Min kladde');
 		expect(page.unsaved()).toBe(true);
-		expect(page.target.querySelector('.draft-notice')).toBeNull();
+		autosave();
+		const [first, second] = readHistory(storage).map(({ design }) => design);
+		expect(first!.fingers.find((f) => f.id === 'R-2')!.segments[0]!.p0.x).toBeCloseTo(357.5);
+		expect(second!.id).toBe('heart-earlier');
 	});
 
-	it('opens an imported SVG as a new heart, kept as the draft', async () => {
+	it('leaves an earlier heart on the list when it is started over ("Start forfra")', async () => {
+		noteWorkedOn({ ...boelger(), id: 'heart-earlier', pattern: undefined }, 1, storage);
+		const page = render();
+		await openMenu(page);
+		press(rows()[0]!);
+		[...page.target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Start forfra')!.click();
+		flushSync();
+		dragR2(page, 20);
+		autosave();
+		const kept = readHistory(storage);
+		expect(kept).toHaveLength(2);
+		expect(kept[1]!.design.id).toBe('heart-earlier');
+		expect(kept[1]!.design.fingers).toHaveLength(boelger().fingers.length);
+	});
+
+	it('opens an earlier heart that is in "Mine hjerter" as it is saved there', async () => {
+		noteWorkedOn({ ...boelger(), id: 'heart-mine', name: 'Gammelt navn' }, 1, storage);
+		saveUserDesign({ ...boelger(), id: 'heart-mine', name: 'Mine bølger' });
+		const page = render();
+		await openMenu(page);
+		press(rows()[0]!);
+		expect(page.name()).toBe('Mine bølger');
+		expect(page.unsaved()).toBe(false);
+	});
+
+	it('takes a heart off the list, the list staying open', async () => {
+		noteWorkedOn({ ...boelger(), id: 'heart-earlier' }, 1, storage);
+		const page = render();
+		await openMenu(page);
+		press(document.querySelector<HTMLElement>('[data-forget]')!);
+		await vi.waitFor(() => expect(rows()).toHaveLength(0));
+		expect(readHistory(storage)).toEqual([]);
+		expect(document.querySelector('[role="menu"]')?.textContent).toContain('kan findes igen');
+	});
+
+	it('opens an imported SVG as a new heart, kept on the list', async () => {
 		const page = render();
 		// "Importér SVG" is one of the actions behind "Avanceret".
 		page.target.querySelector<HTMLButtonElement>('.action-buttons .advanced')!.click();
@@ -255,7 +326,7 @@ describe('the editor page', () => {
 		expect(page.name()).toBe('Bølger');
 		expect(page.unsaved()).toBe(true);
 		autosave();
-		expect(readDraft(storage)?.source).toBe('import');
+		expect(readHistory(storage)[0]?.design.name).toBe('Bølger');
 	});
 
 	it('opens the heart Mal found (?from=session) by its own name, as work not saved', () => {
@@ -265,6 +336,6 @@ describe('the editor page', () => {
 		expect(page.name()).toBe('Stjerne fra billede');
 		expect(page.unsaved()).toBe(true);
 		autosave();
-		expect(readDraft(storage)?.source).toBe('paint');
+		expect(readHistory(storage)[0]?.design.name).toBe('Stjerne fra billede');
 	});
 });

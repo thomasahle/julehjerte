@@ -1,5 +1,5 @@
 /**
- * Everything the site stores or shares (a heart's JSON, the editor's draft, a
+ * Everything the site stores or shares (a heart's JSON, the editor's earlier hearts, a
  * generator link) carries the version of its form as `v`, counting from 1;
  * what was written before versioning has none. The field is only ever added:
  * a tab still running the site's older code reads past it, as every reader
