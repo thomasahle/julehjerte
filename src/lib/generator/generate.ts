@@ -2506,11 +2506,19 @@ function generateMade(request: GeneratorRequest, drawn = request.contours ?? [])
 		if (own && (size(made) < size(own) - 1e-9 || !own.hardToCut && size(made) <= size(own) + 1e-9)) return;
 		if (!best || size(made) > size(best) + 1e-9 || size(made) >= size(best) - 1e-9 && fewerCutTips(cutTipCounts(made.design), cutTipCounts(best.design))) best = made;
 	};
-	// A small motif takes the first that cuts cleanly: every reading and way took a beetle 24 minutes, the first half a minute.
-	const small = request.style === 'motifs';
 	// The figure in the checks has its touching outlines parted already (see `untouch`): again here took minutes, for one heart of five.
-	for (const reading of request.style === 'strips' ? [] : readingsApart(drawn, HAIR / span)) {
-		const traced = { ...request, contours: request.font ? reading() : withoutSpurs(reading()) };
+	const ways = (request.style === 'strips' ? [] : readingsApart(drawn, HAIR / span))
+		.map((reading): GeneratorRequest => ({ ...request, contours: request.font ? reading() : withoutSpurs(reading()) }));
+	// A small motif takes the first that cuts cleanly (every reading and way took a beetle 24 minutes), looked for on the
+	// board asked for alone before widely: a reading that cannot be woven took a graduation cap five and a half minutes to
+	// give up, where a later one was made in seconds.
+	const small = request.style === 'motifs';
+	for (const traced of small ? ways : []) {
+		const made = again(() => easing.during(() => generateTrimmed(traced)));
+		if (made && !made.hardToCut) better(made);
+		if (best && size(best) >= asked - 1e-9) return best;
+	}
+	for (const traced of ways) {
 		const made = again(() => generateTrimmed(traced)) ?? (pieced && !small ? again(() => withChannelWays(() => generateTrimmed(traced))) : undefined);
 		if (!made) continue;
 		if (made.hardToCut) {
