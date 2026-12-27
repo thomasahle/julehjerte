@@ -12,7 +12,8 @@ import { inside, uprightToSheet, distance, boardFill, boardLines, boardRangeLine
 import { generateTextGrid } from './textGrid';
 import { geometryKey } from './cache';
 import { MOTIF, boardRadius, boardSetting, boardSteps, motifChoices, motifPatterns, squareChoices } from './boardMotif';
-import { normalizeContours } from './contours';
+import { normalizeContours, ringContacts } from './contours';
+import { picture } from './picture';
 import { rasterizeDesign } from '$lib/paint/rasterize';
 import { serializeHeartDesign, normalizeHeartDesign, serializeHeartToSVG } from '$lib/utils/heartDesign';
 import { parseHeartFromSVG } from '$lib/utils/svgImport';
@@ -82,6 +83,7 @@ import award from '../../../static/generator/motifs/tb-award.json';
 import graph from '../../../static/generator/motifs/ph-graph.json';
 import trolley from '../../../static/generator/motifs/ph-trolley.json';
 import lasso from '../../../static/generator/motifs/ph-lasso.json';
+import fastForward from '../../../static/generator/motifs/ph-fast-forward-circle.json';
 import crownCross from '../../../static/generator/motifs/ph-crown-cross.json';
 import excludeSquare from '../../../static/generator/motifs/ph-exclude-square.json';
 import microphone from '../../../static/generator/motifs/ph-microphone.json';
@@ -1111,17 +1113,35 @@ describe('frames from real hearts', () => {
   expect(heart.design.fingers.length).toBeGreaterThan(0);
   expect(heart.via?.tier).toEqual({ channeled: true });
  }, 60000);
- slow('builds motifs whose rings touch at points, each point as sharp as drawn', () => {
-  // The cross stands on the crown at two points; the two squares cross at
-  // two: refused as drawn, made again with the outlines traced apart there.
-  expect(generate({ mode: 'figure', name: 'Crown', contours: crownCross.contours as Ring[], colors, style: 'layers', frame: 'circle', frameSize: 70, scale: .7, gap: 3 }).design.fingers.length).toBeGreaterThan(0);
-  expect(generate({ mode: 'figure', name: 'Squares', contours: excludeSquare.contours as Ring[], colors, style: 'corners', frame: 'circle', frameSize: 70, scale: .7, gap: 3 }).design.fingers.length).toBeGreaterThan(0);
+ /** The share of the heart within half a unit of the points where the figure's outlines meet that has not the drawing's colour. */
+ const offAtContacts = (request: Parameters<typeof generate>[0]) => {
+  const made = generate(request), rings = picture(request)!.rings, n = 2000, { data } = rasterizeDesign(made.design, n);
+  const points = ringContacts(rings).filter(p => Math.hypot(p[0] - 50, p[1] - 50) < 33);
+  let seen = 0, off = 0;
+  for (const [x, y] of points) for (let i = Math.floor((x - .5) * n / 100); i <= (x + .5) * n / 100; i++) for (let j = Math.floor((y - .5) * n / 100); j <= (y + .5) * n / 100; j++) {
+   const p: Point = [(i + .5) * 100 / n, (j + .5) * 100 / n];
+   seen++;
+   off += +(rings.reduce((v, ring) => v ^ +inside(p, ring), 0) !== data[j * n + i]);
+  }
+  return { points: points.length, off: off / seen, made };
+ };
+ slow('weaves outlines that cross as sharp as drawn', () => {
+  // The two squares cross at two points, a tree's trunk meets its crown at
+  // two: refused as drawn, they were joined there by a neck of paper.
+  for (const [name, motif] of [['Squares', excludeSquare], ['Tree', phTree]] as const) {
+   const { points, off, made } = offAtContacts({ mode: 'figure', name, contours: motif.contours as Ring[], colors, style: 'corners', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
+   expect(made.hardToCut, name).toBeFalsy();
+   expect(points, name).toBeGreaterThan(1);
+   expect(off, name).toBeLessThan(.05);
+  }
+  expect(generate({ mode: 'figure', name: 'Crown', contours: crownCross.contours as Ring[], colors, style: 'layers', frame: 'circle', frameSize: 70, scale: .7, gap: 3 }).hardToCut).toBeFalsy();
  }, 60000);
- slow('builds a tree whose outline touches itself, each point as sharp as drawn', () => {
-  // Its trunk meets its crown at the two corners of its top, where the one
-  // ring passes twice: refused in Tern i spidserne as drawn.
-  const heart = generate({ mode: 'figure', name: 'Tree', contours: phTree.contours as Ring[], colors, style: 'corners', frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
-  expect(heart.hardToCut).toBeFalsy();
+ slow('frees a hard heart whose outlines touch, without a needle where one reading of the points has none', () => {
+  const made = (name: string, motif: { contours: unknown }, style: 'board' | 'fitted') => generate({ mode: 'figure', name, contours: motif.contours as Ring[], colors, style, frame: 'circle', frameSize: 70, scale: .7, gap: 3 });
+  const bike = made('Bicycle', bicycle, 'board'), forward = made('Fast-forward', fastForward, 'fitted');
+  expect(bike.hardToCut).toBeFalsy();
+  expect(forward.hardToCut).toBeFalsy();
+  expect(cutTipCounts(forward.design)[0]).toBe(0);
  }, 60000);
  slow('builds the microphone in Tæt om figuren on its holder, which most gates meet', () => {
   // Three of the four gates lie on the holder round the capsule: with the

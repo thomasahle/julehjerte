@@ -2436,7 +2436,7 @@ function generateTried(request: GeneratorRequest): GeneratorResult {
 		if (freed.contours!.length < drawn.contours!.length) {
 			let without: GeneratorResult | undefined, own: GeneratorResult | undefined, failure: unknown;
 			try {
-				without = generateMade(freed);
+				without = generateMade(freed, asked.contours);
 				progress(without);
 			} catch (error) {
 				refusal(error);
@@ -2461,7 +2461,7 @@ function generateTried(request: GeneratorRequest): GeneratorResult {
 				cutMeasures(heart.design, picture(freed, knownOf(heart, asked.scale ?? .7))?.rings ?? []);
 			return betterCuts(measured(without), measured(own)) ? without : own;
 		}
-		request = freed;
+		return generateMade(freed, asked.contours);
 	}
 	return generateMade(request);
 }
@@ -2469,11 +2469,12 @@ function generateTried(request: GeneratorRequest): GeneratorResult {
  * hard to cut or kept smaller is made again, once, where it is the heart asked
  * for (not one made on the way, a board's default size): with outlines that
  * cross or touch, first with those traced apart by a hair, each point as sharp
- * as drawn (see `readingsApart`). One refused so too: of several pieces, up the
+ * as drawn (see `readingsApart`; traced on `drawn`, the outlines with their
+ * spurs, which can lie where they meet: the CodePen logo). One refused so too: of several pieces, up the
  * channels between them (see `withChannelWays`), and last, joined by a
  * millimetre of paper where they touch (see `closedAtContacts`: the radiation
  * sign's three blades). */
-function generateMade(request: GeneratorRequest): GeneratorResult {
+function generateMade(request: GeneratorRequest, drawn = request.contours ?? []): GeneratorResult {
 	let own: GeneratorResult | undefined, failure: unknown;
 	try {
 		own = generateTrimmed(request);
@@ -2499,14 +2500,33 @@ function generateMade(request: GeneratorRequest): GeneratorResult {
 			remaking = false;
 		}
 	};
-	let hard = own;
-	for (const reading of readingsApart(contours, HAIR / span)) {
-		const made = again(() => generateTrimmed({ ...request, contours: reading() }));
-		if (made && !made.hardToCut && (!own || size(made) >= size(own) - 1e-9 && (own.hardToCut || size(made) > size(own) + 1e-9))) return made;
-		hard ??= made;
+	const pieced = pieces.length > 1 || pieces.some(piece => piece.children.length);
+	let hard = own, best: GeneratorResult | undefined, tight: (() => GeneratorResult) | undefined;
+	const better = (made: GeneratorResult) => {
+		if (own && (size(made) < size(own) - 1e-9 || !own.hardToCut && size(made) <= size(own) + 1e-9)) return;
+		if (!best || size(made) > size(best) + 1e-9 || size(made) >= size(best) - 1e-9 && fewerCutTips(cutTipCounts(made.design), cutTipCounts(best.design))) best = made;
+	};
+	// A small motif takes the first that cuts cleanly: every reading and way took a beetle 24 minutes, the first half a minute.
+	const small = request.style === 'motifs';
+	// The figure in the checks has its touching outlines parted already (see `untouch`): again here took minutes, for one heart of five.
+	for (const reading of request.style === 'strips' ? [] : readingsApart(drawn, HAIR / span)) {
+		const traced = { ...request, contours: request.font ? reading() : withoutSpurs(reading()) };
+		const made = again(() => generateTrimmed(traced)) ?? (pieced && !small ? again(() => withChannelWays(() => generateTrimmed(traced))) : undefined);
+		if (!made) continue;
+		if (made.hardToCut) {
+			hard ??= made;
+			tight ??= () => figureEased(traced, made);
+		} else better(made);
+		// One with a needle only where no other reading does without.
+		if (best && size(best) >= asked - 1e-9 && (small || !cutTipCounts(best.design)[0])) return best;
 	}
+	// The first of them that is hard to cut, its outline eased aside (the two triangles of a fast-forward sign).
+	const freed = tight && again(tight);
+	// With a needle it was the point itself that gave way (the head of the podcast logo's figure).
+	if (freed && !freed.hardToCut && !cutTipCounts(freed.design)[0]) better(freed);
+	if (best) return best;
 	if (own) return own;
-	const last = pieces.length > 1 || pieces.some(piece => piece.children.length) ? again(() => withChannelWays(() => generateTrimmed(request))) : undefined;
+	const last = pieced ? again(() => withChannelWays(() => generateTrimmed(request))) : undefined;
 	if (last && !last.hardToCut) return last;
 	const closed = closedAtContacts(contours, 1.25 / span), joined = closed === contours ? undefined : again(() => generateTrimmed({ ...request, contours: closed }));
 	// All hard: with paper where it touches before a part hung by a point.
