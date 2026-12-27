@@ -6524,6 +6524,35 @@ about the heart's middle. Of their 41 hearts still hard after the first easing
 same. The wedge under the wreath, which had stood to one side, now stands in the middle.
 Without any limit five more came free, but the cow got another frame altogether.
 
+## Outlines that cross are woven as drawn
+
+Where a figure's outlines cross or touch in a point (two overlapping squares,
+a tree's trunk in its crown), the generator used to round the point off with a
+little paper. The colours change at every cut, so a sharp crossing is simply
+two cuts that cross, one in each sheet. The outlines are now traced apart by a
+hundredth of a millimetre at the point, in each way it can be read, and a
+heart made of each (`readingsApart` in `crossings.ts`); the rounded paper is
+only used where none cuts cleanly. A reading that comes hard to cut may also be
+eased as above, and is then kept only without needles.
+
+Measured on the 38 figures whose outlines meet, in the nine frames: 342 hearts,
+of which 274 needed nothing before. The other 68:
+
+| | Hard to cut or refused | Median time |
+| --- | --- | --- |
+| Before | 44 | 12 s |
+| After | 22 | 15 s |
+
+No heart became hard. In 65 of them (all but the three slowest) weak places
+went from 179 to 101, loose pieces 41 to 12, needles 61 to 25 and sharp tips
+122 to 84; 95% take under 93 s (before 75 s), the longest 159 s (157 s). In
+Små motiver the graduation cap takes 53 s (99 s, and hard), but the podcast
+logo 929 s (651 s): no quick reading of it cuts cleanly.
+
+Left as they were: points where three outlines meet (the radiation sign), and
+Figur i ternene, which parts touching outlines already. The rewind sign in
+Strålekrans is freed by easing, which visibly bends one side of a triangle.
+
 ## Reproduce
 
 See [the harness instructions](README.md). Run `npm run test:generator:robustness` for the full matrix. Per-case results go to `tmp/generator/report.json`, with timings, failure reasons and strip counts. The ordinary test suite includes 35 focused generation/export regressions.
