@@ -873,6 +873,124 @@ describe('a cut dragged with "Bend a curve when you drag it" on', () => {
 	});
 });
 
+describe('Shift and Alt held in a drag', () => {
+	/** L-1 with a smooth node in its middle, chosen; its default symmetries off unless `within`. */
+	const withNode = () => {
+		const h = render({ initialFingers: createDefaultFingers({ x: 3, y: 3 }).map((f) => {
+			if (f.id !== 'L-1') return f;
+			const seg = structuredClone(f.segments[0]!);
+			seg.p1.y = seg.p0.y + 9;
+			seg.p2.y = seg.p3.y + 4;
+			return { ...f, segments: [seg] };
+		}), initialGridSize: { x: 3, y: 3 } });
+		const at = bezierAt(h.fingers.find((f) => f.id === 'L-1')!.segments[0]!, 0.5);
+		for (let i = 0; i < 2; i++) {
+			send(h.path('L-1'), 'pointerdown', at);
+			send(h.svg, 'pointerup', at);
+		}
+		return h;
+	};
+	const cut = (h: ReturnType<typeof render>) => h.fingers.find((f) => f.id === 'L-1')!;
+	const grab = (h: ReturnType<typeof render>, p: Vec) => [...h.target.querySelectorAll('[data-grab-anchor], [data-grab-handle]')]
+		.find((el) => {
+			const of = (name: string) => Number(el.getAttribute(name) ?? 0);
+			const at = el.tagName === 'circle' ? { x: of('cx'), y: of('cy') } : { x: of('x') + of('width') / 2, y: of('y') + of('height') / 2 };
+			return Math.hypot(at.x - p.x, at.y - p.y) < 0.01;
+		})!;
+	const move = (h: ReturnType<typeof render>, p: Vec, keys: { shiftKey?: boolean; altKey?: boolean } = {}) => {
+		h.svg.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: p.x, clientY: p.y, bubbles: true, ...keys }));
+		flushSync();
+	};
+	const key = (type: 'keydown' | 'keyup', name: string, held: { shiftKey?: boolean; altKey?: boolean } = {}) => {
+		window.dispatchEvent(new KeyboardEvent(type, { key: name, ...held }));
+		flushSync();
+	};
+
+	it('Shift keeps a node to a straight line, from the moment it is pressed until it is let go', () => {
+		const h = withNode();
+		const from = { ...cut(h).segments[1]!.p0 };
+		const to = { x: from.x + 9, y: from.y + 2 };
+		send(grab(h, from), 'pointerdown', from);
+		move(h, to);
+		expect(cut(h).segments[1]!.p0.y).toBeCloseTo(from.y + 2, 6);
+		key('keydown', 'Shift', { shiftKey: true });
+		expect(cut(h).segments[1]!.p0.x).toBeCloseTo(from.x + 9, 6);
+		expect(cut(h).segments[1]!.p0.y).toBeCloseTo(from.y, 6);
+		move(h, { x: from.x + 6, y: from.y + 5 }, { shiftKey: true });
+		expect(cut(h).segments[1]!.p0.x - from.x).toBeCloseTo(5.5, 6);
+		expect(cut(h).segments[1]!.p0.y - from.y).toBeCloseTo(5.5, 6);
+		key('keyup', 'Shift');
+		expect(cut(h).segments[1]!.p0.y).toBeCloseTo(from.y + 5, 6);
+		send(h.svg, 'pointerup', to);
+	});
+
+	it('Shift stops at the next cut without leaving the line', () => {
+		const h = withNode();
+		const from = { ...cut(h).segments[1]!.p0 };
+		send(grab(h, from), 'pointerdown', from);
+		move(h, { x: from.x + 10, y: from.y + 150 }, { shiftKey: true });
+		const now = cut(h).segments[1]!.p0;
+		expect(now.x).toBeCloseTo(from.x, 6);
+		expect(now.y).toBeGreaterThan(from.y + 5);
+		expect(now.y).toBeLessThan(from.y + 100);
+		send(h.svg, 'pointerup', from);
+	});
+
+	it('a Shift-press on the chosen node drags it, and only a click takes it out of the choice', () => {
+		const h = withNode();
+		const from = { ...cut(h).segments[1]!.p0 };
+		const smooth = () => h.button('Smooth node').getAttribute('aria-pressed');
+		send(grab(h, from), 'pointerdown', from, true);
+		move(h, { x: from.x + 9, y: from.y + 1 }, { shiftKey: true });
+		send(h.svg, 'pointerup', from, true);
+		expect(cut(h).segments[1]!.p0.x).toBeCloseTo(from.x + 9, 6);
+		expect(smooth()).toBe('true');
+		const now = { ...cut(h).segments[1]!.p0 };
+		send(grab(h, now), 'pointerdown', now, true);
+		send(h.svg, 'pointerup', now, true);
+		expect(smooth()).toBe('false');
+	});
+
+	it('Shift turns a handle to the nearest straight way from its node', () => {
+		const h = withNode();
+		const { p0, p1 } = structuredClone(cut(h).segments[1]!);
+		send(grab(h, p1), 'pointerdown', p1);
+		move(h, { x: p1.x, y: p1.y + 1 }, { shiftKey: true });
+		const now = cut(h).segments[1]!.p1;
+		const angle = Math.atan2(now.y - p0.y, now.x - p0.x) / (Math.PI / 4);
+		expect(angle).toBeCloseTo(Math.round(angle), 6);
+		send(h.svg, 'pointerup', p1);
+	});
+
+	it.each([null, 'Mirrored', 'Turned'] as const)('Alt moves one handle alone and makes its node a corner, in one Fortryd step: each curve %s', (mode) => {
+		const h = withNode();
+		if (mode) {
+			setRow(h, 'Symmetry of each curve', mode);
+			// a node on one side, with an image on the other
+			const at = bezierAt(cut(h).segments[0]!, 0.5);
+			for (let i = 0; i < 2; i++) {
+				send(h.path('L-1'), 'pointerdown', at);
+				send(h.svg, 'pointerup', at);
+			}
+		}
+		const was = structuredClone(cut(h));
+		const n = was.segments.length;
+		const { p1 } = was.segments[1]!;
+		send(grab(h, p1), 'pointerdown', p1);
+		const to = { x: p1.x, y: p1.y - 4 };
+		move(h, to, { altKey: true });
+		send(h.svg, 'pointerup', to);
+		expect(cut(h).segments[1]!.p1.y).toBeCloseTo(to.y, 6);
+		expect(cut(h).segments[0]!.p2).toEqual(was.segments[0]!.p2);
+		expect(cut(h).nodeTypes?.['1']).toBe('corner');
+		expect(cut(h).nodeTypes?.[String(n - 1)]).toBe('corner');
+		if (mode) expect(cut(h).nodeTypes?.['2']).toBe(was.nodeTypes?.['2']);
+		h.button('Undo').click();
+		flushSync();
+		expect(cut(h)).toEqual(was);
+	});
+});
+
 describe('several symmetries at once', () => {
 	/** A 3 × 3 heart, every cut bent its own way. */
 	const bent = () => createDefaultFingers({ x: 3, y: 3 }).map((f, i) => {

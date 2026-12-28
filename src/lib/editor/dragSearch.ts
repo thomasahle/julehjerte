@@ -66,6 +66,22 @@ export function nearestAllowed(from: Vec, to: Vec, allowed: (p: Vec) => boolean,
 }
 
 /**
+ * `by` as a move straight along the screen or halfway between, whichever is nearest: a turn of 45°
+ * takes the eight ways to each other, so they are the same in the heart's units as on the screen.
+ */
+export function straightMove(by: Vec): Vec {
+	const step = Math.PI / 4;
+	const angle = Math.round(Math.atan2(by.y, by.x) / step) * step;
+	const way = { x: Math.cos(angle), y: Math.sin(angle) };
+	return vecScale(way, dot(by, way));
+}
+
+/** As `nearestAllowed`, for a drag kept to the line from `from` to `to`: it stops where the line may not go on, and does not slide. */
+export function nearestOnLine(from: Vec, to: Vec, allowed: (p: Vec) => boolean, size: number): Reached {
+	return { point: farthest(from, to, allowed, size / 10000), slide: null };
+}
+
+/**
  * The place the point meets the edge at, drawn in towards the pointer from behind the edge at the
  * pointer's foot on the edge's line, or, where the edge bends away from that line so much that this
  * brings it no nearer, at a foot half as far along, or a quarter; null when none brings it nearer.

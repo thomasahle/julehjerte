@@ -89,7 +89,7 @@
 	import { randomHeart } from '$lib/editor/randomHeart';
 	import { trackRandomHeart } from '$lib/analytics';
 	import { findFingersWithIssues } from '$lib/editor/curveIssues';
-	import { nearestAllowed, type Slide } from '$lib/editor/dragSearch';
+	import { nearestAllowed, nearestOnLine, straightMove, type Slide } from '$lib/editor/dragSearch';
 	import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
 	import { snapAnchorTarget, snapOppositeRadiusPx } from '$lib/editor/snapOpposite';
 	import { toggleNumberInList } from '$lib/editor/selection';
@@ -1062,7 +1062,10 @@
 	function searchDelta(build: (delta: Vec) => Finger, desiredDelta: Vec): JudgedEdit {
 		const judge = judgeOnce((delta) => deriveSymmetryOverrides(build(delta)), dragProblemNow);
 		const { left, right } = getOverlapRect();
-		const reached = nearestAllowed(dragDelta, desiredDelta, (delta) => judge(delta).problem === null, right - left, dragSlide);
+		const allowed = (delta: Vec) => judge(delta).problem === null;
+		const reached = dragKeys.straight
+			? nearestOnLine({ x: 0, y: 0 }, desiredDelta, allowed, right - left)
+			: nearestAllowed(dragDelta, desiredDelta, allowed, right - left, dragSlide);
 		dragSlide = reached.slide;
 		noteDragStop(vecDist(reached.point, desiredDelta) > STOP_SLOP ? judge(desiredDelta).problem : null);
 		const edit = judge(reached.point);
@@ -1079,19 +1082,36 @@
 	/** How far short of the pointer, in the overlap square's units, a drag may stop before it counts as stopped. */
 	const STOP_SLOP = 1;
 
+	/**
+	 * `finger` with node `anchorIdx` a corner, so that its two handles go each their own way; with the
+	 * cut's own symmetry on, its image too. The middle node of a turned cut stays as it is: its
+	 * handles are each other's image.
+	 */
+	function withCornerAt(finger: Finger, anchorIdx: number): Finger {
+		const n = finger.segments.length;
+		if (anchorIdx <= 0 || anchorIdx >= n) return finger;
+		if (withinCurveMode === 'anti' && anchorIdx * 2 === n) return finger;
+		const nodeTypes: Record<string, NodeType> = { ...(finger.nodeTypes ?? {}) };
+		for (const idx of symmetryWithinCurve ? [anchorIdx, n - anchorIdx] : [anchorIdx]) nodeTypes[String(idx)] = 'corner';
+		return { ...finger, nodeTypes };
+	}
+
+	/** Moves a node or a handle to `newPos`, or as near as it may go: with `lineFrom`, on the line from there. `alone` leaves the node's other handle. */
 	function updateSegmentControlPoint(
 		fingerId: string,
 		segmentIndex: number,
 		pointKey: 'p1' | 'p2' | 'junction',
-		newPos: Vec
+		newPos: Vec,
+		{ lineFrom = null, alone = false }: { lineFrom?: Vec | null; alone?: boolean } = {}
 	): boolean {
-		const finger = getFingerById(fingerId);
-		if (!finger) return false;
-		const segments = finger.segments;
+		const current = getFingerById(fingerId);
+		if (!current) return false;
+		const segments = current.segments;
 		if (segmentIndex < 0 || segmentIndex >= segments.length) return false;
 
 		const isP1 = pointKey === 'p1';
 		const isP2 = pointKey === 'p2';
+		const finger = alone && (isP1 || isP2) ? withCornerAt(current, isP1 ? segmentIndex : segmentIndex + 1) : current;
 		const isJunction = pointKey === 'junction';
 		const basePos = isJunction ? segments[segmentIndex]!.p0 : isP1 ? segments[segmentIndex]!.p1 : segments[segmentIndex]!.p2;
 
@@ -1130,7 +1150,8 @@
 		const judge = judgeOnce((pos) => overridesOf(buildCandidateAt(pos)), dragProblemNow);
 		// As near the pointer as the point may go, sliding along whatever stops it.
 		const { left, right } = getOverlapRect();
-		const reached = nearestAllowed(basePos, newPos, (pos) => judge(pos).problem === null, right - left, dragSlide);
+		const allowed = (pos: Vec) => judge(pos).problem === null;
+		const reached = lineFrom ? nearestOnLine(lineFrom, newPos, allowed, right - left) : nearestAllowed(basePos, newPos, allowed, right - left, dragSlide);
 		dragSlide = reached.slide;
 		const snapped = reached.point;
 
@@ -1835,6 +1856,8 @@
 
 	/** A drag of `target` from `start`, in the heart's units: by a pointer, or by the arrow keys (`nudge`). */
 	function startDragAt(start: Vec | null, target: DragTarget) {
+		dragKeys = { straight: false, alone: false };
+		dragPointer = null;
 		dragTarget = target;
 		dragSnapshot = snapshotState();
 		dragDirty = false;
@@ -1951,6 +1974,23 @@
 		beginDrag(e, { kind: 'path', fingerId });
 	}
 
+	/** The keys held in the pointer's drag: Shift keeps it to a straight line, Alt moves a handle without the one across its node. */
+	let dragKeys = { straight: false, alone: false };
+	/** Where the pointer's drag is, for a key pressed or let go while it rests. */
+	let dragPointer: Vec | null = null;
+	/** The chosen node a Shift-press landed on: a click takes it out of the choice, a drag moves it. */
+	let unchooseOnClick: number | null = null;
+
+	/** Shift or Alt pressed or let go in the middle of a drag: the drag goes on by it at once. */
+	function dragKeyChanged(e: KeyboardEvent): boolean {
+		if ((e.key !== 'Shift' && e.key !== 'Alt') || !dragPointer || activePointerId === null || activePointerId === KEY_POINTER) return false;
+		e.preventDefault();
+		if (e.repeat) return true;
+		dragKeys = { straight: e.shiftKey, alone: e.altKey };
+		dragTo(dragPointer);
+		return true;
+	}
+
 	/** The drag in progress pulls an edge of the square in, for a new strip. */
 	let pullingEdge = false;
 	/** Where the drag in progress holds the cut it bends (`bendCurves`); null when it moves the cut. */
@@ -2030,8 +2070,10 @@
 			beginDrag(e, { kind: 'control', fingerId, anchorIdx });
 			return;
 		}
+		unchooseOnClick = null;
 		if (e.shiftKey) {
-			selectedAnchors = toggleNumberInList(selectedAnchors, anchorIdx);
+			if (selectedAnchors.includes(anchorIdx)) unchooseOnClick = anchorIdx;
+			else selectedAnchors = [...selectedAnchors, anchorIdx];
 		} else {
 			selectedAnchors = [anchorIdx];
 		}
@@ -2092,6 +2134,8 @@
 		if (e.pointerType !== 'mouse') showLoupe(e);
 		const p = localPointFromClient(e.clientX, e.clientY);
 		if (!p) return;
+		dragPointer = p;
+		dragKeys = { straight: e.shiftKey, alone: e.altKey };
 		dragTo(p);
 	}
 
@@ -2135,7 +2179,7 @@
 			const delta = vecSub(p, dragStartPointer);
 			if (bendGrip) {
 				const grip = bendGrip;
-				const edit = searchDelta((by) => bent(finger, grip, by, withinCurveMode), delta);
+				const edit = searchDelta((by) => bent(finger, grip, by, withinCurveMode), dragKeys.straight ? straightMove(delta) : delta);
 				if (edit.problem) return;
 				applyOverrides(edit.overrides);
 				dragDirty = true;
@@ -2211,9 +2255,10 @@
 					const n = segs?.length ?? 0;
 					if (finger && segs && anchorIdx > 0 && anchorIdx < n) {
 						const raw = vecAdd(p, offset);
-						const desired = snapTargetForAnchor(finger, anchorIdx, raw) ?? raw;
+						const lineFrom = dragKeys.straight && dragStartPointer ? vecAdd(dragStartPointer, offset) : null;
+						const desired = lineFrom ? vecAdd(lineFrom, straightMove(vecSub(raw, lineFrom))) : (snapTargetForAnchor(finger, anchorIdx, raw) ?? raw);
 						const tile = patternTile;
-						const ok = updateSegmentControlPoint(dragTarget.fingerId, anchorIdx, 'junction', desired);
+						const ok = updateSegmentControlPoint(dragTarget.fingerId, anchorIdx, 'junction', desired, { lineFrom });
 						if (!ok) return;
 						followTileEdit(tile);
 						dragDirty = true;
@@ -2222,7 +2267,9 @@
 				}
 
 				if (!dragStartPointer) return;
-				const delta = vecSub(p, dragStartPointer);
+				const pulled = vecSub(p, dragStartPointer);
+				// A cut's end alone slides along its edge, which is straight already.
+				const delta = dragKeys.straight && anchorsToMove.length > 1 ? straightMove(pulled) : pulled;
 				const finger = getDragBaseFinger(dragTarget.fingerId);
 				const baseSegs = finger ? finger.segments : null;
 				if (finger && baseSegs && baseSegs.length) {
@@ -2259,9 +2306,14 @@
 
 			if (typeof dragTarget.segmentIndex === 'number' && dragTarget.handle) {
 				const offset = dragStartOffset ?? { x: 0, y: 0 };
-				const desired = vecAdd(p, offset);
+				const raw = vecAdd(p, offset);
+				const seg = getFingerById(dragTarget.fingerId)?.segments[dragTarget.segmentIndex];
+				const lineFrom = dragKeys.straight && seg ? (dragTarget.handle === 'p1' ? seg.p0 : seg.p3) : null;
+				const desired = lineFrom ? vecAdd(lineFrom, straightMove(vecSub(raw, lineFrom))) : raw;
 				const tile = patternTile;
-				const ok = updateSegmentControlPoint(dragTarget.fingerId, dragTarget.segmentIndex, dragTarget.handle, desired);
+				// In the Escher tab the tile says which nodes are corners.
+				const alone = dragKeys.alone && !tile;
+				const ok = updateSegmentControlPoint(dragTarget.fingerId, dragTarget.segmentIndex, dragTarget.handle, desired, { lineFrom, alone });
 				if (!ok) return;
 				followTileEdit(tile);
 				dragDirty = true;
@@ -2292,6 +2344,8 @@
 
 	/** The drag of pointer `pointerId` let go: what it made is tidied, and it is one Fortryd step. */
 	function finishDrag(pointerId: number) {
+		if (unchooseOnClick !== null && !dragDirty) selectedAnchors = selectedAnchors.filter((idx) => idx !== unchooseOnClick);
+		unchooseOnClick = null;
 		// snap dragged handle to anchor if close
 		if (dragTarget?.kind === 'control' && dragTarget.handle && typeof dragTarget.segmentIndex === 'number') {
 			const { fingerId, segmentIndex, handle: handleKey } = dragTarget;
@@ -2553,6 +2607,7 @@
 	});
 
 	function handleKeyDown(e: KeyboardEvent) {
+		if (dragKeyChanged(e)) return;
 		// Leave text fields alone: Backspace/Delete/undo/redo there belong to the field.
 		if (isEditableTarget(e.target)) return;
 		if (e.key === 'Escape') {
@@ -2601,6 +2656,7 @@
 	const ARROWS: Record<string, Vec> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
 	function handleKeyUp(e: KeyboardEvent) {
+		if (dragKeyChanged(e)) return;
 		if (ARROWS[e.key]) endNudge();
 	}
 

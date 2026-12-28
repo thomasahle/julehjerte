@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec } from '$lib/types/heart';
-import { nearestAllowed, type Reached } from './dragSearch';
+import { nearestAllowed, nearestOnLine, straightMove, type Reached } from './dragSearch';
 
 const SIZE = 200;
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -96,5 +96,22 @@ describe('nearestAllowed', () => {
 				expect(allowed(point)).toBe(true);
 			}
 		}
+	});
+});
+
+describe('a drag kept to a straight line', () => {
+	it('moves the nearest of the eight straight ways, as far as the pointer goes that way', () => {
+		expect(straightMove({ x: 0, y: 0 })).toEqual({ x: 0, y: 0 });
+		for (const [by, to] of [[{ x: 10, y: 3 }, { x: 10, y: 0 }], [{ x: -2, y: -9 }, { x: 0, y: -9 }], [{ x: -8, y: 6 }, { x: -7, y: 7 }]] as const) {
+			expect(distance(straightMove(by), to)).toBeLessThan(1e-9);
+		}
+	});
+
+	it('stops where the line may not go on, on the line', () => {
+		const { point, slide } = nearestOnLine({ x: 0, y: 0 }, { x: 40, y: 40 }, (p) => p.x + p.y / 2 <= 30, SIZE);
+		expect(point.x).toBeCloseTo(point.y, 9);
+		expect(point.x).toBeGreaterThan(19.95);
+		expect(point.x).toBeLessThanOrEqual(20);
+		expect(slide).toBeNull();
 	});
 });

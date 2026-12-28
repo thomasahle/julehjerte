@@ -596,6 +596,10 @@ As in tiled.art, the arrow keys move the chosen node a screen pixel a press, ten
 held is one Fortryd step. F and B choose the next and the previous node on the cut. Keys with focus on a
 toggle, slider, menu or dialog are theirs, not the canvas's.
 
+Shift held in a drag keeps a node, a handle or a bend to a straight line (every 45°, a handle's from its node);
+the drag then stops at a forbidden place instead of sliding along it, and does not snap. Alt held on a handle
+leaves the one across the node, which becomes a corner. Both count from the moment the key goes down.
+
 The four point-type icons follow the owner's point-types reference: a diamond at a corner, a square
 on a smooth curve, a square with equal handles for symmetry, and a circle for creating curve handles.
 These glyphs are 24px within the existing 44px buttons. Curves use the button text colour; points are

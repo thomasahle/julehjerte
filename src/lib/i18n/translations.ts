@@ -1102,6 +1102,8 @@ export const translations = {
       '<strong>Ctrl+Shift+Z</strong> eller <strong>Ctrl+Y</strong> (⇧⌘Z på Mac) gentager',
       '<strong>Delete</strong> eller <strong>Backspace</strong> sletter det valgte punkt',
       '<strong>Piletasterne</strong> flytter det valgte punkt en pixel ad gangen, med <strong>Shift</strong> ti',
+      'Hold <strong>Shift</strong>, mens du trækker, for at flytte et punkt eller håndtag vandret, lodret eller skråt i 45°',
+      'Hold <strong>Alt</strong> (⌥ på Mac), mens du trækker i et håndtag, for kun at flytte det ene; punktet bliver et hjørne',
       '<strong>F</strong> og <strong>B</strong> vælger næste og forrige punkt på kurven',
       '<strong>Ctrl</strong> + rullehjul, eller to fingre der knibes, zoomer ind og ud; <strong>Tilpas visning</strong> nederst i værktøjslinjen viser hele hjertet igen',
       '<strong>Esc</strong> fravælger kurven'
@@ -2430,6 +2432,8 @@ export const translations = {
       '<strong>Ctrl+Shift+Z</strong> or <strong>Ctrl+Y</strong> (⇧⌘Z on a Mac) redoes',
       '<strong>Delete</strong> or <strong>Backspace</strong> deletes the selected point',
       '<strong>Arrow keys</strong> move the selected point a pixel at a time, ten with <strong>Shift</strong>',
+      'Hold <strong>Shift</strong> while dragging to move a point or handle straight across, straight up or down, or at 45°',
+      'Hold <strong>Alt</strong> (⌥ on a Mac) while dragging a handle to move only that one; the point becomes a corner',
       '<strong>F</strong> and <strong>B</strong> select the next and the previous point on the curve',
       '<strong>Ctrl</strong> + mouse wheel, or pinching with two fingers, zooms in and out; <strong>Fit to view</strong> at the bottom of the toolbar shows the whole heart again',
       '<strong>Esc</strong> deselects the curve'
