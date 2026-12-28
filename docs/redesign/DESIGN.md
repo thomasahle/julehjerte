@@ -618,7 +618,7 @@ Keep every existing tool (undo/redo, insert/delete node, corner/smooth/symmetric
 44px icon buttons with tooltips — nothing removed, no labels under icons. Apply the palette: page background,
 panels white with 1px `--line` and radius 12, section titles 12px uppercase `--muted`, green accents, red
 primary. Top bar: back link + logo at the left; Help (icon), **Hent PDF** (primary red) and **Gem** (dark
-green) at the right. Right panel 340px: Symmetri (three rows, "Hver kurve", "Kurverne i hver lap" and "De to lapper", each segmented Fri / Spejlet / Drejet; named so after the 2026-10-22 user test, where "Inden i lap" and "Sym / Anti" were guesswork; then Striber and Start forfra), Tegning, Hjertedetaljer,
+green) at the right. Right panel 340px: Symmetri (three rows, "Hver kurve", "Kurverne i hver lap" and "De to lapper", each Fri / Spejlet / Drejet; named so after the 2026-10-22 user test, where "Inden i lap" and "Sym / Anti" were guesswork), Tegning,
 Handlinger. A **"Skjul panel"** control collapses the panel so the canvas fills the width; a slim tab at the
 right edge ("Vis panel") brings it back; remember the choice in localStorage. Add a "Snap til modsat side"
 checkbox and a one-line hint above the canvas. The mobile editor keeps its existing stacked panels.
@@ -651,22 +651,14 @@ With nothing chosen in the Normal tab there is no line since 2026-12-24: the hel
 way to a figure ("Lav en figur"). It names the panel and the toolbar rather than right and left, since the mobile editor
 places them elsewhere, and there it comes as a dismissible tip.
 
-Symmetri and Tegning are drawn, not only named — the icons the owner chose in `docs/redesign/symmetri-ikoner.html`
-("Familie A med tekst"). Each symmetry segment carries the glyph of *its own* row and mode at 28px in a 40px
-segment, with the word beside it: one curve, one lobe with two cuts, or both lobes, where Fri leaves the second
-cut free, Spejlet mirrors it and Drejet turns it. Nine glyphs, one component and one table (`SymmetryIcon` and
-`symmetryIcons.ts` in `$lib/components/icons`), all one colour — `currentColor` — so a selected segment inverts
-glyph and word together on green. The source page has a second family that marks the following cut in red, but
-that is not the one the owner chose, so no glyph here carries a second colour. Three segments with a glyph and
-a word want 247px, more than any panel that shows them leaves beside a row name, so the label sits above its
-control and the control spans the panel. Whether a segment may drop its word is then the host's call and not a
-viewport width's, because the two hosts differ in what they can afford rather than in how wide they are: below
-900px Tegn's panels leave their column for a wrapping row under the drawing, where a panel can be 235px wide, so
-Tegn passes `compact` and its segments keep the glyph alone (172px for
-the three) with the word left in the DOM as their accessible name and repeated in the tooltip; Mal's panel
-stays in the flow of a page that scrolls, passes nothing, and keeps its words down to 390px. A compact row puts
-the name back beside its control, and wraps below it again where even that does not fit — one line in Tegn's
-full-width phone panel, two in the narrower one it gets at 760px. The two Tegning checkboxes take
+**The symmetry rows are a table** (2026-12-28, the owner asked for a better look; until then three segmented controls,
+each with the three words and 28px glyphs): Fri, Spejlet and Drejet stand once, over their columns, the row's name at the
+left, and each place holds a picture at 40px. The chosen place has a green frame and a light tint rather than a green
+fill, so its picture reads as the others do. Nine pictures, one component and one table (`SymmetryIcon` and
+`symmetryIcons.ts`): the first cut is the same through a row, and the second is free, mirrored or turned, as the setting
+really moves it. All one colour, with no mirror lines or centre dots, which the owner turned down. To a screen reader each
+row is a radio group whose places have the words as names. Mal shows the same table. The Tegning icons are the ones the
+owner chose in `docs/redesign/symmetri-ikoner.html`. The two Tegning checkboxes take
 the same treatment — the woven square for "Vis omrids", two points pulling together for "Snap til den anden
 laps punkter" — drawn in the canvas's own cut colours, cyan for the left lobe and orange for the right
 ($lib/editor/outlineColors, which the canvas reads too), because the colours are half of what those two icons
@@ -695,7 +687,7 @@ selection and red invalid-cut highlights take priority. This is a visual overlap
 not a certificate of exact geometric coincidence. It must not intercept pointer events
 or change saved/exported cutting paths.
 
-Under the Normal tab's three rows, as under the Escher tab's types (2026-10-22, after the user test: adding a
+In the Handlinger box, under Færdig (since 2026-12-28, the owner's wish; until then under the Normal tab's three rows; 2026-10-22, after the user test: adding a
 strip by pulling an edge in was found by one tester in twelve tries): **Striber**, 2 × 2 to 7 × 7
 (`SizeButtons`), and **Start forfra** (`RestartButton`), a plain heart of the same size, nothing where it is
 one already. A size draws the heart again with n strips in each half on the square they span, keeping its
@@ -704,7 +696,7 @@ blended from them by how near it lies to each, the two lined up node for node ac
 where a cut turns back); a plain heart becomes the plain heart of that size. A size that would make red cuts is
 refused with a line above the heart, as every button's edit and every symmetry row now is (GitHub #4).
 
-Beside each tab's Start forfra is a dice button (`RandomButton`) that replaces the heart with a random one in one
+Under each tab's Start forfra, in Handlinger too, is a dice button (`RandomButton`) that replaces the heart with a random one in one
 Fortryd step, for exploring what the tab can draw: a draw from the whole space of designs, not a pick from a few
 prepared ones. **Tilfældigt mønster / Random pattern** in the Normal tab (`$lib/editor/randomHeart`) draws
 2–8 strips, the same in both lobes so the woven square is always square, the three rows (Fra, Sym or Anti each), the
@@ -859,8 +851,7 @@ out to the window edges. Clipping it at their edges was the one thing that gave 
 
 Below 900px nothing floats over the drawing: there was no room for it, and on a phone the cards squeezed the
 heart to a sliver and covered the canvas notices. The rail becomes a row above the canvas, the canvas keeps
-`max(55dvh, 280px)`, and the Symmetri and Tegning cards follow it in the page's flow (then
-Hjertedetaljer and Handlinger), so the page scrolls instead of the heart shrinking. The canvas notices sit
+`max(55dvh, 280px)`, and the Symmetri and Handlinger cards follow it in the page's flow, so the page scrolls instead of the heart shrinking. The canvas notices sit
 above any card (z-index 27 against the cards' 26) on every width.
 
 The canvas is not a flat colour: it is the hero's scene again (§2) — `--sky` with the winter landscape along

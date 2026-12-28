@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { beforeNavigate, goto, replaceState } from '$app/navigation';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import PaperHeart from '$lib/components/PaperHeart.svelte';
   import { pageTitle } from '$lib/seo';
   import { langFromParam, t } from '$lib/i18n';
@@ -46,7 +46,6 @@
     SaveIcon,
     UploadIcon
   } from '$lib/components/icons';
-  import { NARROW_QUERY } from '$lib/breakpoints';
   import { editorHref, heartHref, homeAnchorHref, href } from '$lib/i18n/routes';
   import { takeHandoff } from '$lib/editor/handoff';
   import { makeHeartAnchorId } from '$lib/utils/heartAnchors';
@@ -277,12 +276,6 @@
   let addressWork: string | null = urlWork && !urlEditMode ? (urlWork.initial?.id ?? null) : null;
   const AUTOSAVE_DEBOUNCE_MS = 600;
 
-  // Below 900px the editor keeps its old stacked layout: the heart panels go under the
-  // canvas instead of into PaperHeart's right-hand column (docs/redesign/DESIGN.md §7).
-  // NARROW_QUERY is the same string PaperHeart and the stylesheets switch on; set in
-  // onMount so SSR and hydration agree.
-  let isNarrow = $state(false);
-
   // The page's own heading. The top bar is a back link, the wordmark and three
   // buttons, so the heading is visually hidden — but every other route has an
   // h1 and heading navigation should not start at the panel titles.
@@ -353,14 +346,6 @@
       ro?.disconnect();
       if (resizeListener) win.removeEventListener('resize', resizeListener);
     };
-  });
-
-  onMount(() => {
-    const mq = window.matchMedia(NARROW_QUERY);
-    const sync = () => (isNarrow = mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
   });
 
   /** The heart as PaperHeart tells it (`onFingersChange`). */
@@ -790,12 +775,10 @@
 </svelte:head>
 
 <!--
-  Hjertedetaljer + Handlinger. On desktop this snippet is handed to PaperHeart, which
-  renders it at the bottom of the floating 340px panel so all five sections share one column and
-  one "Skjul panel" control; below 900px the same snippet is rendered under the canvas.
-  It is authored here, so the styles below reach it in both places.
+  Handlinger. PaperHeart renders it under its own Symmetri panel, and hands it the heart's size and the
+  buttons that draw it anew (`drawAnew`), which are the editor's to work.
 -->
-{#snippet heartPanels()}
+{#snippet heartPanels(drawAnew: Snippet)}
   <section class="editor-panel">
     <h2 class="panel-title">{t('actions', lang)}</h2>
     {#if statusMessage}
@@ -816,6 +799,7 @@
         {actionLabel}
         <CheckIcon size={16} />
       </button>
+      {@render drawAnew()}
       <HistoryMenu {lang} currentId={isEditMode && initialDesign ? initialDesign.id : draftId} onBeforeRead={writeWork} onOpen={openEarlier} />
       <button type="button" class="advanced" aria-expanded={advancedOpen} onclick={() => (advancedOpen = !advancedOpen)}>
         <span class="marker" class:open={advancedOpen} aria-hidden="true">▸</span>{t('editorAdvanced', lang)}
@@ -899,16 +883,11 @@
         initialWeaveParity={currentWeaveParity}
         initialPattern={currentPattern}
         initialEscherTab={urlEscher}
-        panelExtra={isNarrow ? undefined : heartPanels}
+        panelExtra={heartPanels}
       />
     {/key}
   </div>
 
-  {#if isNarrow}
-    <aside class="sidebar">
-      {@render heartPanels()}
-    </aside>
-  {/if}
   </main>
 
   <EditorHelp {lang} open={showHelp} whole={wholeHelp} onClose={closeHelp} />
@@ -1054,12 +1033,6 @@
 
   .status-dismiss:hover {
     background: var(--hover-wash);
-  }
-
-  /* Below 900px the panels sit under the canvas, as they always have. */
-  .sidebar {
-    width: min(420px, calc(100% - 2rem));
-    margin: 1.5rem auto 0 auto;
   }
 
 </style>

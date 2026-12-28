@@ -1,28 +1,16 @@
 /**
- * The hand-drawn glyphs against the page they were copied from.
+ * The two Tegning glyphs against the page they were copied from.
  *
- * docs/redesign/symmetri-ikoner.html is committed and machine-readable, and it
- * is the drawing the owner chose: "Familie A med tekst" for the symmetry rows,
- * `v2-outline-a` and `v2-snap-b` for the two Tegning checkboxes. Everything
- * else these tests know — that there are nine glyphs, that they differ, that a
- * row's modes change only the last cut — stays true while a single coordinate
- * is mistyped and the icon quietly stops being the one that was chosen. Eleven
- * drawings of bezier data were transcribed by hand; this reads them back out of
- * the page and compares them curve for curve.
+ * docs/redesign/symmetri-ikoner.html is committed and machine-readable, and `v2-outline-a` and `v2-snap-b`
+ * are the drawings the owner chose there. They were transcribed by hand; this reads them back out of the
+ * page and compares them curve for curve. (The nine symmetry pictures came from it too, until they were
+ * drawn anew, larger, on 2026-12-28.)
  */
 import { describe, expect, it } from 'vitest';
 import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
 import sourcePage from '../../../../docs/redesign/symmetri-ikoner.html?raw';
 import outlineIconFile from './OutlineIcon.svelte?raw';
 import snapIconFile from './SnapIcon.svelte?raw';
-import symmetryIconFile from './SymmetryIcon.svelte?raw';
-import {
-	SYMMETRY_ICON_MODES,
-	SYMMETRY_ICON_PATHS,
-	SYMMETRY_ICON_ROWS,
-	type SymmetryIconPath,
-	type SymmetryIconRow
-} from './symmetryIcons';
 import { SOFT_OPACITY } from './types';
 
 const page = new DOMParser().parseFromString(sourcePage, 'text/html');
@@ -33,11 +21,6 @@ function symbol(id: string): Element {
 	if (!el) throw new Error(`docs/redesign/symmetri-ikoner.html has no #${id}`);
 	return el;
 }
-
-/** The page names the two-lobe row "both"; the app calls it `lobes`. */
-const SOURCE_ROW: Record<SymmetryIconRow, string> = { curve: 'curve', lobe: 'lobe', lobes: 'both' };
-
-const symmetryId = (row: SymmetryIconRow, mode: string) => `a-${SOURCE_ROW[row]}-${mode}`;
 
 /** The two Tegning glyphs: the component, and the variant it was copied from. */
 const DRAWING_ICONS = [
@@ -134,25 +117,7 @@ const parseSvg = (markup: string): Element => {
 	return svg;
 };
 
-/** A glyph of the table as SymmetryIcon draws it: one `<path>` per entry. */
-const drawn = (paths: SymmetryIconPath[]): Shape[] =>
-	paths.map((path) => ({
-		tag: 'path',
-		...(path.soft ? { opacity: String(SOFT_OPACITY) } : {}),
-		...(path.transform ? { transform: path.transform } : {}),
-		d: path.d
-	}));
-
 describe('the glyphs against docs/redesign/symmetri-ikoner.html', () => {
-	it('draws the nine symmetry glyphs as the source page does', () => {
-		for (const row of SYMMETRY_ICON_ROWS) {
-			for (const mode of SYMMETRY_ICON_MODES) {
-				const id = symmetryId(row, mode);
-				expect(drawn(SYMMETRY_ICON_PATHS[row][mode]), id).toEqual(shapes(symbol(id)));
-			}
-		}
-	});
-
 	// The cut colours come with these two: the page draws #00ddff and #ff8800
 	// into them by hand, and the components read $lib/editor/outlineColors, so
 	// the comparison is also what says the constant still holds those two.
@@ -167,15 +132,11 @@ describe('the glyphs against docs/redesign/symmetri-ikoner.html', () => {
 	});
 
 	it('draws every glyph on the same canvas', () => {
-		const ids = SYMMETRY_ICON_ROWS.flatMap((row) =>
-			SYMMETRY_ICON_MODES.map((mode) => symmetryId(row, mode))
-		).concat(DRAWING_ICONS.map((icon) => icon.id));
-		for (const id of ids) expect(attributes(symbol(id)), id).toMatchObject(CANVAS);
+		for (const { id } of DRAWING_ICONS) expect(attributes(symbol(id)), id).toMatchObject(CANVAS);
 
 		// 24 units, stroke 1.8, round ends: the shapes above are compared without
 		// their root, so this is what says they are drawn at the same weight.
-		const components = [{ name: 'SymmetryIcon', file: symmetryIconFile }, ...DRAWING_ICONS];
-		for (const { name, file } of components) {
+		for (const { name, file } of DRAWING_ICONS) {
 			expect(attributes(parseSvg(componentMarkup(file, name))), name).toMatchObject(CANVAS);
 		}
 	});

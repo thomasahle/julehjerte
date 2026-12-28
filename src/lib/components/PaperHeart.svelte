@@ -18,6 +18,7 @@
 		UndoIcon
 	} from '$lib/components/icons';
 	import SymmetryRows from '$lib/components/editor/SymmetryRows.svelte';
+	import CentreButton from '$lib/components/editor/CentreButton.svelte';
 	import RandomButton from '$lib/components/editor/RandomButton.svelte';
 	import RestartButton from '$lib/components/editor/RestartButton.svelte';
 	import SizeButtons from '$lib/components/editor/SizeButtons.svelte';
@@ -129,7 +130,8 @@
 			 * this component only supplies the column. Below 900px the route renders
 			 * the same snippet itself, under the canvas, and passes nothing here.
 			 */
-			panelExtra?: Snippet;
+			/** The page's own panel under Symmetri; `actions`: the heart's size and the buttons that draw it anew. */
+			panelExtra?: Snippet<[actions: Snippet]>;
 			/**
 			 * The Escher tab's tile the heart was saved with (`HeartDesign.pattern`): if the cuts are
 			 * still the ones it makes, Tegn opens on the Escher tab with it.
@@ -3195,6 +3197,26 @@
 
 </script>
 
+	<!-- For the page's Handlinger box: how many strips, and the ways to draw anew (the Escher tab's are the tile's). -->
+	{#snippet heartActions()}
+		{#if escherTab}
+			{#if patternRule !== 'off'}
+				<RestartButton label={tr('patternRestart')} title={tr('patternRestartHint')} onclick={restartEscherTile} />
+				<CentreButton label={tr('patternCentre')} title={tr('patternCentreHint')} onclick={centreEscherTile} />
+			{/if}
+			<RandomButton label={tr('patternRandom')} title={tr('patternRandomHint')} onclick={drawRandomTile} />
+		{:else}
+			<SizeButtons
+				sizes={HEART_SIZES}
+				size={gridSize.x === gridSize.y ? gridSize.x : null}
+				name={tr('editorStrips')}
+				label
+				onSize={setHeartSize}
+			/>
+			<RestartButton label={tr('patternRestart')} title={tr('editorRestartHint')} onclick={restartHeart} />
+			<RandomButton label={tr('editorRandomHeart')} title={tr('editorRandomHeartHint')} onclick={drawRandomHeart} />
+		{/if}
+	{/snippet}
 	{#snippet drawingRows()}
 	<!-- What the canvas shows: in the one box with the heart's settings, above its strips. -->
 	<div class="drawing-group">
@@ -3478,7 +3500,7 @@
 
 				<ToolRail groups={railGroups} label={tr('editorCurveTools')} floating={fullPage} mobile={isMobileLayout} />
 
-				<!-- The 340px panel. Symmetri (with Tegning and Striber in it) belongs to the editor itself;
+				<!-- The 340px panel. Symmetri (with Tegning in it) belongs to the editor itself;
 				     the route adds Handlinger through `panelExtra`. -->
 				<div
 					id={panelId}
@@ -3533,17 +3555,11 @@
 									onSize={setPatternSize}
 									onTurn={turnPattern}
 									onTurnDone={endPatternTurn}
-									onRestart={restartEscherTile}
-									onRandom={drawRandomTile}
-									onCentre={centreEscherTile}
 									compact={isMobileLayout}
 									drawing={drawingRows}
 								/>
 							{/if}
 						{:else}
-							<!-- Below 900px this panel leaves the column for a wrapping row
-							     under the drawing, beside narrow cards: the segments keep the
-							     glyph alone there. -->
 							<SymmetryRows
 								{lang}
 								value={{ curve: withinCurveMode, lobe: withinLobeMode, lobes: betweenLobesMode }}
@@ -3551,25 +3567,14 @@
 								disabled={{ lobes: !canSymmetryBetweenLobes() }}
 							/>
 							{@render drawingRows()}
-							<!-- As in the Escher tab: the size, and a way to start over. -->
-							<div class="strips-group">
-							<SizeButtons
-								sizes={HEART_SIZES}
-								size={gridSize.x === gridSize.y ? gridSize.x : null}
-								name={tr('editorStrips')}
-								label
-								onSize={setHeartSize}
-							/>
-							<!-- A new heart drawn at random, its grid and rows too; the Escher tab has its own, for a random tile. -->
-							<div class="heart-actions">
-								<RestartButton label={tr('patternRestart')} title={tr('editorRestartHint')} onclick={restartHeart} />
-								<RandomButton label={tr('editorRandomHeart')} title={tr('editorRandomHeartHint')} onclick={drawRandomHeart} />
-							</div>
-							</div>
 						{/if}
 					</section>
 
-					{#if panelExtra}{@render panelExtra()}{/if}
+					{#if panelExtra}
+						{@render panelExtra(heartActions)}
+					{:else}
+						<section class="editor-panel">{@render heartActions()}</section>
+					{/if}
 				</div>
 
 				<!-- Always mounted so activating "Skjul panel" has somewhere to send
@@ -3832,9 +3837,8 @@
 
 		/*
 		  .editor-panel and .panel-title themselves live in src/app.css: the editor
-		  route fills this same column with its own Hjertedetaljer / Handlinger
-		  sections through `panelExtra`, and repeats them under the canvas on
-		  phones, so neither component can own them. What is left here and in the
+		  route fills this same column with its own Handlinger section through
+		  `panelExtra`, so neither component can own them. What is left here and in the
 		  media queries below is how *this* column positions them.
 		*/
 		/* Small pill button used by "Skjul panel" and "Byt". */
@@ -4153,12 +4157,6 @@
 			}
 		}
 
-	.strips-group {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-
 	.drawing-group {
 		display: flex;
 		flex-direction: column;
@@ -4177,17 +4175,6 @@
 		border: 1.5px solid var(--line);
 		border-radius: 8px;
 		box-sizing: border-box;
-	}
-
-	/* "Tilfældigt mønster", in the look of the Escher tab's "Start forfra". */
-	.heart-actions {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.random-heart:disabled {
-		opacity: 0.5;
-		cursor: default;
 	}
 
 	.canvas-notice.drag-stop {

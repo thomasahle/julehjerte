@@ -492,7 +492,7 @@ describe('the Escher tab', () => {
 		const h = render({ initialFingers: tileFingers(tile), initialGridSize: tileGrid(tile), initialWeaveParity: weaveParityOf(tile), initialPattern: savedPattern(tile) });
 		await vi.waitFor(() => expect(chosenType(h)).toBe('Moved and half turn'));
 		const knobs = JSON.stringify(h.fingers);
-		h.target.querySelector<HTMLButtonElement>('.escher-tab .restart')!.click();
+		h.target.querySelector<HTMLButtonElement>('.right-panel .restart')!.click();
 		flushSync();
 		expect(cutsOf(h.fingers)).toBe(cutsOf(tileFingers(restartedTile(tile))));
 		expect(chosenType(h)).toBe('Moved and half turn');
@@ -503,7 +503,7 @@ describe('the Escher tab', () => {
 		h.button('Redo').click();
 		flushSync();
 		const started = JSON.stringify(h.fingers);
-		h.target.querySelector<HTMLButtonElement>('.escher-tab .restart')!.click();
+		h.target.querySelector<HTMLButtonElement>('.right-panel .restart')!.click();
 		flushSync();
 		expect(JSON.stringify(h.fingers)).toBe(started);
 		h.button('Undo').click();
@@ -1376,13 +1376,13 @@ describe('the Normal tab’s sizes and Start forfra', () => {
 		const square = (cut: Finger) => cut.segments[0]!.p0.x;
 		expect(kept.segments[1]!.p0.x - square(kept)).toBeGreaterThan(20);
 		// Start forfra: plain again, at 6 × 6
-		h.target.querySelector<HTMLButtonElement>('.symmetry-panel .restart')!.click();
+		h.target.querySelector<HTMLButtonElement>('.right-panel .restart')!.click();
 		flushSync();
 		expect(same(h.fingers, render({ initialGridSize: { x: 6, y: 6 } }).fingers)).toBe(true);
 		const steps = () => (h.button('Undo').disabled ? 0 : 1);
 		// pressed again, nothing to do: no step
 		const before = JSON.stringify(h.fingers);
-		h.target.querySelector<HTMLButtonElement>('.symmetry-panel .restart')!.click();
+		h.target.querySelector<HTMLButtonElement>('.right-panel .restart')!.click();
 		flushSync();
 		expect(JSON.stringify(h.fingers)).toBe(before);
 		expect(steps()).toBe(1);

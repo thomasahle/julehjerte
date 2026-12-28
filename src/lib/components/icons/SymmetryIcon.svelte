@@ -1,13 +1,7 @@
 <!--
-  One glyph of the editor's symmetry rows: `row` says which subject is drawn
-  (a curve, a lobe, both lobes), `mode` which of Fra / Sym / Anti it is in.
-  The drawing itself is a lookup in ./symmetryIcons, so the nine glyphs are one
-  component and one table (docs/redesign/symmetri-ikoner.html, "Familie A").
-
-  Stroke 1.8 on the 24-unit grid, as the source page drew them — thinner than
-  the tool rail's 2, because these are read at 28px inside a segment button and
-  carry more line. `currentColor` throughout, so a selected segment inverts the
-  whole glyph to white on green along with its word.
+  One picture of the editor's symmetry rows: `row` says which subject is drawn (a curve, a lobe, both
+  lobes), `mode` which of Fri / Spejlet / Drejet it is in. The nine are a lookup in ./symmetryIcons.
+  `currentColor` throughout; the shape the cuts sit in is drawn thin and faint.
 -->
 <script lang="ts">
 	import { SOFT_OPACITY, type IconProps } from './types';
@@ -20,7 +14,7 @@
 	let {
 		row,
 		mode,
-		size = 28,
+		size = 40,
 		class: className = undefined,
 		...rest
 	}: IconProps & { row: SymmetryIconRow; mode: SymmetryIconMode } = $props();
@@ -31,10 +25,10 @@
 <svg
 	width={size}
 	height={size}
-	viewBox="0 0 24 24"
+	viewBox="0 0 44 44"
 	fill="none"
 	stroke="currentColor"
-	stroke-width="1.8"
+	stroke-width="2.6"
 	stroke-linecap="round"
 	stroke-linejoin="round"
 	aria-hidden="true"
@@ -48,6 +42,6 @@
 	     share their `d` — a stroke doubled on purpose — a duplicate-key error
 	     instead of a picture. -->
 	{#each paths as path, i (i)}
-		<path d={path.d} transform={path.transform} opacity={path.soft ? SOFT_OPACITY : undefined} />
+		<path d={path.d} stroke-width={path.soft ? 1.6 : undefined} opacity={path.soft ? SOFT_OPACITY : undefined} />
 	{/each}
 </svg>

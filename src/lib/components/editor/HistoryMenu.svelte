@@ -56,7 +56,7 @@
 <DropdownMenu bind:open onOpenChange={toggled}>
 	<DropdownMenuTrigger>
 		{#snippet child({ props })}
-			<button {...props} type="button" class="btn btn-outline history-button">
+			<button {...props} type="button" class="btn btn-ghost history-button">
 				<HistoryIcon size={16} />
 				{t('historyHearts', lang)}
 			</button>

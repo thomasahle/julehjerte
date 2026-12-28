@@ -1,6 +1,6 @@
 <!--
   The Escher tab's contents in Tegn's Symmetri panel: the tile types (RuleTemplates), and for the
-  chosen one, the pattern's size and turn, what dragging does, and a way to start the tile over.
+  chosen one, the pattern's size and turn, and what dragging does.
   Tegn keeps the tile; this only shows it and says what was picked.
 
   size        n for tiles a cell of the n × n grid in size, or null for a size dragged by hand.
@@ -13,19 +13,15 @@
   opening     how the crossings open (OpeningButtons), and `openings` the ways the type allows; the row
               shows, right under the chosen type, only where it allows one. onOpen picks another.
   compact     Tegn below 900px: the type glyphs alone, and no hint once a type is chosen.
-  onRandom    "Tilfældig flise": a random type, size and tile ($lib/pattern/randomTile), with or
-              without a type chosen.
-  onCentre    "Centrér": the whole pattern turned and moved to where the most of the heart is whole
-              figures, in its middle ($lib/pattern/centre).
+
+  "Start forfra", "Centrér" and "Tilfældig flise" are in the page's Handlinger box, as the Normal tab's
+  buttons are (PaperHeart's `heartActions`).
 -->
 <script lang="ts">
 	import RangeField from '$lib/components/RangeField.svelte';
 	import type { Snippet } from 'svelte';
 	import { t, type Language, type TranslationKey } from '$lib/i18n';
 	import type { TileRule } from '$lib/pattern/rules';
-	import CentreButton from '$lib/components/editor/CentreButton.svelte';
-	import RandomButton from '$lib/components/editor/RandomButton.svelte';
-	import RestartButton from '$lib/components/editor/RestartButton.svelte';
 	import SizeButtons from '$lib/components/editor/SizeButtons.svelte';
 	import RuleTemplates from './RuleTemplates.svelte';
 	import OpeningButtons from './OpeningButtons.svelte';
@@ -48,17 +44,11 @@
 		onSize: (n: number) => void;
 		onTurn: (degrees: number) => void;
 		onTurnDone: () => void;
-		/** "Start forfra": the tile drawn again as its type starts, at its size. */
-		onRestart: () => void;
-		/** "Tilfældig flise": a random type, size and tile. */
-		onRandom: () => void;
-		/** "Centrér": the pattern turned and moved to where the most of the heart is whole figures. */
-		onCentre: () => void;
 		compact?: boolean;
 		disabled?: boolean;
 	}
 
-	let { lang, rule, size, frameHint, cornersHint = null, opening = null, openings = [], onOpen = () => {}, turn, onChoose, onSize, onTurn, onTurnDone, onRestart, onRandom, onCentre, compact = false, disabled = false, drawing }: Props = $props();
+	let { lang, rule, size, frameHint, cornersHint = null, opening = null, openings = [], onOpen = () => {}, turn, onChoose, onSize, onTurn, onTurnDone, compact = false, disabled = false, drawing }: Props = $props();
 
 	const tr = (key: TranslationKey) => t(key, lang);
 	/** The most the pattern turns either way, in degrees: further, the lines near the corners would leave the square at its sides. */
@@ -93,23 +83,10 @@
 	{:else}
 		<p class="pattern-hint">{tr('patternTabChoose')}</p>
 	{/if}
-	<div class="pattern-actions">
-		{#if rule}
-			<RestartButton label={tr('patternRestart')} title={tr('patternRestartHint')} onclick={onRestart} {disabled} />
-			<CentreButton label={tr('patternCentre')} title={tr('patternCentreHint')} onclick={onCentre} {disabled} />
-		{/if}
-		<RandomButton label={tr('patternRandom')} title={tr('patternRandomHint')} onclick={onRandom} {disabled} />
-	</div>
 </div>
 
 <style>
 	.escher-tab {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-
-	.pattern-actions {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;

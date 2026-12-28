@@ -7,9 +7,9 @@ import {
 	type SymmetryIconRow
 } from './symmetryIcons';
 
-/** What a glyph actually draws: its paths, each with where it is placed. */
+/** What a glyph actually draws. */
 function drawing(paths: SymmetryIconPath[]): string {
-	return paths.map((p) => `${p.transform ?? ''}|${p.d}`).join(' ');
+	return paths.map((p) => p.d).join(' ');
 }
 
 describe('symmetry icon paths', () => {
