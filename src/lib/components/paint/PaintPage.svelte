@@ -20,7 +20,6 @@
 	import { TooltipProvider } from '$lib/components/ui/tooltip';
 	import {
 		ArrowRightIcon,
-		ChevronRightIcon,
 		CloseIcon,
 		HelpIcon
 	} from '$lib/components/icons';
@@ -28,6 +27,7 @@
 	import FramePanel from './FramePanel.svelte';
 	import MaskCanvas from './MaskCanvas.svelte';
 	import MaskToolPanel from './MaskToolPanel.svelte';
+	import PanelHandle from '$lib/components/editor/PanelHandle.svelte';
 	import SymmetryPanel from './SymmetryPanel.svelte';
 	import FindCutsPanel from './FindCutsPanel.svelte';
 	import ImportImageDialog from './ImportImageDialog.svelte';
@@ -1115,33 +1115,10 @@
 					<div class="left-fade top" class:showing={leftColumnCutTop} aria-hidden="true"></div>
 					<div class="left-fade" class:showing={leftColumnCut} aria-hidden="true"></div>
 					<div class="right-panel" class:collapsed={panelCollapsed} id="paint-panel">
-						<div class="panel-collapse">
-							<button
-								type="button"
-								class="panel-button"
-								aria-expanded={!panelCollapsed}
-								aria-controls="paint-panel"
-								onclick={() => setPanelCollapsed(true)}
-							>
-								{t('editorHidePanel', lang)}
-								<ChevronRightIcon size={14} />
-							</button>
-						</div>
 						{@render cutsPanel()}
 					</div>
 
-					{#if panelCollapsed}
-						<button
-							type="button"
-							class="panel-tab"
-							aria-expanded={false}
-							aria-controls="paint-panel"
-							onclick={() => setPanelCollapsed(false)}
-						>
-							<ChevronRightIcon size={14} />
-							<span>{t('editorShowPanel', lang)}</span>
-						</button>
-					{/if}
+					<PanelHandle {lang} controls="paint-panel" middle={118} collapsed={panelCollapsed} onToggle={() => setPanelCollapsed(!panelCollapsed)} />
 				{/if}
 			</div>
 
@@ -1412,62 +1389,6 @@
 	.left-panel :global(.editor-panel),
 	.right-panel :global(.editor-panel) {
 		box-shadow: var(--shadow-panel);
-	}
-
-	.panel-collapse {
-		display: flex;
-		justify-content: flex-end;
-	}
-
-	/* Small pill button, the same one Tegn's panel uses. */
-	.panel-button {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 8px 12px;
-		border: 1.5px solid var(--line);
-		border-radius: 8px;
-		background: var(--white);
-		color: var(--green);
-		font-family: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		line-height: 1;
-		cursor: pointer;
-	}
-
-	.panel-button:hover {
-		background: var(--cream2);
-	}
-
-	.panel-tab {
-		position: absolute;
-		right: 0;
-		top: 50%;
-		transform: translateY(-50%);
-		display: inline-flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 8px;
-		padding: 16px 7px;
-		border: 1.5px solid var(--line);
-		border-right: none;
-		border-radius: 10px 0 0 10px;
-		background: var(--white);
-		color: var(--green);
-		font-family: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		cursor: pointer;
-		z-index: 26;
-	}
-
-	.panel-tab span {
-		writing-mode: vertical-rl;
-	}
-
-	.panel-tab :global(svg) {
-		transform: rotate(180deg);
 	}
 
 	/* Canvas chrome. All of it sits on a picture, so all of it carries the same

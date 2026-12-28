@@ -5,7 +5,6 @@
 	import type { SpecialNode } from '$lib/pattern/editorBridge';
 	import { TooltipProvider } from '$lib/components/ui/tooltip';
 	import {
-		ChevronRightIcon,
 		CloseIcon,
 		FitIcon,
 		CellsIcon,
@@ -18,6 +17,7 @@
 		UndoIcon
 	} from '$lib/components/icons';
 	import SymmetryRows from '$lib/components/editor/SymmetryRows.svelte';
+	import PanelHandle from '$lib/components/editor/PanelHandle.svelte';
 	import CentreButton from '$lib/components/editor/CentreButton.svelte';
 	import RandomButton from '$lib/components/editor/RandomButton.svelte';
 	import RestartButton from '$lib/components/editor/RestartButton.svelte';
@@ -1823,10 +1823,10 @@
 		// $lib/editor/panelState owns the persistence rules (default open, read
 		// after mount, storage failures tolerated) and is tested there.
 		//
-		// TODO: the panel *shell* — .right-panel and .panel-handle below — is page chrome and belongs in an EditorPanel.svelte beside this
+		// TODO: the panel *shell* — .right-panel below — is page chrome and belongs in an EditorPanel.svelte beside this
 		// file. It is still here because its CSS is welded to this component's
 		// layout: the panel's width is one of the two insets that keep the drawing
-		// area clear of it, `.paper-heart.panel-collapsed` drives both the handle and
+		// area clear of it, `.paper-heart.panel-collapsed` drives
 		// the other inset, and three media queries restyle all of them together.
 		// Moving the markup without moving the canvas layout would replace those
 		// rules with a wider :global() contract than the one it removes; do it when
@@ -3493,17 +3493,9 @@
 				<!-- The 340px panel. Symmetri (with Tegning in it) belongs to the editor itself;
 				     the route adds Handlinger through `panelExtra`. -->
 				<!-- The handle on the panel's edge: hides it, and at the window's edge brings it back. -->
-				<button
-					type="button"
-					class="panel-handle"
-					aria-controls={panelId}
-					aria-expanded={!panelCollapsed}
-					aria-label={tr(panelCollapsed ? 'editorShowPanel' : 'editorHidePanel')}
-					title={tr(panelCollapsed ? 'editorShowPanel' : 'editorHidePanel')}
-					onclick={() => setPanelCollapsed(!panelCollapsed)}
-				>
-					<ChevronRightIcon size={18} />
-				</button>
+				{#if fullPage}
+					<PanelHandle {lang} controls={panelId} collapsed={panelCollapsed} onToggle={() => setPanelCollapsed(!panelCollapsed)} />
+				{/if}
 				<div
 					id={panelId}
 					class="right-panel"
@@ -3815,34 +3807,6 @@
 		  `panelExtra`, so neither component can own them. What is left here and in the
 		  media queries below is how *this* column positions them.
 		*/
-		/* The handle that hides the panel and brings it back, at one height in both places. Beside the
-		   Symmetri card, not halfway down a tall window, where it would hang on the gap under the card. */
-		.panel-handle {
-			position: absolute;
-			top: min(50%, 390px);
-			right: 0;
-			transform: translateY(-50%);
-			display: none;
-			align-items: center;
-			justify-content: center;
-			width: 24px;
-			height: 64px;
-			padding: 0;
-			border: 1px solid var(--line);
-			border-right: none;
-			border-radius: 10px 0 0 10px;
-			background: var(--white);
-			color: var(--green);
-			box-shadow: -3px 2px 8px rgba(31, 42, 37, 0.1);
-			cursor: pointer;
-			/* Over the panel, whose clear margin lies across it. */
-			z-index: 27;
-		}
-
-		.panel-handle:hover {
-			background: var(--cream2);
-		}
-
 		/* ------------------------------------------------------------------
 		   Desktop (DESIGN.md §7): the canvas fills the whole area under the top
 		   bar, and the tool rail and the 340px panel float on top of it. So does
@@ -3951,20 +3915,6 @@
 			.paper-heart.fullPage .right-panel.collapsed {
 				display: none;
 			}
-
-			/* On the panel's left edge (24px gutter, 340px wide), over the card's own line. */
-			.paper-heart.fullPage .panel-handle {
-				display: flex;
-				right: 363px;
-			}
-
-			.paper-heart.fullPage.panel-collapsed .panel-handle {
-				right: 0;
-			}
-
-			.paper-heart.fullPage.panel-collapsed .panel-handle :global(svg) {
-				transform: rotate(180deg);
-			}
 		}
 
 		@media (max-width: 899px) {
@@ -4065,10 +4015,6 @@
 				box-shadow: var(--shadow-panel);
 			}
 
-			/* Collapsing belongs to the desktop layout only. */
-			.panel-handle {
-				display: none;
-			}
 
 			/* The three !importants below beat the inline width/height
 			   updateCanvasSize() writes on .canvas-wrapper for the desktop layout. */
