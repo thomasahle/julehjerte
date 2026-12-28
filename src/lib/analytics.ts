@@ -1,5 +1,21 @@
 import { browser } from '$app/environment';
 import { GA_MEASUREMENT_ID } from './config';
+import { isGalleryHeart } from './data/categories';
+
+/**
+ * What stands for the name of a heart that is not the gallery's. Visitors name their hearts after what
+ * they write in them, first names among it, and that is theirs: it goes to no statistics, neither as the
+ * heart's name nor as its page's title (`sentTitle`) nor as an imported file's name.
+ */
+export const OWN_HEART = '(own design)';
+
+const sentName = (id: string, name: string) => (isGalleryHeart(id) ? name : OWN_HEART);
+
+/** A page's title as the statistics may have it: a heart's page is titled with the heart's name. */
+export function sentTitle(pathname: string, title: string): string {
+  const id = /^(?:\/en)?\/hjerte\/([^/]+)/.exec(pathname)?.[1];
+  return id && !isGalleryHeart(id) ? OWN_HEART : title;
+}
 
 /**
  * Send an event to Google Analytics
@@ -56,6 +72,9 @@ export function isPageViewNavigation({ from, to }: NavigationEnds): boolean {
  * the in-site page navigated from, as GA4's own history page views report it.
  */
 export function trackPageView(url: URL, title: string, referrer?: URL) {
+  title = sentTitle(url.pathname, title);
+  // gtag puts document.title on every event, its own ones (scroll, user_engagement) included, unless told.
+  if (browser && typeof window.gtag === 'function') window.gtag('set', { page_title: title });
   const params: Record<string, string> = {
     page_location: `${url.origin}${url.pathname}${url.search}`,
     page_path: url.pathname,
@@ -71,7 +90,7 @@ export function trackPageView(url: URL, title: string, referrer?: URL) {
 export function trackHeartView(heartId: string, heartName: string) {
   trackEvent('view_heart', {
     heart_id: heartId,
-    heart_name: heartName,
+    heart_name: sentName(heartId, heartName),
   });
 }
 
@@ -91,7 +110,7 @@ function newDownloadId(): string {
 export function trackHeartDownload(heartId: string, heartName: string) {
   trackEvent('download_heart', {
     heart_id: heartId,
-    heart_name: heartName,
+    heart_name: sentName(heartId, heartName),
     download_id: newDownloadId(),
     download_count: 1,
   });
@@ -109,7 +128,7 @@ export function trackMultiDownload(hearts: ReadonlyArray<{ id: string; name: str
   for (const heart of hearts) {
     trackEvent('download_heart', {
       heart_id: heart.id,
-      heart_name: heart.name,
+      heart_name: sentName(heart.id, heart.name),
       download_id: downloadId,
       download_count: hearts.length,
     });
@@ -127,7 +146,7 @@ export function trackMultiDownload(hearts: ReadonlyArray<{ id: string; name: str
 export function trackHeartSelect(heartId: string, heartName: string, selected: boolean) {
   trackEvent('select_heart', {
     heart_id: heartId,
-    heart_name: heartName,
+    heart_name: sentName(heartId, heartName),
     selected,
   });
 }
@@ -138,7 +157,7 @@ export function trackHeartSelect(heartId: string, heartName: string, selected: b
 export function trackHeartShare(heartId: string, heartName: string, method: 'native' | 'clipboard') {
   trackEvent('share_heart', {
     heart_id: heartId,
-    heart_name: heartName,
+    heart_name: sentName(heartId, heartName),
     share_method: method,
   });
 }
@@ -149,7 +168,7 @@ export function trackHeartShare(heartId: string, heartName: string, method: 'nat
 export function trackHeartEdit(heartId: string, heartName: string) {
   trackEvent('edit_heart', {
     heart_id: heartId,
-    heart_name: heartName,
+    heart_name: sentName(heartId, heartName),
   });
 }
 
@@ -190,7 +209,7 @@ export function trackPaperColors(source: 'classic' | 'flip' | 'custom' | 'preset
 export function trackHeartTrace(heartId: string, heartName: string) {
   trackEvent('trace_heart', {
     heart_id: heartId,
-    heart_name: heartName,
+    heart_name: sentName(heartId, heartName),
   });
 }
 
@@ -201,7 +220,7 @@ export function trackHeartTrace(heartId: string, heartName: string) {
 export function trackLaserDownload(heartId: string, heartName: string, format: 'svg' | 'dxf', widthMm: number) {
   trackEvent('download_laser', {
     heart_id: heartId,
-    heart_name: heartName,
+    heart_name: sentName(heartId, heartName),
     format,
     width_mm: widthMm,
   });
@@ -222,7 +241,7 @@ export function trackMultiLaserDownload(
   for (const heart of hearts) {
     trackEvent('download_laser', {
       heart_id: heart.id,
-      heart_name: heart.name,
+      heart_name: sentName(heart.id, heart.name),
       format,
       width_mm: widthMm,
       download_id: downloadId,
@@ -237,7 +256,8 @@ export function trackMultiLaserDownload(
  */
 function trackError(
   errorType: string,
-  details: Record<string, string | number | boolean> = {}
+  details: Record<string, string | number | boolean> = {},
+  sent = details
 ) {
   // Log to console for local debugging
   console.error(`[Error: ${errorType}]`, details);
@@ -245,7 +265,7 @@ function trackError(
   // Send to Google Analytics
   trackEvent('error', {
     error_type: errorType,
-    ...details,
+    ...sent,
   });
 }
 
@@ -278,9 +298,7 @@ export function trackHeartLoadError(heartId: string, reason: string) {
  * Track file import errors
  */
 export function trackImportError(filename: string, reason: string) {
-  trackError('import_error', {
-    filename,
-    reason,
-  });
+  // The file is the visitor's own: its name, and what the reason may quote from it, stay here.
+  trackError('import_error', { filename, reason }, {});
 }
 

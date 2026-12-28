@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/environment', () => ({ browser: true, dev: false }));
 
-const { isPageViewNavigation, trackColorMode, trackHeartDownload, trackMultiDownload, trackMultiLaserDownload, trackPageView } =
+const { isPageViewNavigation, sentTitle, trackColorMode, trackHeartDownload, trackHeartEdit, trackHeartSelect, trackHeartShare, trackHeartTrace, trackHeartView, trackImportError, trackLaserDownload, trackMultiDownload, trackMultiLaserDownload, trackPageView } =
 	await import('./analytics');
 
 const nav = (from: string | null, to: string) => ({
@@ -73,6 +73,42 @@ describe('trackPageView', () => {
 			page_title: 'Jul',
 			page_referrer: 'https://juleflet.dk/?selected=jul'
 		});
+	});
+});
+
+describe("a visitor's own heart", () => {
+	const id = 'user-0b9f3c1e-7a51-4f0a-9d3e-2f6f3f1c9a10';
+	afterEach(() => {
+		delete (window as { gtag?: unknown }).gtag;
+		vi.restoreAllMocks();
+	});
+
+	it('never has its name sent, by any event', () => {
+		const gtag = vi.fn();
+		window.gtag = gtag;
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		trackHeartView(id, 'Malene');
+		trackHeartDownload(id, 'Malene');
+		trackMultiDownload([{ id: 'jul', name: 'JUL' }, { id, name: 'Malene' }]);
+		trackHeartSelect(id, 'Malene', true);
+		trackHeartShare(id, 'Malene', 'clipboard');
+		trackHeartEdit(id, 'Malene');
+		trackHeartTrace(id, 'Malene');
+		trackLaserDownload(id, 'Malene', 'svg', 80);
+		trackMultiLaserDownload([{ id, name: 'Malene' }], 'dxf', 80);
+		trackImportError('Malene.svg', 'No paths in Malene.svg');
+		trackPageView(new URL(`https://juleflet.dk/hjerte/${id}/`), 'Malene | Juleflet');
+		expect(gtag.mock.calls.length).toBeGreaterThan(11);
+		expect(JSON.stringify(gtag.mock.calls)).not.toContain('Malene');
+		expect(JSON.stringify(gtag.mock.calls)).toContain('"JUL"');
+	});
+
+	it('gives its page no title of its own, nor one received by link', () => {
+		expect(sentTitle(`/hjerte/${id}/`, 'Malene')).toBe('(own design)');
+		expect(sentTitle('/en/hjerte/heart-1798482080137-ab12cd3/', 'Malene')).toBe('(own design)');
+		expect(sentTitle('/hjerte/delt/', 'Malene')).toBe('(own design)');
+		expect(sentTitle('/hjerte/jul/', 'JUL')).toBe('JUL');
+		expect(sentTitle('/om/', 'Om')).toBe('Om');
 	});
 });
 

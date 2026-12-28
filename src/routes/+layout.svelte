@@ -11,7 +11,7 @@
 	import PageFooter from "$lib/components/PageFooter.svelte";
 	import SavedToast from "$lib/components/SavedToast.svelte";
 	import { markAppStarted } from "$lib/hydration";
-	import { isPageViewNavigation, trackPageView } from "$lib/analytics";
+	import { isPageViewNavigation, OWN_HEART, trackPageView } from "$lib/analytics";
 	import {
 		CUSTOM_PAIR_CLASS,
 		PAPER_KIND_CLASSES,
@@ -177,6 +177,12 @@
 				ad_personalization: 'denied'
 			});
 			gtag('js', new Date());
+			// A heart of the visitors own, or one received by link: its page is titled with its name,
+			// which is not sent (OWN_HEART and sentTitle in lib/analytics, which tells of later pages).
+			var heart = location.pathname.split('/hjerte/')[1] || '';
+			if (['user-', 'heart-1', 'delt'].some(function (own) { return heart.indexOf(own) === 0; })) {
+				gtag('set', { page_title: '${OWN_HEART}' });
+			}
 			gtag('config', '${GA_MEASUREMENT_ID}', (function () {
 				var ref = document.referrer || '';
 				var host = '';
