@@ -38,4 +38,5 @@ that owns the Analytics property.
 
 `pack_hearts.py` turns saved daily totals per heart into the numbers and places of the page
 /statistik-2026/ (`src/lib/data/statistics-2026.json`). BigQuery deletes each daily table after 60
-days, so the totals are saved outside the repository.
+days, so the totals are saved outside the repository. `own_designs.sql` counts the designs visitors made
+themselves for the same page: how many, where, and how often each was downloaded, never which.

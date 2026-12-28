@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Pack the gallery's hearts into one big heart by popularity, for /statistik-2026/.
 
-    python3 scripts/analytics/pack_hearts.py hearts_daily.csv > src/lib/data/statistics-2026.json
+    python3 scripts/analytics/pack_hearts.py <folder> [last day, YYYYMMDD] > src/lib/data/statistics-2026.json
 
-hearts_daily.csv holds daily totals per heart (columns day, heart, page_views, pdf_downloads,
-pdf_downloads_alone), summed from the BigQuery export; it is not in the repository. Needs numpy and
-the repository's history (for the day a heart was added). Only hearts in the gallery now are kept.
+The folder holds totals from the BigQuery export; it is not in the repository. In it:
+hearts_daily.csv    per day and heart: page_views, pdf_downloads, pdf_downloads_alone, opened_in_editor;
+                    visitors' own designs are one row, "(own design)"
+events_daily.csv    per day and event_name: count
+own_designs.csv     what own_designs.sql gives for the same days
+Needs numpy and the repository's history (for the day a heart was added). Of the gallery's hearts only
+those in it now are kept.
 """
-import collections, csv, json, os, subprocess, sys
+import collections, csv, datetime, json, os, subprocess, sys
 import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 N = 1024           # the packing grid
 CX, CY = 512, 500  # where the big heart's square has its centre
 W, H = 1000, 930   # the drawing ($lib/pages/StatisticsPage)
+OWN = '(own design)'
 
 def gauge(x, y):
     """How many times the unit heart (a square of half side 1, two half circles) must grow to hold (x, y)."""
@@ -71,11 +76,16 @@ def added():
 
 def main():
     ids = list(json.load(open(os.path.join(ROOT, 'src/lib/data/heart-cards.json'), encoding='utf-8')))
-    n = collections.defaultdict(collections.Counter); days = set()
-    for r in csv.DictReader(open(sys.argv[1], encoding='utf-8')):
+    folder, end = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '99999999'
+    read = lambda name: list(csv.DictReader(open(os.path.join(folder, name), encoding='utf-8')))
+    n = collections.defaultdict(collections.Counter); days = set(); weeks = collections.defaultdict(collections.Counter)
+    for r in read('hearts_daily.csv'):
+        if r['day'] > end: continue
         days.add(r['day'])
-        for f in ('page_views', 'pdf_downloads', 'pdf_downloads_alone'):
+        for f in ('page_views', 'pdf_downloads', 'pdf_downloads_alone', 'opened_in_editor'):
             n[r['heart']][f] += int(r[f])
+        date = datetime.datetime.strptime(r['day'], '%Y%m%d').date()
+        weeks[(date - datetime.timedelta(date.weekday())).isoformat()][r['heart']] += int(r['pdf_downloads'])
     iso = lambda d: f'{d[:4]}-{d[4:6]}-{d[6:]}'
     since, first = added(), min(days)
     by_downloads, by_views = pack([n[i]['pdf_downloads'] for i in ids], [n[i]['page_views'] for i in ids])
@@ -85,7 +95,18 @@ def main():
                    x=x, y=y, byDownloads=d, byViews=v)
         if since.get(i, '0') > first: row['added'] = iso(since[i])
         rows.append('    ' + json.dumps(row))
-    print('{\n  "first": "%s",\n  "last": "%s",\n  "hearts": [\n%s\n  ]\n}' % (iso(first), iso(max(days)), ',\n'.join(rows)))
+    designs = read('own_designs.csv')
+    count = lambda keep: sum(int(d['designs']) for d in designs if keep(d))
+    own = dict(
+        designer=count(lambda d: d['tool'] == 'designer'), editor=count(lambda d: d['tool'] == 'editor'),
+        once=count(lambda d: d['times'] == '1'), downloads=n[OWN]['pdf_downloads'],
+        random=sum(int(e['count']) for e in read('events_daily.csv') if e['event_name'] == 'random_heart' and e['day'] <= end),
+        # The gallery's hearts most often opened in the editor.
+        starts=[dict(id=i, times=n[i]['opened_in_editor']) for i in sorted(ids, key=lambda i: -n[i]['opened_in_editor'])[:2]],
+        # Downloads per week, from its Monday: own designs against the most downloaded heart.
+        weeks=[dict(monday=w, own=weeks[w][OWN], classic=weeks[w]['classic-3x3']) for w in sorted(weeks)])
+    print('{\n  "first": "%s",\n  "last": "%s",\n  "own": %s,\n  "hearts": [\n%s\n  ]\n}'
+          % (iso(first), iso(max(days)), json.dumps(own), ',\n'.join(rows)))
 
 if __name__ == '__main__':
     main()

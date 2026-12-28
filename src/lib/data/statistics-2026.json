@@ -1,6 +1,7 @@
 {
   "first": "2026-10-28",
   "last": "2026-12-27",
+  "own": {"designer": 537, "editor": 198, "once": 592, "downloads": 979, "random": 2031, "starts": [{"id": "classic-3x3", "times": 119}, {"id": "jul", "times": 25}], "weeks": [{"monday": "2026-10-26", "own": 1, "classic": 16}, {"monday": "2026-11-02", "own": 2, "classic": 34}, {"monday": "2026-11-09", "own": 5, "classic": 53}, {"monday": "2026-11-16", "own": 61, "classic": 217}, {"monday": "2026-11-23", "own": 70, "classic": 463}, {"monday": "2026-11-30", "own": 217, "classic": 479}, {"monday": "2026-12-07", "own": 303, "classic": 292}, {"monday": "2026-12-14", "own": 218, "classic": 274}, {"monday": "2026-12-21", "own": 102, "classic": 148}]},
   "hearts": [
     {"id": "classic-3x3", "downloads": 1976, "alone": 1807, "views": 4353, "x": 491.3, "y": 513.4, "byDownloads": 96.28, "byViews": 92.22},
     {"id": "explosion", "downloads": 313, "alone": 207, "views": 598, "x": 257.6, "y": 476.2, "byDownloads": 38.32, "byViews": 34.18},

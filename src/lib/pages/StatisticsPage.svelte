@@ -1,7 +1,7 @@
 <!--
   "Statistik 2026" / the season's favourite hearts, linked from the about page: every heart of the gallery
   packed into one big heart that hangs in the winter scene, its area the number of times it was downloaded
-  or opened. A third view puts the two against each other. The numbers and places are in
+  or opened. A third view puts the two against each other. Under it, what visitors made themselves (OwnDesigns). The numbers and places are in
   $lib/data/statistics-2026.json ($lib/statistics), the drawings, names and levels the gallery's own.
 
   Same shape as MathsPage.svelte: the addresses sit OUTSIDE the [[lang=lang]] tree, and the root layout
@@ -11,6 +11,7 @@
   hid how little their sizes change.
 -->
 <script lang="ts">
+	import OwnDesigns from '$lib/components/OwnDesigns.svelte';
 	import DifficultyDots from '$lib/components/DifficultyDots.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Scene from '$lib/components/Scene.svelte';
@@ -118,8 +119,9 @@
 
 <PageHeader {lang} active="about" />
 
+<main id="main-content" tabindex="-1">
 <Scene class="statistics">
-	<main id="main-content" tabindex="-1">
+	<div class="stage">
 		<div class="text">
 			<h1>{t('statisticsTitle', lang)}</h1>
 			<p>{t('statisticsLead', lang, { count: hearts.length, from: day(first), to: day(last, true) })}</p>
@@ -214,8 +216,10 @@
 				{/each}
 			</g>
 		</svg>
-	</main>
+	</div>
 </Scene>
+<OwnDesigns {lang} />
+</main>
 
 {#if tip}
 	{@const card = CARDS[tip.heart.id]!}
@@ -252,7 +256,7 @@
 		display: none;
 	}
 
-	main {
+	.stage {
 		display: grid;
 		grid-template-columns: 310px minmax(0, 1fr);
 		align-content: start;
@@ -435,7 +439,7 @@
 	}
 
 	@media (max-width: 999px) {
-		main {
+		.stage {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 28px;
 			padding: 28px 20px 170px;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getGalleryDesign } from '$lib/data/heartDesigns';
-import { MIN_VIEWS, PLOT, STATISTICS, placeHeart } from './statistics';
+import { MIN_VIEWS, PLOT, STATISTICS, heartOfHearts, placeHeart } from './statistics';
 
 /** Whether a point is inside the heart whose square has its middle at (0, 0) and half side r. */
 function inside(x: number, y: number, r: number): boolean {
@@ -40,6 +40,35 @@ describe('the statistics page', () => {
 					if (b === a || Math.hypot(a.x - b.x, a.y - b.y) > 2 * (a.r + b.r)) continue;
 					expect(edge.some(([x, y]) => inside(x! - b.x, y! - b.y, b.r)), `${mode}: ${a.id} in ${b.id}`).toBe(false);
 				}
+			}
+		}
+	});
+
+	it('adds up what visitors made themselves', () => {
+		const { own } = STATISTICS;
+		expect(own.once).toBeLessThanOrEqual(own.designer + own.editor);
+		expect(own.downloads).toBeGreaterThanOrEqual(own.designer + own.editor);
+		expect(own.weeks.reduce((sum, week) => sum + week.own, 0)).toBe(own.downloads);
+		expect(own.weeks.reduce((sum, week) => sum + week.classic, 0)).toBe(
+			STATISTICS.hearts.find((heart) => heart.id === 'classic-3x3')!.downloads
+		);
+	});
+
+	it('packs equal hearts into a heart, none over another', () => {
+		const middles = heartOfHearts(300);
+		expect(middles).toHaveLength(300);
+		// Symmetric but for the last ones, which fill the edge.
+		expect(Math.abs(middles.reduce((sum, [x]) => sum + x, 0) / 300)).toBeLessThan(0.5);
+		const edge = Array.from({ length: 48 }, (_, i) => {
+			const angle = (i * Math.PI) / 24;
+			let far = 2;
+			while (!inside(far * Math.cos(angle), far * Math.sin(angle), 1)) far -= 0.02;
+			return [far * Math.cos(angle), far * Math.sin(angle)] as const;
+		});
+		for (const [ax, ay] of middles.slice(0, 40)) {
+			for (const [bx, by] of middles) {
+				if (ax === bx && ay === by) continue;
+				expect(edge.some(([x, y]) => inside(ax + x - bx, ay + y - by, 1))).toBe(false);
 			}
 		}
 	});
