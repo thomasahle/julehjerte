@@ -17,7 +17,7 @@ import type { Language } from './translations';
  * 'always'). They do NOT include SvelteKit's `base`; use href()/heartHref() for
  * link targets, and the raw paths for absolute URLs built from SITE_URL.
  */
-export type RouteKey = 'home' | 'generator' | 'editor' | 'paint' | 'howTo' | 'about' | 'history' | 'maths' | 'archive';
+export type RouteKey = 'home' | 'generator' | 'editor' | 'paint' | 'howTo' | 'about' | 'history' | 'maths' | 'statistics' | 'archive';
 
 export const ROUTES: Record<RouteKey, Record<Language, string>> = {
 	home: { da: '/', en: '/en/' },
@@ -30,6 +30,7 @@ export const ROUTES: Record<RouteKey, Record<Language, string>> = {
 	about: { da: '/om/', en: '/en/about/' },
 	history: { da: '/historie/', en: '/en/history/' },
 	maths: { da: '/matematikken/', en: '/en/maths/' },
+	statistics: { da: '/statistik-2026/', en: '/en/statistics-2026/' },
 	archive: { da: '/all/', en: '/en/all/' }
 };
 

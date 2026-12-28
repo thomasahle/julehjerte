@@ -621,6 +621,12 @@ checkbox and a one-line hint above the canvas. The mobile editor keeps its exist
 changes at every cut), shared cuts and why they cannot be seen, three hearts that use them, whether every picture can be
 woven, how many shared cuts the smallest heart's pictures need, and last why the fewest is hard to find.
 
+**The statistics page** (/statistik-2026/, 2026-12-28, linked from Om) hangs one big heart in the scene, packed from all the
+gallery's hearts, their area the times each was downloaded or opened. A heart has the same place in both and only grows or
+shrinks. "Sammenlign" puts the two numbers against each other on a card. The papers follow the header's colours, so the
+level of difficulty is told by the dots, and choosing one fades the rest. Its numbers are totals for the season
+(`src/lib/data/statistics-2026.json`, made by `scripts/analytics/pack_hearts.py`).
+
 **Færdig** (2026-12-24; was "Videre til skabelonen") stands in the top bar and in the Handlinger box, one word that fits
 a phone too. In the bar a page's own buttons stand in the middle (where the Tegn / Mal switch was until that day); the paper
 colours and the language, which belong to the whole site, stand alone at the right. Eight places on the canvas were drawn first and turned down. "Start forfra" is as quiet as the rows beside it, since it clears the drawing.

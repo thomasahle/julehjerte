@@ -112,6 +112,8 @@ describe('language mirroring', () => {
 		expect(routeKeyFromPathname('/en/history/')).toBe('history');
 		expect(routeKeyFromPathname('/matematikken/')).toBe('maths');
 		expect(routeKeyFromPathname('/en/maths/')).toBe('maths');
+		expect(routeKeyFromPathname('/statistik-2026/')).toBe('statistics');
+		expect(routeKeyFromPathname('/en/statistics-2026/')).toBe('statistics');
 		expect(routeKeyFromPathname('/hjerte/stjerne/')).toBe(null);
 	});
 

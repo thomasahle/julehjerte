@@ -3,7 +3,7 @@
   mockup generator: who made Juleflet.dk and why, with a photo of him at the table, who drew the
   templates, open source, one heart
   from each of the other designers, links to the history ($lib/pages/HistoryPage) and to the maths of the cuts
-  ($lib/pages/MathsPage, here until 2026-12-24),
+  ($lib/pages/MathsPage, here until 2026-12-24) and to the season's numbers ($lib/pages/StatisticsPage),
   "Mangler der et hjerte?", contact, and the credits list of other
   good sites about woven hearts in the right-hand column (the books are on the history page). The text of the
   first four paragraphs is the site owner's own, of 2026-12-04.
@@ -142,6 +142,10 @@
 				<img src="{base}/about/topology/star-cuts.svg" alt="" width="400" height="400" loading="lazy" />
 				<span><span class="name">{t('aboutMathsTeaserTitle', lang)}</span>{t('aboutMathsTeaser', lang)}</span>
 			</a>
+			<a href={href('statistics', lang)}>
+				<img src="{base}/about/statistik-2026.webp" alt="" width="252" height="252" loading="lazy" />
+				<span><span class="name">{t('aboutStatisticsTeaserTitle', lang)}</span>{t('aboutStatisticsTeaser', lang)}</span>
+			</a>
 		</section>
 
 		<section class="callout" aria-labelledby="missing-heading">
@@ -250,7 +254,7 @@
 		font-size: 13px;
 	}
 
-	/* The two longer stories, each on its own page. */
+	/* The longer stories, each on its own page. */
 	.more {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -269,6 +273,11 @@
 		font-size: 14px;
 		line-height: 1.4;
 		text-decoration: none;
+	}
+
+	/* An odd one out has a row to itself. */
+	.more a:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
 	}
 
 	.more img {

@@ -22,6 +22,7 @@ export function pageTitle(route: RouteKey | null, lang: Language, under?: SubPag
 	if (route === 'archive') return `${t('archiveTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'history') return `${t('historyBrowserTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'maths') return `${t('mathsTitle', lang)} | ${SITE_NAME}`;
+	if (route === 'statistics') return `${t('statisticsBrowserTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'about') return `${t('aboutTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'generator') return `${t('generatorTitle', lang)} | ${SITE_NAME}`;
 	if (route === 'editor') return `${t('editorPageTitle', lang)} | ${SITE_NAME}`;
@@ -39,6 +40,7 @@ export function pageDescription(route: RouteKey | null, lang: Language, under?: 
 	if (route === 'howTo') return t('howToMetaDescription', lang);
 	if (route === 'history') return t('historyMetaDescription', lang);
 	if (route === 'maths') return t('mathsMetaDescription', lang);
+	if (route === 'statistics') return t('statisticsMetaDescription', lang);
 	if (route === 'about') return t('aboutMetaDescription', lang);
 	if (route === 'editor') return t('editorMetaDescription', lang);
 	return siteMetaDescription(lang);

@@ -28,6 +28,7 @@ const staticPages: { key: RouteKey; under?: string; priority: string }[] = [
 	{ key: 'howTo', priority: '0.7' },
 	{ key: 'history', priority: '0.6' },
 	{ key: 'maths', priority: '0.5' },
+	{ key: 'statistics', priority: '0.4' },
 	{ key: 'about', priority: '0.5' }
 ];
 

@@ -35,3 +35,7 @@ Both scripts take a date range through query parameters, e.g. the last 90 days:
 
 `bq` is the BigQuery CLI from the Google Cloud SDK, signed in as the account
 that owns the Analytics property.
+
+`pack_hearts.py` turns saved daily totals per heart into the numbers and places of the page
+/statistik-2026/ (`src/lib/data/statistics-2026.json`). BigQuery deletes each daily table after 60
+days, so the totals are saved outside the repository.
