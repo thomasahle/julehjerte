@@ -1274,11 +1274,10 @@
 			const globalT = (segIdx + t) / n;
 			const mateGlobalT = 1 - globalT;
 
-			const midpointThreshold = 0.5 / n;
-			if (Math.abs(globalT - 0.5) < midpointThreshold) {
-				const midSegIdx = Math.floor(n / 2);
-				const midT = n % 2 === 0 ? 0.001 : 0.5;
-				const inserted = insertNodeInFinger(finger, midSegIdx, midT);
+			// A piece across the middle is its own mirror image: one node, in the middle.
+			const midSegIdx = (n - 1) / 2;
+			if (segIdx === midSegIdx) {
+				const inserted = insertNodeInFinger(finger, midSegIdx, 0.5);
 				if (!inserted) return;
 
 				let candidate = inserted.finger;
@@ -1343,11 +1342,7 @@
 			return;
 		}
 
-		// The Escher tab keeps a bent curve as it is, the node smooth on it: its types start as bent
-		// curves to add nodes to. A straight piece becomes two, the node a corner, as in Normal.
-		const seg = finger.segments[segIdx]!;
-		const keepShape = !!patternTile && !(isHandleCollapsed(seg.p1, seg.p0) && isHandleCollapsed(seg.p2, seg.p3));
-		const inserted = insertNodeInFinger(finger, segIdx, t, keepShape);
+		const inserted = insertNodeInFinger(finger, segIdx, t);
 		if (!inserted) return;
 
 		const candidate = inserted.finger;

@@ -538,7 +538,13 @@ describe('the Escher tab', () => {
 
 describe('node types', () => {
 	it('give a node without handles its handles when it is made smooth', () => {
-		const h = render();
+		// R-1 a straight line without handles
+		const cuts = createDefaultFingers({ x: 3, y: 3 }).map((f) => {
+			if (f.id !== 'R-1') return f;
+			const { p0, p3 } = f.segments[0]!;
+			return { ...f, segments: [{ p0, p1: { ...p0 }, p2: { ...p3 }, p3 }] };
+		});
+		const h = render({ initialFingers: cuts, initialGridSize: { x: 3, y: 3 } });
 		const at = midpoint(h.fingers.find((f) => f.id === 'R-1')!);
 		for (let i = 0; i < 2; i++) {
 			send(h.path('R-1'), 'pointerdown', at);
@@ -548,7 +554,7 @@ describe('node types', () => {
 			const [a, b] = h.fingers.find((f) => f.id === 'R-1')!.segments;
 			return [Math.hypot(a!.p2.x - a!.p3.x, a!.p2.y - a!.p3.y), Math.hypot(b!.p1.x - b!.p0.x, b!.p1.y - b!.p0.y)];
 		};
-		// the Normal tab adds a node without handles
+		// a node added to a straight cut has no handles
 		expect(handleLengths()).toEqual([0, 0]);
 		h.button('Smooth node').click();
 		flushSync();
@@ -767,6 +773,53 @@ function setRow(h: ReturnType<typeof render>, row: string, mode: 'Mirrored' | 'T
 	flushSync();
 }
 const IN_LOBE = 'Symmetry of the curves in each lobe', BETWEEN = 'Symmetry between the two lobes';
+
+describe('a node double-clicked onto a bent cut', () => {
+	/** A 3 × 3 heart, L-1 bent: an S, its own image by a half turn; an arch, its own mirror image; or neither. */
+	const withBent = (p2: number) => createDefaultFingers({ x: 3, y: 3 }).map((f) => {
+		if (f.id !== 'L-1') return f;
+		const seg = structuredClone(f.segments[0]!);
+		seg.p1.y = seg.p0.y + 9;
+		seg.p2.y = seg.p3.y + p2;
+		return { ...f, segments: [seg] };
+	});
+	const doubleClick = (h: ReturnType<typeof render>, p: Vec) => {
+		for (let i = 0; i < 2; i++) {
+			send(h.path('L-1'), 'pointerdown', p);
+			send(h.svg, 'pointerup', p);
+		}
+	};
+	const cut = (h: ReturnType<typeof render>) => h.fingers.find((f) => f.id === 'L-1')!.segments;
+	/** How far the cut `now` strays from the cut `was`, taken as short straight lines. */
+	const strays = (now: Finger['segments'], was: Finger['segments']) => {
+		const line = was.flatMap((w) => Array.from({ length: 201 }, (_, k) => bezierAt(w, k / 200)));
+		const toLine = (p: Vec) => Math.min(...line.slice(1).map((b, k) => {
+			const a = line[k]!, x = b.x - a.x, y = b.y - a.y;
+			const t = Math.min(1, Math.max(0, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y || 1)));
+			return Math.hypot(p.x - a.x - t * x, p.y - a.y - t * y);
+		}));
+		return Math.max(...now.flatMap((s) => [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => toLine(bezierAt(s, t)))));
+	};
+
+	it.each([
+		['free', 4, null],
+		['turned onto itself', -9, 'Turned'],
+		['mirrored onto itself', 9, 'Mirrored']
+	] as const)('leaves the curve as it was, again and again: the cut %s', (_, p2, mode) => {
+		const h = render({ initialFingers: withBent(p2), initialGridSize: { x: 3, y: 3 } });
+		if (mode) setRow(h, 'Symmetry of each curve', mode);
+		const was = structuredClone(cut(h));
+		expect(Math.abs(was[0]!.p1.y - was[0]!.p0.y)).toBeGreaterThan(5);
+		doubleClick(h, bezierAt(was[0]!, 0.5));
+		expect(cut(h)).toHaveLength(2);
+		expect(strays(cut(h), was)).toBeLessThan(0.01);
+		expect(h.button('Smooth node').getAttribute('aria-pressed')).toBe('true');
+		// near the middle node too, with a symmetry the node's mate on the other side
+		doubleClick(h, bezierAt(cut(h)[0]!, 0.6));
+		expect(cut(h)).toHaveLength(mode ? 4 : 3);
+		expect(strays(cut(h), was)).toBeLessThan(0.01);
+	});
+});
 
 describe('several symmetries at once', () => {
 	/** A 3 × 3 heart, every cut bent its own way. */

@@ -4,6 +4,7 @@ import {
   splitBezierAt,
   updateFingerSegments,
 } from "$lib/geometry/bezierSegments";
+import { isHandleCollapsed } from "./nodes";
 
 function shiftNodeTypesOnInsert(
   nodeTypes: Record<string, NodeType> | undefined,
@@ -37,24 +38,25 @@ export function shiftNodeTypesOnDelete(
 }
 
 /**
- * `finger` with a node added in segment `segmentIndex`, at `t` along it. The node has no handles of
- * its own, unless `keepShape`: then it splits the segment where it is, a smooth node, and the curve
- * keeps its shape.
+ * `finger` with a node added in segment `segmentIndex`, at `t` along it. The curve keeps its
+ * shape: a bent segment is split where it is, the node a smooth one on it, with the handles that
+ * takes. A straight segment without handles becomes two, the node a corner.
  */
 export function insertNodeInFinger(
   finger: Finger,
   segmentIndex: number,
   t: number,
-  keepShape = false,
 ): { finger: Finger; insertedAnchorIdx: number } | null {
   const segments = finger.segments;
   if (!segments.length) return null;
   if (segmentIndex < 0 || segmentIndex >= segments.length) return null;
 
   const segs = cloneSegments(segments);
-  const [s1, s2] = splitBezierAt(segs[segmentIndex]!, t);
-  if (!keepShape) {
-    // New nodes should be control-point-free by default: collapse the handles at the inserted anchor.
+  const seg = segs[segmentIndex]!;
+  const straight =
+    isHandleCollapsed(seg.p1, seg.p0) && isHandleCollapsed(seg.p2, seg.p3);
+  const [s1, s2] = splitBezierAt(seg, t);
+  if (straight) {
     s1.p2 = { ...s1.p3 };
     s2.p1 = { ...s2.p0 };
   }
@@ -62,7 +64,7 @@ export function insertNodeInFinger(
 
   const insertedAnchorIdx = segmentIndex + 1;
   const nodeTypes = shiftNodeTypesOnInsert(finger.nodeTypes, insertedAnchorIdx);
-  if (keepShape) nodeTypes[String(insertedAnchorIdx)] = "smooth";
+  if (!straight) nodeTypes[String(insertedAnchorIdx)] = "smooth";
   const nextFinger: Finger = {
     ...updateFingerSegments(finger, segs),
     nodeTypes,
