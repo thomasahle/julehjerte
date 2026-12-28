@@ -818,6 +818,58 @@ describe('a node double-clicked onto a bent cut', () => {
 		doubleClick(h, bezierAt(cut(h)[0]!, 0.6));
 		expect(cut(h)).toHaveLength(mode ? 4 : 3);
 		expect(strays(cut(h), was)).toBeLessThan(0.01);
+		// deleted again, the node leaves the curve as it was too
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+		flushSync();
+		expect(cut(h)).toHaveLength(2);
+		expect(strays(cut(h), was)).toBeLessThan(0.01);
+	});
+});
+
+describe('a cut dragged with "Bend a curve when you drag it" on', () => {
+	const option = (h: ReturnType<typeof render>) =>
+		[...h.target.querySelectorAll('label.checkbox')].find((l) => l.textContent?.includes('Bend a curve'))?.querySelector('input');
+
+	it('bends where it is held, its ends where they were, in one Fortryd step, and moves whole again with it off', () => {
+		const h = render();
+		const cut = () => h.fingers.find((f) => f.id === 'L-1')!.segments[0]!;
+		const opened = JSON.stringify(h.fingers);
+		const was = structuredClone(cut());
+		const drag = (by: Vec, t: number) => {
+			const from = bezierAt(cut(), t);
+			send(h.path('L-1'), 'pointerdown', from);
+			for (const part of [0.5, 1]) send(h.svg, 'pointermove', { x: from.x + by.x * part, y: from.y + by.y * part });
+			send(h.svg, 'pointerup', { x: from.x + by.x, y: from.y + by.y });
+			return { x: from.x + by.x, y: from.y + by.y };
+		};
+		option(h)!.click();
+		flushSync();
+		const to = drag({ x: 0, y: -14 }, 0.5);
+		expect(cut().p0).toEqual(was.p0);
+		expect(cut().p3).toEqual(was.p3);
+		expect(closestPointOnBezier(cut(), to).distance).toBeLessThan(0.5);
+		h.button('Undo').click();
+		flushSync();
+		expect(JSON.stringify(h.fingers)).toBe(opened);
+		option(h)!.click();
+		flushSync();
+		// (held elsewhere, clear of the handles: at the same place so soon it would be a double-click)
+		drag({ x: 0, y: -14 }, 0.15);
+		expect(cut().p0.y).toBeCloseTo(was.p0.y - 14, 3);
+	});
+
+	it('stops short of the next cut, and says why', () => {
+		const h = render();
+		option(h)!.click();
+		flushSync();
+		const from = bezierAt(h.fingers.find((f) => f.id === 'L-1')!.segments[0]!, 0.5);
+		send(h.path('L-1'), 'pointerdown', from);
+		send(h.svg, 'pointermove', { x: from.x, y: from.y + 100 });
+		expect(h.target.querySelector('.drag-stop')?.textContent).toContain('Stopped');
+		send(h.svg, 'pointerup', { x: from.x, y: from.y + 100 });
+		const middle = bezierAt(h.fingers.find((f) => f.id === 'L-1')!.segments[0]!, 0.5).y;
+		expect(middle).toBeGreaterThan(from.y + 10);
+		expect(middle).toBeLessThan(from.y + 80);
 	});
 });
 

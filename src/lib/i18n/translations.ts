@@ -764,6 +764,8 @@ export const translations = {
     historyForget: 'Fjern {name} fra listen',
     historyForgetTitle: 'Fjern fra listen',
     editorSnapToOpposite: 'Snap til den anden laps punkter',
+    editorBendCurves: 'Bøj kurven, når du trækker i den',
+    editorBendCurvesTitle: 'Når du trækker i en kurve, bøjer den der, hvor du har fat, og dens punkter bliver stående. Uden flueben flytter hele kurven sig',
     editorSnapToOppositeTitle: 'Et punkt du trækker lægger sig oven i det nærmeste punkt på den anden laps snit',
     editorHidePanel: 'Skjul panel',
     editorShowPanel: 'Vis panel',
@@ -1091,6 +1093,7 @@ export const translations = {
       '<strong>Træk i et punkt</strong> (firkant eller rude) for at flytte det; endepunkterne glider langs kanten',
       '<strong>Træk i et håndtag</strong> (cirkel) for at bøje kurven',
       '<strong>Dobbeltklik på en kurve</strong> for at sætte et nyt punkt',
+      'Sæt flueben ved <strong>Bøj kurven, når du trækker i den</strong> i panelet for at forme en kurve uden dens håndtag',
       '<strong>Brug værktøjslinjen</strong> til venstre for at tilføje eller slette punkter og vælge deres type'
     ],
     helpSectionShortcutsTitle: 'Genveje',
@@ -2091,6 +2094,8 @@ export const translations = {
     historyForget: 'Remove {name} from the list',
     historyForgetTitle: 'Remove from the list',
     editorSnapToOpposite: 'Snap to the other lobe\'s points',
+    editorBendCurves: 'Bend a curve when you drag it',
+    editorBendCurvesTitle: 'A curve you drag bends where you hold it, and its points stay where they are. Without the tick the whole curve moves',
     editorSnapToOppositeTitle: 'A point you drag lands on the nearest point of the other lobe\'s cuts',
     editorHidePanel: 'Hide panel',
     editorShowPanel: 'Show panel',
@@ -2416,6 +2421,7 @@ export const translations = {
       '<strong>Drag a point</strong> (square or diamond) to move it; the end points slide along the edge',
       '<strong>Drag a handle</strong> (circle) to bend the curve',
       '<strong>Double-click a curve</strong> to add a point',
+      'Tick <strong>Bend a curve when you drag it</strong> in the panel to shape a curve without its handles',
       '<strong>Use the toolbar</strong> on the left to add or delete points and choose their type'
     ],
     helpSectionShortcutsTitle: 'Keyboard shortcuts',

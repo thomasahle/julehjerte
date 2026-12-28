@@ -59,3 +59,25 @@ export function addMissingHandles(segs: BezierSegment[], anchorIdx: number) {
 export function getAnchorNodeType(finger: Finger, anchorIdx: number): NodeType {
 	return finger.nodeTypes?.[String(anchorIdx)] ?? 'corner';
 }
+
+/**
+ * After handle `key` of segment `segmentIndex` moved: the handle on the other side of its node, in
+ * place, in line with it where the node is smooth, and as long as it too where it is symmetric. A
+ * corner, an end of the cut and a missing handle leave it as it is.
+ */
+export function keepNodeInLine(finger: Finger, segs: BezierSegment[], segmentIndex: number, key: 'p1' | 'p2') {
+	const anchorIdx = key === 'p1' ? segmentIndex : segmentIndex + 1;
+	if (anchorIdx <= 0 || anchorIdx >= segs.length) return;
+	const type = getAnchorNodeType(finger, anchorIdx);
+	if (type === 'corner') return;
+	const seg = segs[segmentIndex]!;
+	const anchor = key === 'p1' ? seg.p0 : seg.p3;
+	const other = key === 'p1' ? segs[segmentIndex - 1]! : segs[segmentIndex + 1]!;
+	const otherKey = key === 'p1' ? 'p2' : 'p1';
+	if (isHandleCollapsed(seg[key], anchor) || isHandleCollapsed(other[otherKey], anchor)) return;
+	const v = vecSub(seg[key], anchor);
+	other[otherKey] =
+		type === 'symmetric'
+			? { x: anchor.x - v.x, y: anchor.y - v.y }
+			: vecAdd(anchor, vecScale(normalize(v), -vecDist(other[otherKey], anchor)));
+}

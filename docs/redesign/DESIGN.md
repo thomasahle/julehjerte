@@ -656,7 +656,9 @@ laps punkter" — drawn in the canvas's own cut colours, cyan for the left lobe 
 ($lib/editor/outlineColors, which the canvas reads too), because the colours are half of what those two icons
 say. Where a narrow phone column costs the Snap label a third line for the glyph,
 nothing is clipped, and no glyph small enough to win the line back is still worth drawing, so it is accepted.
-The Escher tab leaves Snap out: the points the lobes share there are the crossings, which the tile places,
+A third checkbox, "Bøj kurven, når du trækker i den" (2026-12-27, the owner's idea to make it an option), has a drag on a
+cut bend it where it is held instead of moving the whole cut (`bendCurve.ts`). Off by default, for the visit only.
+The Escher tab leaves both out, since a drag on a cut moves the pattern there: the points the lobes share there are the crossings, which the tile places,
 and has "Vis felter / Show cells" in its place (2026-10-29, the owner's idea; tiled.art has the like as "Show
 overlays"): a dashed straight line through the crossings along every row and column, cut to the square, so how
 far the curves bend from the cells' grid shows, and the tile's own cell, the red one nearest the middle, tinted

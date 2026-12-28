@@ -1,5 +1,4 @@
 import type { Finger, FingerPathData, Vec, BezierSegment } from '$lib/types/heart';
-import { vecLerp } from '$lib/geometry/vec';
 
 export type { BezierSegment };
 export { splitBezierAt } from '$lib/geometry/cubic';
@@ -458,16 +457,4 @@ export function parsePathDataToSegments(pathData: string): BezierSegment[] {
 
 export function updateFingerSegments(finger: Finger, segments: BezierSegment[]): Finger {
   return { ...finger, segments };
-}
-
-export function mergeBezierSegments(seg1: BezierSegment, seg2: BezierSegment): BezierSegment {
-  // Simple merge heuristic: preserve endpoints and blend controls near the join.
-  // This intentionally avoids heavy fitting (good enough for interactive editing).
-  const bridge = vecLerp(seg1.p2, seg2.p1, 0.5);
-  return {
-    p0: seg1.p0,
-    p1: vecLerp(seg1.p1, bridge, 0.5),
-    p2: vecLerp(bridge, seg2.p2, 0.5),
-    p3: seg2.p3
-  };
 }

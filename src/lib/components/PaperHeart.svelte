@@ -11,6 +11,7 @@
 		CellsIcon,
 		OutlineIcon,
 		RedoIcon,
+		BendIcon,
 		SnapIcon,
 		TrashIcon,
 		UndoIcon
@@ -43,6 +44,8 @@
 	import SharedCutOverlay from './editor/SharedCutOverlay.svelte';
 	import { computeHeartViewBoxFromOverlap } from '$lib/rendering/heartSvg';
 	import { closestPointOnBezier } from '$lib/geometry/curves';
+	import { mergeSegments } from '$lib/geometry/mergeSegments';
+	import { bent, gripAt, type Grip } from '$lib/editor/bendCurve';
 	import { detectSymmetryModes } from '$lib/utils/symmetry';
 	import { dev } from '$app/environment';
 	import type { TileRule } from '$lib/pattern/rules';
@@ -52,7 +55,6 @@
 	import { ToggleGroup, ToggleGroupItem, keepChosen } from '$lib/components/ui/toggle-group';
 	import {
 		cloneSegments,
-		mergeBezierSegments,
 		segmentsToPathData,
 		updateFingerSegments,
 		type BezierSegment
@@ -61,7 +63,7 @@
 	import { insertNodeInFinger, shiftNodeTypesOnDelete } from '$lib/editor/commands';
 	import * as sym from '$lib/editor/curveSymmetry';
 	import { endsOnEdges, nearEdgeBoundariesRemoved, outerBoundariesEnsured, renumbered, type OuterBoundaries } from '$lib/editor/boundaries';
-	import { addMissingHandles, getAnchorNodeType, isHandleCollapsed } from '$lib/editor/nodes';
+	import { addMissingHandles, getAnchorNodeType, isHandleCollapsed, keepNodeInLine } from '$lib/editor/nodes';
 	import { createDefaultFingers } from '$lib/editor/defaultCuts';
 	import { inferGridSizeFromFingers, normalizeGridSize } from '$lib/editor/gridSize';
 	import { isEditableTarget, keysForCanvas } from '$lib/editor/input';
@@ -172,6 +174,8 @@
 	let showCells = $state(false);
 	// Snap dragged anchors to nearby anchors of the opposite lobe (GitHub issue #2). Off by default.
 	let snapToOpposite = $state(false);
+	/** A drag on a cut bends it where it is held, rather than moving the whole cut. */
+	let bendCurves = $state(false);
 	let withinCurveMode = $state<SymmetryMode>('off');
 	let withinLobeMode = $state<SymmetryMode>('off');
 	let betweenLobesMode = $state<SymmetryMode>('off');
@@ -1051,7 +1055,12 @@
 			}
 			return updateFingerSegments(finger, segs);
 		};
-		const judge = judgeOnce((delta) => deriveSymmetryOverrides(buildCandidateAt(delta)), dragProblemNow);
+		return searchDelta(buildCandidateAt, desiredDelta);
+	}
+
+	/** The drag's edit nearest `desiredDelta` that may be made, `build` making the cut a move gives. */
+	function searchDelta(build: (delta: Vec) => Finger, desiredDelta: Vec): JudgedEdit {
+		const judge = judgeOnce((delta) => deriveSymmetryOverrides(build(delta)), dragProblemNow);
 		const { left, right } = getOverlapRect();
 		const reached = nearestAllowed(dragDelta, desiredDelta, (delta) => judge(delta).problem === null, right - left, dragSlide);
 		dragSlide = reached.slide;
@@ -1086,57 +1095,14 @@
 		const isJunction = pointKey === 'junction';
 		const basePos = isJunction ? segments[segmentIndex]!.p0 : isP1 ? segments[segmentIndex]!.p1 : segments[segmentIndex]!.p2;
 
-		const applyNodeConstraint = (segs: BezierSegment[]) => {
-			if (isP1) {
-				if (segmentIndex <= 0) return;
-				const anchorIdx = segmentIndex;
-				const type = getAnchorNodeType(finger, anchorIdx);
-				if (type === 'corner') return;
-				const anchor = segs[segmentIndex]!.p0;
-				const out = segs[segmentIndex]!.p1;
-				if (isHandleCollapsed(out, anchor)) return;
-				const v = vecSub(out, anchor);
-				const dir = normalize(v);
-				const prev = segs[segmentIndex - 1]!;
-				if (isHandleCollapsed(prev.p2, anchor)) return;
-				if (type === 'symmetric') {
-					prev.p2 = { x: anchor.x - v.x, y: anchor.y - v.y };
-				} else {
-					const len = vecDist(prev.p2, anchor);
-					prev.p2 = vecAdd(anchor, vecScale(dir, -len));
-				}
-				return;
-			}
-
-			if (isP2) {
-				if (segmentIndex >= segs.length - 1) return;
-				const anchorIdx = segmentIndex + 1;
-				const type = getAnchorNodeType(finger, anchorIdx);
-				if (type === 'corner') return;
-				const anchor = segs[segmentIndex]!.p3;
-				const inn = segs[segmentIndex]!.p2;
-				if (isHandleCollapsed(inn, anchor)) return;
-				const v = vecSub(inn, anchor);
-				const dir = normalize(v);
-				const next = segs[segmentIndex + 1]!;
-				if (isHandleCollapsed(next.p1, anchor)) return;
-				if (type === 'symmetric') {
-					next.p1 = { x: anchor.x - v.x, y: anchor.y - v.y };
-				} else {
-					const len = vecDist(next.p1, anchor);
-					next.p1 = vecAdd(anchor, vecScale(dir, -len));
-				}
-			}
-		};
-
 		const buildCandidateAt = (pos: Vec): Finger => {
 			const segs = cloneSegments(segments);
 			if (isP1) {
 				segs[segmentIndex]!.p1 = pos;
-				applyNodeConstraint(segs);
+				keepNodeInLine(finger, segs, segmentIndex, 'p1');
 			} else if (isP2) {
 				segs[segmentIndex]!.p2 = pos;
-				applyNodeConstraint(segs);
+				keepNodeInLine(finger, segs, segmentIndex, 'p2');
 			}
 			else {
 				if (segmentIndex <= 0) return finger;
@@ -1219,7 +1185,7 @@
 		let nodeTypes = finger.nodeTypes;
 		for (const anchorIdx of toDelete) {
 			if (anchorIdx <= 0 || anchorIdx >= nextSegs.length) continue;
-			const merged = mergeBezierSegments(nextSegs[anchorIdx - 1]!, nextSegs[anchorIdx]!);
+			const merged = mergeSegments(nextSegs[anchorIdx - 1]!, nextSegs[anchorIdx]!);
 			nextSegs.splice(anchorIdx - 1, 2, merged);
 			nodeTypes = shiftNodeTypesOnDelete(nodeTypes, anchorIdx);
 		}
@@ -1974,17 +1940,21 @@
 	/**
 	 * A drag on a cut or an edge of the square, from `p`: it moves the cut, or pulls a new cut in from
 	 * the edge, and in the Escher tab moves the whole pattern instead, which keeps its cuts and strips
-	 * (see `escher.startPanDrag`). A press that does not move only chooses the cut, its points shown.
+	 * (see `escher.startPanDrag`). With `bendCurves` it bends the cut instead. A press that does not move only chooses the cut, its points shown.
 	 */
 	function beginPathDrag(e: PointerEvent, fingerId: string, p: Vec) {
 		const cut = getEditableFingerById(fingerId);
 		if (patternTile && escher) tileDrag = escher.startPanDrag(patternTile, p, cut ? cut.lobe : null);
 		pullingEdge = !cut && !patternTile;
+		const hit = bendCurves && cut && !patternTile ? computeCurveHit(fingerId, p) : null;
+		bendGrip = cut && hit ? gripAt(cut.segments, hit.segmentIndex, p) : null;
 		beginDrag(e, { kind: 'path', fingerId });
 	}
 
 	/** The drag in progress pulls an edge of the square in, for a new strip. */
 	let pullingEdge = false;
+	/** Where the drag in progress holds the cut it bends (`bendCurves`); null when it moves the cut. */
+	let bendGrip: Grip | null = null;
 	/** Screen pixels an edge has to be pulled before a pull too short for a strip says so: less is a click that wobbled. */
 	const EDGE_PULL_NOTE_PX = 4;
 
@@ -2163,6 +2133,14 @@
 			const finger = getDragBaseFinger(dragTarget.fingerId);
 			if (!finger) return;
 			const delta = vecSub(p, dragStartPointer);
+			if (bendGrip) {
+				const grip = bendGrip;
+				const edit = searchDelta((by) => bent(finger, grip, by, withinCurveMode), delta);
+				if (edit.problem) return;
+				applyOverrides(edit.overrides);
+				dragDirty = true;
+				return;
+			}
 			const ok = applyConstrainedUpdate(
 				dragTarget.fingerId,
 				(current, fraction) => {
@@ -2966,12 +2944,17 @@
 							</label>
 						{/if}
 						<!-- Not in the Escher tab: the points the lobes share there are the crossings, which
-						     the tile places itself. -->
+						     the tile places itself. A drag on a cut moves the whole pattern there. -->
 						{#if !escherTab}
 							<label class="checkbox" title={tr('editorSnapToOppositeTitle')}>
 								<input type="checkbox" bind:checked={snapToOpposite} />
 								<SnapIcon />
 								<span>{tr('editorSnapToOpposite')}</span>
+							</label>
+							<label class="checkbox" title={tr('editorBendCurvesTitle')}>
+								<input type="checkbox" bind:checked={bendCurves} />
+								<BendIcon />
+								<span>{tr('editorBendCurves')}</span>
 							</label>
 						{/if}
 	</div>
