@@ -3,6 +3,8 @@ import type { Finger, Vec } from '$lib/types/heart';
 import { bezierPoint } from '$lib/geometry/cubic';
 import { inferOverlapRect } from '$lib/utils/overlapRect';
 import { parseHeartFromSVG } from '$lib/utils/svgImport';
+import { insertNodeInFinger } from './commands';
+import { applyDeltaToAnchorsInSegments, cutImages, withinCurveMatePoint } from './curveSymmetry';
 import { edgeAlong, editKept, nodeRole, placeAlong, pointAlong, runChain, runChanged, runsOf, runTolerance, withRunEndAt, withRunNodes, type RunSymmetry } from './hiddenRuns';
 
 const files = import.meta.glob('../../../static/hearts/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -205,5 +207,46 @@ describe('with a symmetry on', () => {
 		}
 		expect(pairs).toBeGreaterThan(0);
 		expect(held).toBeGreaterThan(0);
+	});
+
+	/** Khatam's turns: of each cut on itself, and of each lobe's cuts onto one another. Its two halves are a hair (0.6 mm) apart. */
+	function khatam() {
+		const { fingers: raw, rect, tol } = open('khatam');
+		const lobes = (['left', 'right'] as const).map((lobe) => {
+			const across = (f: Finger) => (lobe === 'left' ? f.segments[0]!.p0.y : f.segments[0]!.p0.x);
+			return raw.filter((f) => f.lobe === lobe).sort((f, g) => across(f) - across(g));
+		});
+		const turns: RunSymmetry = {
+			own: (cut) => (p) => withinCurveMatePoint(cut.segments, p, true),
+			images: (cut) => {
+				const lobe = lobes.find((l) => l.includes(raw.find((f) => f.id === cut.id)!))!;
+				const index = lobe.findIndex((f) => f.id === cut.id) + 1;
+				return cutImages(rect, cut.lobe, index, lobe.length + 1, 'anti', 'off').map((i) => ({ id: lobe[i.index - 1]!.id, map: i.map }));
+			}
+		};
+		return { fingers: raw, rect, tol, turns, cut: lobes[0]![0]! };
+	}
+
+	it('finds the images in a heart a hair off its symmetry', () => {
+		const { fingers, rect, tol, turns, cut } = khatam();
+		const run = runsOf(fingers, cut, tol)[0]!;
+		const edge = edgeAlong(fingers, run, 'start', tol)!;
+		const by = edge.here + 0.3 < edge.chain.segs.length ? 0.3 : -0.3;
+		const next = runChanged(fingers, run, withRunEndAt(runChain(fingers, run)!, 'start', pointAlong(edge, edge.here + by)), turns, tol);
+		expect(next?.size).toBe(4);
+		expect(changedCount(picture(apply(fingers, next!), rect), picture(fingers, rect))).toBeLessThanOrEqual(12);
+	});
+
+	it('takes a node put on one cut along to those that hide behind its images', () => {
+		const { fingers: before, rect, tol, turns, cut: plain } = khatam();
+		const k = runsOf(before, plain, tol)[0]!.a0.seg;
+		const cut = insertNodeInFinger(plain, k, 0.5)!.finger;
+		const fingers = before.map((f) => (f.id === cut.id ? cut : f));
+		const segments = structuredClone(cut.segments);
+		applyDeltaToAnchorsInSegments(rect, cut, segments, [k + 1], { x: 3, y: 2 });
+		const next = editKept(fingers, cut, { ...cut, segments }, turns, tol);
+		expect(next?.size).toBe(4);
+		for (const [id, f] of next!) if (id !== cut.id) expect(f.segments.length).toBeGreaterThan(fingers.find((g) => g.id === id)!.segments.length);
+		expect(changedCount(picture(apply(fingers, next!), rect), picture(fingers, rect))).toBeLessThanOrEqual(12);
 	});
 });

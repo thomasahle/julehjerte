@@ -258,10 +258,10 @@ const SAME = 1e-3;
  * The two cuts past an end of a run that has moved to `to`, a place on the edge one of them follows: that
  * one now leaves the run there, and the other takes the edge from there to where the end was.
  */
-function slid({ a, b }: Outward, from: Vec, to: Vec, tol: number): (Outward & { at: Vec }) | null {
+function slid({ a, b }: Outward, from: Vec, to: Vec, tol: number, slack: number): (Outward & { at: Vec }) | null {
 	// (Its image in a half of the heart a hair off may move a hair where it stays.)
 	if (vecDist(from, to) <= tol) return { a, b, at: from };
-	const [onA, onB] = [placeOn(a, to, tol), placeOn(b, to, tol)];
+	const [onA, onB] = [placeOn(a, to, slack), placeOn(b, to, slack)];
 	const place = onA && (!onB || onA.distance <= onB.distance) ? onA : onB;
 	if (!place) return null;
 	const [passed, rest] = cutAt(place === onA ? a : b, place);
@@ -275,15 +275,15 @@ function fingerFrom(finger: Finger, chain: Chain): Finger {
 	return { ...updateFingerSegments(finger, cloneSegments(chain.segs)), nodeTypes: Object.keys(nodeTypes).length ? nodeTypes : undefined };
 }
 
-/** The two cuts of `run` (`a` as the run has it, then `b`), both taking `to` instead; null where an end of it is on neither's edge. */
-export function replaceRun(fingers: Finger[], run: HiddenRun, to: Chain, tol: number): [Finger, Finger] | null {
+/** The two cuts of `run` (`a` as the run has it, then `b`), both taking `to` instead; null where an end of it is on neither's edge, to `slack`. */
+export function replaceRun(fingers: Finger[], run: HiddenRun, to: Chain, tol: number, slack = tol): [Finger, Finger] | null {
 	const [a, b] = [run.a, run.b].map((id) => fingers.find((f) => f.id === id));
 	const was = runChain(fingers, run);
 	if (!a || !b || !was || !to.segs.length) return null;
 	const out = (['start', 'end'] as const).map((at) => {
 		const beyond = outwardAt(a, b, run, at);
 		const here = at === 'start' ? start : end;
-		return beyond && slid(beyond, here(was), here(to), tol);
+		return beyond && slid(beyond, here(was), here(to), tol, slack);
 	});
 	const [first, last] = out;
 	if (!first || !last) return null;
@@ -322,6 +322,22 @@ function sameWay(a: Chain, b: Chain, tol: number): 'same' | 'turned' | null {
 }
 
 /**
+ * How far off a symmetry's image of a run its counterpart may lie, in `runTolerance`s: 1 mm in a woven square of 80,
+ * as far as the editor lets a heart be off a symmetry and still finds it.
+ */
+const IMAGE_SLACK = 5;
+
+/** `chain`, a new way for the run that lies along `from`, as one for a run along `onto` near by: moved by as much, not to the same place. */
+function carriedOver(chain: Chain, from: Chain, onto: Chain): Chain {
+	const [p, f, g] = [controls(chain), controls(from), controls(onto)];
+	const last = p.length - 1;
+	const [d0, d1] = [vecSub(g[0]!, f[0]!), vecSub(g[g.length - 1]!, f[f.length - 1]!)];
+	// Point for point; a way of more or fewer nodes takes the ends' shift, blended between them.
+	const at = p.map((v, k) => vecAdd(v, p.length === f.length && f.length === g.length ? vecSub(g[k]!, f[k]!) : vecLerp(d0, d1, k / last)));
+	return { segs: chain.segs.map((_, k) => ({ p0: at[4 * k]!, p1: at[4 * k + 1]!, p2: at[4 * k + 2]!, p3: at[4 * k + 3]! })), types: chain.types };
+}
+
+/**
  * How far two changes of one run are from being one: the most a point goes another way. (Where it goes to is not
  * asked: the halves of a mirrored heart may be a hair apart.) Of a run given or relieved of nodes, where its points are.
  */
@@ -329,8 +345,8 @@ function apartBy(a: Change, b: Change): number {
 	const [p, q] = [controls(a.to), controls(b.to)];
 	if (p.length !== q.length) return Infinity;
 	const [f, g] = [controls(a.from), controls(b.from)];
-	const from = f.length === p.length && g.length === q.length;
-	return Math.max(...p.map((v, k) => (from ? vecDist(vecSub(v, f[k]!), vecSub(q[k]!, g[k]!)) : vecDist(v, q[k]!))));
+	if (f.length !== p.length || g.length !== q.length) return Math.max(...controls(carriedOver(b.to, b.from, a.from)).map((v, k) => vecDist(v, p[k]!)));
+	return Math.max(...p.map((v, k) => vecDist(vecSub(v, f[k]!), vecSub(q[k]!, g[k]!))));
 }
 
 /** A change and its own image, by a symmetry that keeps the run where it is, as one change; null where there is none. */
@@ -358,13 +374,21 @@ export function runChanged(fingers: Finger[], run: HiddenRun, to: Chain, symmetr
 	const from = runChain(fingers, run);
 	if (!from) return null;
 	const oriented = (chain: Chain, way: 'same' | 'turned') => (way === 'same' ? chain : reversedChain(chain));
+	const slack = IMAGE_SLACK * tol;
+	/** Whether two chains are one run, or a run and its image. */
+	const alike = (a: Chain, b: Chain) => sameWay(a, b, slack / 2);
+	/** The run of `cut` nearest `chain`, and its own chain, told the way `chain` runs. */
 	const runLike = (cut: Finger, chain: Chain, among: Finger[]) => {
-		for (const r of runsOf(among, cut, tol)) {
-			const its = runChain(among, r);
-			const way = its && sameWay(its, chain, tol);
-			if (way) return { run: r, way };
+		let best: { run: HiddenRun; way: 'same' | 'turned'; its: Chain; off: number } | null = null;
+		for (const run of runsOf(among, cut, tol)) {
+			const own = runChain(among, run);
+			const way = own && alike(own, chain);
+			if (!way) continue;
+			const its = oriented(own, way);
+			const off = vecDist(start(its), start(chain)) + vecDist(end(its), end(chain));
+			if (!best || off < best.off) best = { run, way, its, off };
 		}
-		return null;
+		return best;
 	};
 
 	let root = to;
@@ -372,10 +396,13 @@ export function runChanged(fingers: Finger[], run: HiddenRun, to: Chain, symmetr
 		const changes: Change[] = [{ cut: run.a, from, to: root, path: [] }];
 		let again: Chain | null = null;
 		search: for (let k = 0; k < changes.length; k++) {
-			const change = changes[k]!;
+			let change = changes[k]!;
 			const cut = fingers.find((f) => f.id === change.cut);
 			const like = cut && runLike(cut, change.from, fingers);
 			if (!cut || !like) return null;
+			// (A node put on one cut is not yet on those that hide behind its images: there it is where the image has it.)
+			const its = like.its.segs.length === change.from.segs.length ? like.its : carriedOver(change.from, change.from, like.its);
+			change = changes[k] = { ...change, from: its, to: carriedOver(change.to, change.from, its) };
 			const other = fingers.find((f) => f.id === like.run.b)!;
 			for (const c of [cut, other]) {
 				const own = symmetry.own(c);
@@ -383,7 +410,7 @@ export function runChanged(fingers: Finger[], run: HiddenRun, to: Chain, symmetr
 					const next: Change = { cut: image.id, from: mapped(change.from, image.map), to: mapped(change.to, image.map), path: [...change.path, image.map] };
 					let known = false;
 					for (const had of changes) {
-						const way = sameWay(had.from, next.from, tol);
+						const way = alike(had.from, next.from);
 						if (!way) continue;
 						known = true;
 						const image = oriented(next.to, way);
@@ -409,7 +436,7 @@ export function runChanged(fingers: Finger[], run: HiddenRun, to: Chain, symmetr
 		const changed = new Map<string, Finger>();
 		for (const change of changes) {
 			const like = runLike(now.find((f) => f.id === change.cut)!, change.from, now);
-			const pair = like && replaceRun(now, like.run, oriented(change.to, like.way), tol);
+			const pair = like && replaceRun(now, like.run, oriented(change.to, like.way), tol, change === changes[0] ? tol : slack);
 			if (!pair) return null;
 			for (const f of pair) changed.set(f.id, f);
 			now = now.map((f) => changed.get(f.id) ?? f);
