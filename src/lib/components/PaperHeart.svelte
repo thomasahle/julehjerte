@@ -1823,30 +1823,20 @@
 		// $lib/editor/panelState owns the persistence rules (default open, read
 		// after mount, storage failures tolerated) and is tested there.
 		//
-		// TODO: the panel *shell* — .right-panel, .panel-collapse and .panel-tab
-		// below — is page chrome and belongs in an EditorPanel.svelte beside this
+		// TODO: the panel *shell* — .right-panel and .panel-handle below — is page chrome and belongs in an EditorPanel.svelte beside this
 		// file. It is still here because its CSS is welded to this component's
 		// layout: the panel's width is one of the two insets that keep the drawing
-		// area clear of it, `.paper-heart.panel-collapsed` drives both the tab and
+		// area clear of it, `.paper-heart.panel-collapsed` drives both the handle and
 		// the other inset, and three media queries restyle all of them together.
 		// Moving the markup without moving the canvas layout would replace those
 		// rules with a wider :global() contract than the one it removes; do it when
 		// the canvas layout itself is split out.
 		let panelCollapsed = $state(false);
-		// Both controls stay mounted (the tab is hidden with CSS while the panel is
-		// open), so collapsing from the keyboard can hand focus to the other one
-		// instead of dropping it on <body>.
-		let panelCollapseButtonEl = $state<HTMLButtonElement | null>(null);
-		let panelTabEl = $state<HTMLButtonElement | null>(null);
 		let panelId = $derived(`editor-panel-${componentId}`);
 
 		function setPanelCollapsed(next: boolean) {
 			panelCollapsed = next;
 			writePanelCollapsed(next);
-			// Only chase the focus that the control we just hid was holding.
-			const moving = typeof document !== 'undefined' && document.activeElement;
-			if (moving !== panelCollapseButtonEl && moving !== panelTabEl) return;
-			tick().then(() => (next ? panelTabEl : panelCollapseButtonEl)?.focus());
 		}
 
 		/** Reset zoom and pan so the whole heart is back in view. */
@@ -3502,26 +3492,24 @@
 
 				<!-- The 340px panel. Symmetri (with Tegning in it) belongs to the editor itself;
 				     the route adds Handlinger through `panelExtra`. -->
+				<!-- The handle on the panel's edge: hides it, and at the window's edge brings it back. -->
+				<button
+					type="button"
+					class="panel-handle"
+					aria-controls={panelId}
+					aria-expanded={!panelCollapsed}
+					aria-label={tr(panelCollapsed ? 'editorShowPanel' : 'editorHidePanel')}
+					title={tr(panelCollapsed ? 'editorShowPanel' : 'editorHidePanel')}
+					onclick={() => setPanelCollapsed(!panelCollapsed)}
+				>
+					<ChevronRightIcon size={18} />
+				</button>
 				<div
 					id={panelId}
 					class="right-panel"
 					class:floating={fullPage}
 					class:collapsed={panelCollapsed}
 				>
-					<div class="panel-collapse">
-						<button
-							type="button"
-							class="panel-button"
-							bind:this={panelCollapseButtonEl}
-							aria-expanded={!panelCollapsed}
-							aria-controls={panelId}
-							onclick={() => setPanelCollapsed(true)}
-						>
-							{tr('editorHidePanel')}
-							<ChevronRightIcon size={14} />
-						</button>
-					</div>
-
 					<section class="editor-panel symmetry-panel">
 						<h2 class="panel-title">{tr('symmetry')}</h2>
 						<!-- The Normal and Escher tabs. The usual rows map whole cuts onto whole cuts; a
@@ -3576,20 +3564,6 @@
 						<section class="editor-panel">{@render heartActions()}</section>
 					{/if}
 				</div>
-
-				<!-- Always mounted so activating "Skjul panel" has somewhere to send
-				     focus; CSS hides it again while the panel is open. -->
-				<button
-					type="button"
-					class="panel-tab"
-					bind:this={panelTabEl}
-					aria-expanded={!panelCollapsed}
-					aria-controls={panelId}
-					onclick={() => setPanelCollapsed(false)}
-				>
-					<ChevronRightIcon size={14} />
-					<span>{tr('editorShowPanel')}</span>
-				</button>
 			</div>
 		</div>
 	</TooltipProvider>
@@ -3841,62 +3815,32 @@
 		  `panelExtra`, so neither component can own them. What is left here and in the
 		  media queries below is how *this* column positions them.
 		*/
-		/* Small pill button used by "Skjul panel" and "Byt". */
-		.panel-button {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			padding: 8px 12px;
-			border: 1.5px solid var(--line);
-			border-radius: 8px;
-			background: var(--white);
-			color: var(--green);
-			font-family: inherit;
-			font-size: 13px;
-			font-weight: 600;
-			line-height: 1;
-			cursor: pointer;
-			transition: background-color 0.15s;
-		}
-
-		.panel-button:hover {
-			background: var(--cream2);
-		}
-
-		.panel-collapse {
-			display: flex;
-			justify-content: flex-end;
-		}
-
-		/* The slim tab that brings a hidden panel back. */
-		.panel-tab {
+		/* The handle that hides the panel and brings it back, at one height in both places. Beside the
+		   Symmetri card, not halfway down a tall window, where it would hang on the gap under the card. */
+		.panel-handle {
 			position: absolute;
+			top: min(50%, 390px);
 			right: 0;
-			top: 50%;
 			transform: translateY(-50%);
 			display: none;
-			flex-direction: column;
 			align-items: center;
-			gap: 8px;
-			padding: 16px 7px;
-			border: 1.5px solid var(--line);
+			justify-content: center;
+			width: 24px;
+			height: 64px;
+			padding: 0;
+			border: 1px solid var(--line);
 			border-right: none;
 			border-radius: 10px 0 0 10px;
 			background: var(--white);
 			color: var(--green);
-			font-family: inherit;
-			font-size: 13px;
-			font-weight: 600;
+			box-shadow: -3px 2px 8px rgba(31, 42, 37, 0.1);
 			cursor: pointer;
-			z-index: 22;
+			/* Over the panel, whose clear margin lies across it. */
+			z-index: 27;
 		}
 
-		.panel-tab span {
-			writing-mode: vertical-rl;
-		}
-
-		.panel-tab :global(svg) {
-			transform: rotate(180deg);
+		.panel-handle:hover {
+			background: var(--cream2);
 		}
 
 		/* ------------------------------------------------------------------
@@ -3908,7 +3852,7 @@
 		   size the surface; they place the canvas chrome, and they size the band
 		   the fit targets, so the heart at default zoom is still whole and clear
 		   of both. Collapsing the panel widens that band and leaves only the
-		   "Vis panel" tab at the edge.
+		   panel's handle at the edge.
 
 		   Below 900px the editor keeps its existing stacked layout, so all of
 		   this is switched on here and nowhere else.
@@ -3927,7 +3871,7 @@
 			}
 
 			.paper-heart.fullPage.panel-collapsed {
-				/* Only the "Vis panel" tab is left against the right edge. */
+				/* Only the handle is left against the right edge. */
 				--editor-panel-inset: 60px;
 			}
 
@@ -4008,8 +3952,18 @@
 				display: none;
 			}
 
-			.paper-heart.fullPage.panel-collapsed .panel-tab {
-				display: inline-flex;
+			/* On the panel's left edge (24px gutter, 340px wide), over the card's own line. */
+			.paper-heart.fullPage .panel-handle {
+				display: flex;
+				right: 363px;
+			}
+
+			.paper-heart.fullPage.panel-collapsed .panel-handle {
+				right: 0;
+			}
+
+			.paper-heart.fullPage.panel-collapsed .panel-handle :global(svg) {
+				transform: rotate(180deg);
 			}
 		}
 
@@ -4112,8 +4066,7 @@
 			}
 
 			/* Collapsing belongs to the desktop layout only. */
-			.panel-collapse,
-			.panel-tab {
+			.panel-handle {
 				display: none;
 			}
 
