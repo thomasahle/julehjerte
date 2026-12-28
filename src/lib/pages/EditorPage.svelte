@@ -9,7 +9,7 @@
   import { DEFAULT_COLORS, DEFAULT_COLORS_HEX, type HeartColors } from '$lib/stores/colors';
   import { startWork, subscribeWorkColors, workColors, workId } from '$lib/stores/workColors';
   import { getUserCollection, loadStaticHeartById, saveUserDesign } from '$lib/stores/collection';
-  import { noteWorkedOn, type HistoryEntry } from '$lib/editor/earlierHearts';
+  import { noteWorkedOn, readHistory, type HistoryEntry } from '$lib/editor/earlierHearts';
   import { createDefaultFingers } from '$lib/editor/defaultCuts';
   import { sameCuts } from '$lib/editor/cutProblems';
   import { noteSaved } from '$lib/editor/savedNotice.svelte';
@@ -124,6 +124,9 @@
   //   /editor/?strips=<n>          a plain n × n check with straight cuts, as a new heart
   //   /editor/#design=<payload>    user-created heart; payload = encodeDesignLink(d)
   //   /editor/?design=<payload>    legacy form of the same payload (kept so old links keep working)
+  //   …#work=<id>                  the heart drawn from any of these, as it is among "Tidligere hjerter":
+  //                                put there at the first edit (`setAddress`), so a reload keeps the drawing.
+  //                                Where the browser has no such heart the rest of the address counts.
   // edit=true is read from the query string (also accepted in the hash): the heart is one of "Mine
   // hjerter", opened as it is saved there now (it autosaves), the payload standing in where it is not.
   function parseDesignPayload(raw: string): HeartDesign | null {
@@ -142,13 +145,22 @@
     strips: number | null;
     isEditMode: boolean;
     escher: boolean;
+    work: OpenedDesign | null;
   } {
     if (!browser) {
-      return { design: null, fromId: null, fromSession: false, strips: null, isEditMode: false, escher: false };
+      return { work: null, design: null, fromId: null, fromSession: false, strips: null, isEditMode: false, escher: false };
     }
     const query = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const get = (key: string) => query.get(key) ?? hash.get(key);
+    // `/editor/escher/`, or an older link's `?tab=escher`, opens Tegn on that tab.
+    const escher = escherPage || get('tab') === 'escher';
+    const workedOn = hash.get('work');
+    const mine = workedOn ? getUserCollection().find((h) => h.id === workedOn) : undefined;
+    const work = mine ?? (workedOn ? readHistory().find((entry) => entry.design.id === workedOn)?.design : undefined);
+    if (work) {
+      return { work: earlierOpened(work, !!mine), design: null, fromId: null, fromSession: false, strips: null, isEditMode: !!mine, escher };
+    }
     const designData = hash.get('design') ?? query.get('design');
     const linked = designData ? parseDesignPayload(designData) : null;
     const saved = linked && get('edit') === 'true' ? getUserCollection().find((h) => h.id === linked.id) : undefined;
@@ -161,18 +173,19 @@
     const fromId = !fromSession && rawFrom && /^[A-Za-z0-9_-]+$/.test(rawFrom) ? rawFrom : null;
     const strips = design || rawFrom ? NaN : Number(get('strips') ?? NaN);
     return {
+      work: null,
       design,
       fromId,
       fromSession,
       strips: Number.isInteger(strips) && strips >= MIN_GRID_SIZE && strips <= MAX_GRID_SIZE ? strips : null,
       isEditMode: design !== null && get('edit') === 'true',
-      // `/editor/escher/`, or an older link's `?tab=escher`, opens Tegn on that tab.
-      escher: escherPage || get('tab') === 'escher'
+      escher
     };
   }
 
   // Parse URL inputs ONCE at module initialization time
   const {
+    work: urlWork,
     design: urlDesignFromLink,
     fromId: urlFromId,
     fromSession: urlFromSession,
@@ -189,21 +202,22 @@
   // `$lib/editor/handoff` is a module of its own for this one import: reaching
   // the session store from here would pull the mask and symmetry code into the
   // draw page's own bundle, which PAINT.md §8 forbids. Taking it empties the
-  // slot for good, and there is nowhere to fetch this heart from again — so a
-  // reload of ?from=session finds nothing, and the blank editor already on
-  // screen is the right answer rather than an error about a heart nobody asked
-  // for.
+  // slot for good, so a reload finds the heart by its `#work=` instead; where
+  // that is gone, the blank editor already on screen is the right answer rather
+  // than an error about a heart nobody asked for.
   const sessionDesign = urlFromSession ? takeHandoff() : null;
   // The heart's colours in the colourful mode ($lib/stores/workColors): a heart from a link or from
   // "Mine hjerter" brings its own, one handed over by Mal or a design page keeps those it was made in,
   // and a blank heart is dealt a pair.
-  if (browser && !sessionDesign) startWork(urlDesignFromLink?.id);
+  if (browser && !sessionDesign) startWork(urlWork?.initial?.id ?? urlDesignFromLink?.id);
 
   let lang = $derived(langFromParam($page.params.lang));
   // What the page opens on, from its address, named in the page's language. The name goes into its
   // field after mount, so the server's markup and the browser's first agree.
   const openingLang = langFromParam($page.params.lang);
-  const opening = sessionDesign
+  const opening = urlWork
+    ? urlWork
+    : sessionDesign
     ? sessionOpened(sessionDesign, openingLang)
     : urlDesignFromLink
       ? linkOpened(urlDesignFromLink, urlEditMode, openingLang)
@@ -215,7 +229,7 @@
   let initialDesign = $state<HeartDesign | null>(opening.initial);
   // A shared link opens the heart it carries for editing; the heart Mal hands
   // over is a new unsaved one, so the page is "create", not "edit".
-  let editingExisting = $state(urlDesignFromLink !== null);
+  let editingExisting = $state(urlDesignFromLink !== null || urlEditMode);
   let isEditMode = $state(opening.editMode); // true = editing custom heart, false = creating copy
   let editorKey = $state(0); // Key to force PaperHeart remount
 
@@ -236,7 +250,7 @@
   let editorEl: HTMLDivElement | null = $state(null);
   let headerEl: HTMLElement | null = $state(null);
   let importInput: HTMLInputElement | null = $state(null);
-  let draftId = $state<string | null>(null);
+  let draftId = $state<string | null>(urlWork?.initial?.id ?? null);
   let autosaveTimeout: ReturnType<typeof setTimeout> | null = null;
   let autosaveDirty = false;
   // Where autosave writes. Only a heart that is already in "Mine hjerter" goes
@@ -253,12 +267,14 @@
   // The cuts as last reported, so the same cuts again (an edit that moved nothing) are no edit.
   let lastCuts: string | null = null;
   // The heart came in as work that is in no collection: an earlier heart, or the one Mal found.
-  let cameUnsaved = false;
+  let cameUnsaved = urlWork !== null && !urlEditMode;
   // Whether the heart holds work that is not in "Mine hjerter": a heart that is not
   // there yet (a new one, a copy, an import, Mal's) edited since it opened. "Gem"
   // wears a dot for it, as tiled.art turns its Save button red. A heart that is
   // there already saves its edits itself (autosave), so it has none unless that failed.
-  let unsaved = $state(false);
+  let unsaved = $state(urlWork !== null && !urlEditMode);
+  // The heart the page's address names as the one worked on (`#work=`).
+  let addressWork: string | null = urlWork && !urlEditMode ? (urlWork.initial?.id ?? null) : null;
   const AUTOSAVE_DEBOUNCE_MS = 600;
 
   // Below 900px the editor keeps its old stacked layout: the heart panels go under the
@@ -374,6 +390,25 @@
     dragStep = null;
     if (step) noteCuts(step);
     takeCuts(told);
+    nameWorkInAddress();
+  }
+
+  /** The page's address from here on; what it opened from before is not opened by a reload. */
+  function setAddress(address: string, work: string | null): void {
+    addressWork = work;
+    replaceState(address, {});
+  }
+
+  /**
+   * The heart drawn on, once it is more than what the address opens, is named in it (`#work=`), so a
+   * reload, or Back and Forward, finds the drawing. The rest of the address stays, for a browser that
+   * does not have the heart. "Mine hjerter" are in the address themselves.
+   */
+  function nameWorkInAddress(): void {
+    if (savesToCollection || !draftId || addressWork === draftId || !(hasDesignEdits || cameUnsaved)) return;
+    const { pathname, search, hash } = window.location;
+    const rest = hash.replace(/^#/, '').split('&').filter((part) => part && !part.startsWith('work='));
+    setAddress(`${pathname}${search}#${[...rest, `work=${encodeURIComponent(draftId)}`].join('&')}`, draftId);
   }
 
   /** The drag going on, as far as it has got: the page is left in the middle of it. */
@@ -408,6 +443,8 @@
     unsaved = false;
     cameUnsaved = false;
     resetDesignBaseline();
+    // Nor does a reload open what was drawn, or the heart that was drawn from.
+    if (addressWork) setAddress(window.location.pathname, null);
   }
 
   /** Whether the cuts told are an edit, to be saved, or the heart as it opened. */
@@ -617,6 +654,7 @@
     autosaveTimeout = setTimeout(() => {
       autosaveTimeout = null;
       flushAutosave();
+      nameWorkInAddress();
     }, AUTOSAVE_DEBOUNCE_MS);
   }
 
@@ -643,8 +681,9 @@
     editingExisting = !!saved;
     clearStatus();
     openDesign(earlierOpened(design, !!saved));
-    // The address is the heart's own, or the empty editor's: a reload must not open the heart before it.
-    replaceState(editorHref(lang, saved ? `?edit=true#design=${encodeDesignLink(design)}` : ''), {});
+    // The address is the heart's own: a reload must not open the heart before it.
+    if (saved) setAddress(editorHref(lang, `?edit=true#design=${encodeDesignLink(design)}`), null);
+    else setAddress(editorHref(lang, `#work=${encodeURIComponent(design.id)}`), design.id);
   }
 
   function downloadSVG() {
@@ -687,7 +726,7 @@
     editingExisting = true;
     initialDesign = design;
     const payload = encodeDesignLink(design);
-    replaceState(editorHref(lang, `?edit=true#design=${payload}`), {});
+    setAddress(editorHref(lang, `?edit=true#design=${payload}`), null);
     noteSaved(design.name || t('myHeart', lang), homeAnchorHref(makeHeartAnchorId(design.id), lang));
     if (open) {
       if (hasDefaultName(design.name)) askForName(design.id);
@@ -721,6 +760,7 @@
         draftId = generateId();
         // An imported file is another new heart: it stays out of "Mine hjerter" until "Gem".
         savesToCollection = false;
+        setAddress(editorHref(lang, `#work=${encodeURIComponent(draftId)}`), draftId);
         scheduleAutosave();
       } catch (err) {
         trackImportError(file.name, err instanceof Error ? err.message : 'Unknown parse error');

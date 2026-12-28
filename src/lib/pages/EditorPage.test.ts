@@ -13,6 +13,12 @@ import '$lib/components/pattern/EscherPanel.svelte';
 // The page saves only in a browser.
 vi.mock('$app/environment', () => ({ browser: true, dev: false, building: false, version: 'test' }));
 
+// The router's part in the page's address: the browser's own.
+vi.mock('$app/navigation', async (original) => ({
+	...(await original<typeof import('$app/navigation')>()),
+	replaceState: (url: string) => window.history.replaceState(null, '', url)
+}));
+
 const { default: EditorPage } = await import('./EditorPage.svelte');
 
 /** The browser's localStorage, in memory. */
@@ -337,5 +343,84 @@ describe('the editor page', () => {
 		expect(page.unsaved()).toBe(true);
 		autosave();
 		expect(readHistory(storage)[0]?.design.name).toBe('Stjerne fra billede');
+	});
+
+	describe('reloaded', () => {
+		/** The page as a reload opens it: its address as it is now. */
+		const reload = async () => {
+			window.dispatchEvent(new Event('beforeunload'));
+			for (const dispose of cleanup.splice(0)) await dispose();
+			return render(window.location.pathname + window.location.search + window.location.hash);
+		};
+		const drag7 = (page: Page) => {
+			const at = { x: 300, y: 250 };
+			send(page.cut(7), 'pointerdown', at);
+			send(page.svg(), 'pointermove', { x: at.x + 5, y: at.y });
+			send(page.svg(), 'pointerup', { x: at.x + 5, y: at.y });
+		};
+		/** The cuts, to the tenth: a stored heart's numbers are rounded. */
+		const drawn = (page: Page) => Array.from({ length: page.cuts() }, (_, k) => page.cut(k).getAttribute('d')!.match(/-?[\d.]+/g)!.map((n) => Math.round(Number(n) * 10) / 10 + 0));
+
+		it('keeps a copy of a gallery heart as it was drawn on; opened from the heart again, it is the original', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => boelgerSvg })));
+			const page = render('/editor/?from=boelger&returnTo=detail');
+			await vi.waitFor(() => expect(page.cuts()).toBe(10));
+			const original = drawn(page);
+			expect(window.location.hash).toBe('');
+			drag7(page);
+			const mine = drawn(page);
+			expect(mine).not.toEqual(original);
+			// At once, not after the autosave's wait.
+			const again = await reload();
+			expect(drawn(again)).toEqual(mine);
+			expect(again.name()).toBe('Bølger (Kopi)');
+			expect(again.unsaved()).toBe(true);
+			// Drawn on and reloaded once more, it is still the one heart.
+			drag7(again);
+			const more = drawn(again);
+			expect(drawn(await reload())).toEqual(more);
+			expect(readHistory(storage)).toHaveLength(1);
+			for (const dispose of cleanup.splice(0)) await dispose();
+			const fresh = render('/editor/?from=boelger&returnTo=detail');
+			await vi.waitFor(() => expect(fresh.cuts()).toBe(10));
+			expect(drawn(fresh)).toEqual(original);
+		});
+
+		it('keeps a new heart, and one opened from the list', async () => {
+			noteWorkedOn({ ...boelger(), id: 'heart-earlier', name: 'Min gamle' }, 1, storage);
+			const page = render();
+			dragR2(page, 20);
+			const mine = drawn(page);
+			const again = await reload();
+			expect(drawn(again)).toEqual(mine);
+			await openMenu(again);
+			press(rows()[0]!);
+			expect(again.name()).toBe('Min gamle');
+			expect((await reload()).name()).toBe('Min gamle');
+		});
+
+		it('is plain after "Start forfra", and opens the original where the browser does not have the drawing', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => boelgerSvg })));
+			const page = render('/editor/?from=boelger#work=heart-gone');
+			await vi.waitFor(() => expect(page.cuts()).toBe(10));
+			expect(page.unsaved()).toBe(false);
+			drag7(page);
+			[...page.target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Start forfra')!.click();
+			flushSync();
+			expect(window.location.search + window.location.hash).toBe('');
+			const again = await reload();
+			expect(again.name()).toBe('Mit hjerte');
+			expect(again.unsaved()).toBe(false);
+			expect(readHistory(storage)).toHaveLength(1);
+		});
+
+		it('keeps the heart Mal found', async () => {
+			handoffToDraw({ ...boelger(), id: 'heart-mal', name: 'Stjerne fra billede', author: '' });
+			render('/editor/?from=session');
+			autosave();
+			const again = await reload();
+			expect(again.name()).toBe('Stjerne fra billede');
+			expect(again.cuts()).toBe(10);
+		});
 	});
 });

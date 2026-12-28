@@ -889,7 +889,9 @@ stray colour click would leave a "Mit hjerte" card behind. Every heart drawn on,
 is noted in localStorage (`paperheart.history`, `$lib/editor/earlierHearts`: the newest 25) on the same debounced
 path autosave uses, and "Tidligere hjerter" in the Handlinger box lists them with picture, name and time, to open
 again or take off the list. Opening one writes the heart on screen first, and "Start forfra" on an unsaved heart
-begins a new entry, so neither loses a drawing. The editor asks nothing as it opens (until 2026-12-27 it offered
+begins a new entry, so neither loses a drawing. From the first edit the address names
+the heart (`#work=<id>`, after whatever it was opened from), so a reload, or Back and Forward, opens it as it was
+left; "Rediger" on a gallery heart starts from the original again. The editor asks nothing as it opens (until 2026-12-27 it offered
 one draft back with *Fortsæt* / *Start forfra*, and the wrong button cost a new heart). While a
 heart that is not in "Mine hjerter" holds work — edited since it opened, an earlier heart opened, an import, a heart
 from Mal — "Gem"'s tooltip says the heart is not saved yet (a red dot on the button said so too until 2026-12-24), as tiled.art
