@@ -3635,6 +3635,9 @@
 		   ------------------------------------------------------------------ */
 		@media (min-width: 900px) {
 			.paper-heart.fullPage {
+				/* Clipped to the canvas, but for the footer under it, which the cards run in front of. */
+				overflow: visible;
+				clip-path: inset(0 0 calc(-1 * var(--site-footer-height, 0px)) 0);
 				/* 24px gutter + 58px rail + air. */
 				--editor-rail-inset: 104px;
 				/* 24px gutter + 340px panel + air. */
@@ -3702,7 +3705,8 @@
 			   where --editor-panel-inset says they are — 24px in, 340px wide. */
 			.paper-heart.fullPage .right-panel.floating {
 				top: 4px;
-				bottom: 4px;
+				/* Down to the window's edge, over the site's footer, which would cut the cards off. */
+				bottom: calc(4px - var(--site-footer-height, 0px));
 				right: 8px;
 				width: 372px;
 				padding: 16px;

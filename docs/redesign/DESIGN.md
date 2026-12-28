@@ -896,6 +896,7 @@ including the generator, vector editor and paint editor. The footer offers two c
 and five presets. Changing colours repaints previews without regenerating cuts or scheduling an
 editor autosave. Saved/exported designs may retain a `colors` appearance snapshot; live previews
 always follow the footer. Desktop canvases account for the footer's measured height.
+The editor's right-hand cards scroll in front of the footer, down to the window's edge.
 
 The generator's start screen (`/design/`) follows view 1 of the clickable mockup in `docs/design-start/`:
 two featured cards (*Vælg en figur*, *Skriv et navn*), four smaller ways in (template, picture, paint,
