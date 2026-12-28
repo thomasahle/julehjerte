@@ -20,9 +20,10 @@ import { boundaryCurveCount, boundaryIndexFromId, idForBoundary } from '$lib/edi
 /**
  * Why a cut may not be where an edit would put it: it would cross another cut of its lobe (or pass
  * the end of one), cross itself, or leave the woven square; or, in a drag, come closer than the
- * margin to the next cut or to itself, where the paper would be too thin.
+ * margin to the next cut or to itself, where the paper would be too thin; or, with "Bevar motivet" on,
+ * change the picture, or move a point the symmetry holds.
  */
-export type CutProblem = 'cross' | 'self' | 'outside' | 'close';
+export type CutProblem = 'cross' | 'self' | 'outside' | 'close' | 'picture' | 'symmetry';
 
 /** The heart an edit is judged against: its cuts as they are, its grid, and the square they weave in. */
 export type JudgedHeart = { fingers: Finger[]; gridSize: GridSize; rect: OverlapRect };

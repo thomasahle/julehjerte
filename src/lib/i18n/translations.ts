@@ -751,6 +751,8 @@ export const translations = {
     editorDragStopSelf: 'Stop: en kurve må ikke krydse sig selv.',
     editorDragStopOutside: 'Stop: kurverne skal blive inden for den flettede firkant.',
     editorDragStopClose: 'Stop: kurverne må ikke komme tættere på hinanden – papiret imellem ville blive for tyndt.',
+    editorDragStopPicture: 'Bevar motivet er slået til: kun de skjulte snit kan flyttes.',
+    editorDragStopSymmetry: 'Stop: symmetrien holder punktet her. Vælg Fri i Symmetri for at flytte det.',
     editorEditRefused: 'Det kan ikke lade sig gøre: kurverne ville krydse eller komme for tæt på hinanden.',
     editorSymmetryRefused: 'Symmetrien kan ikke slås til: kurverne ville krydse eller komme for tæt på hinanden. Gør dem mere ens først.',
     // The line above the heart: what can be done with what is chosen (PaperHeart's `canvasHint`)
@@ -786,6 +788,9 @@ export const translations = {
     editorSnapToOpposite: 'Snap til den anden laps punkter',
     editorBendCurves: 'Bøj kurven, når du trækker i den',
     editorBendCurvesTitle: 'Når du trækker i en kurve, bøjer den der, hvor du har fat, og dens punkter bliver stående. Uden flueben flytter hele kurven sig',
+    editorKeepPicture: 'Bevar motivet',
+    editorKeepPictureTitle: 'Kun de skjulte snit kan flyttes, dem hvor begge lappers kurver følges ad. De to kurver flytter sammen, og hvor de skilles, glider punktet langs motivets kant',
+    editorKeepPictureRefused: 'Det ville ændre motivet. Fjern fluebenet ved Bevar motivet for at gøre det.',
     editorSnapToOppositeTitle: 'Et punkt du trækker lægger sig oven i det nærmeste punkt på den anden laps snit',
     editorHidePanel: 'Skjul panel',
     editorShowPanel: 'Vis panel',
@@ -1114,6 +1119,7 @@ export const translations = {
       '<strong>Træk i et håndtag</strong> (cirkel) for at bøje kurven',
       '<strong>Dobbeltklik på en kurve</strong> for at sætte et nyt punkt',
       'Sæt flueben ved <strong>Bøj kurven, når du trækker i den</strong> i panelet for at forme en kurve uden dens håndtag',
+      'Sæt flueben ved <strong>Bevar motivet</strong> for at flytte de skjulte snit, uden at billedet ændrer sig',
       '<strong>Brug værktøjslinjen</strong> til venstre for at tilføje eller slette punkter og vælge deres type'
     ],
     helpSectionShortcutsTitle: 'Genveje',
@@ -2103,6 +2109,8 @@ export const translations = {
     editorDragStopSelf: "Stopped: a curve can't cross itself.",
     editorDragStopOutside: 'Stopped: the curves have to stay inside the woven square.',
     editorDragStopClose: "Stopped: the curves can't come any closer – the paper between them would be too thin.",
+    editorDragStopPicture: 'Keep the picture is on: only the hidden cuts can be moved.',
+    editorDragStopSymmetry: 'Stopped: the symmetry holds the point here. Choose Free under Symmetry to move it.',
     editorEditRefused: "That can't be done: the curves would cross or come too close to each other.",
     editorSymmetryRefused: "That symmetry can't be turned on: the curves would cross or come too close to each other. Make them more alike first.",
     // The line above the heart: what can be done with what is chosen (PaperHeart's `canvasHint`)
@@ -2138,6 +2146,9 @@ export const translations = {
     editorSnapToOpposite: 'Snap to the other lobe\'s points',
     editorBendCurves: 'Bend a curve when you drag it',
     editorBendCurvesTitle: 'A curve you drag bends where you hold it, and its points stay where they are. Without the tick the whole curve moves',
+    editorKeepPicture: 'Keep the picture',
+    editorKeepPictureTitle: 'Only the hidden cuts can be moved, where a curve of each lobe run together. The two curves move as one, and where they part, the point slides along the edge of the picture',
+    editorKeepPictureRefused: 'That would change the picture. Untick Keep the picture to do it.',
     editorSnapToOppositeTitle: 'A point you drag lands on the nearest point of the other lobe\'s cuts',
     editorHidePanel: 'Hide panel',
     editorShowPanel: 'Show panel',
@@ -2464,6 +2475,7 @@ export const translations = {
       '<strong>Drag a handle</strong> (circle) to bend the curve',
       '<strong>Double-click a curve</strong> to add a point',
       'Tick <strong>Bend a curve when you drag it</strong> in the panel to shape a curve without its handles',
+      'Tick <strong>Keep the picture</strong> to move the hidden cuts without changing the picture',
       '<strong>Use the toolbar</strong> on the left to add or delete points and choose their type'
     ],
     helpSectionShortcutsTitle: 'Keyboard shortcuts',

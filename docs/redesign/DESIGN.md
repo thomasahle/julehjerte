@@ -600,6 +600,12 @@ Shift held in a drag keeps a node, a handle or a bend to a straight line (every 
 the drag then stops at a forbidden place instead of sliding along it, and does not snap. Alt held on a handle
 leaves the one across the node, which becomes a corner. Both count from the moment the key goes down.
 
+"Bevar motivet" (off by default, for the visit, Normal tab only) lets only what does not show be changed: the
+hidden cuts, where a cut of each lobe run together (`$lib/editor/hiddenRuns`). Their points and curves move in both
+cuts at once; where the two part, the point slides along the figure's edge, past its corners, one cut taking over
+the piece of the edge from the other. What shows stays where it is, and a line above the heart says why. The
+symmetry rows hold too: a hidden cut's images follow, and an end on a mirror line stays.
+
 The four point-type icons follow the owner's point-types reference: a diamond at a corner, a square
 on a smooth curve, a square with equal handles for symmetry, and a circle for creating curve handles.
 These glyphs are 24px within the existing 44px buttons. Curves use the button text colour; points are

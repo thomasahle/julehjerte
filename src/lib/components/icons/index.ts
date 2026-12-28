@@ -78,6 +78,7 @@ export { default as UploadIcon } from '@lucide/svelte/icons/upload';
  * the rest, so they take `size = 28` and stroke 1.8 rather than 20 and 2.
  */
 export { default as BendIcon } from './BendIcon.svelte';
+export { default as KeepPictureIcon } from './KeepPictureIcon.svelte';
 export { default as CellsIcon } from './CellsIcon.svelte';
 export { default as OutlineIcon } from './OutlineIcon.svelte';
 export { default as SnapIcon } from './SnapIcon.svelte';

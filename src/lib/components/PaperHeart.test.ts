@@ -8,12 +8,15 @@ import { opposite } from '$lib/pattern/rules';
 import { fitLines } from '$lib/pattern/tiling';
 import { ruleStart } from '$lib/pattern/starts';
 import { dragTile, restartedTile, savedPattern, startPanDrag, tileFingers, tileGrid, turnedTile, weaveParityOf } from '$lib/pattern/escherTab';
-import { getCenteredRectParams } from '$lib/utils/overlapRect';
+import { getCenteredRectParams, inferOverlapRect } from '$lib/utils/overlapRect';
 import { createDefaultFingers } from '$lib/editor/defaultCuts';
 import { cutImages } from '$lib/editor/curveSymmetry';
 import { parseHeartFromSVG } from '$lib/utils/svgImport';
 // Stjerne as it was drawn until 2026-12-22, its shared nodes a hair apart in the two lobes.
 import starSvg from '$lib/utils/fixtures/star-crooked.svg?raw';
+import fiveStarSvg from '../../../static/hearts/5star.svg?raw';
+import { edgeAlong, nodeRole, pointAlong, runChain, runsOf, runTolerance } from '$lib/editor/hiddenRuns';
+import { redCount, sameCuts } from '$lib/editor/cutProblems';
 import { knobTile } from '$lib/pattern/examples.test-helpers';
 // The Escher tab's panel, which Tegn loads when a heart opens on the tab, loaded ahead.
 import '$lib/components/pattern/EscherPanel.svelte';
@@ -988,6 +991,150 @@ describe('Shift and Alt held in a drag', () => {
 		h.button('Undo').click();
 		flushSync();
 		expect(cut(h)).toEqual(was);
+	});
+});
+
+describe('"Keep the picture" on the five-pointed star', () => {
+	const design = parseHeartFromSVG(fiveStarSvg, '5star.svg')!;
+	const opened = () => {
+		const h = render({ initialFingers: design.fingers, initialGridSize: design.gridSize, initialWeaveParity: design.weaveParity });
+		[...h.target.querySelectorAll('label.checkbox')].find((l) => l.textContent?.includes('Keep the picture'))!.querySelector('input')!.click();
+		flushSync();
+		return h;
+	};
+	const cut = (h: ReturnType<typeof render>, id: string) => h.fingers.find((f) => f.id === id)!;
+	const inner = (h: ReturnType<typeof render>) => h.fingers.filter((f) => ![0, f.lobe === 'left' ? h.gridSize.y : h.gridSize.x].includes(Number(f.id.slice(2))));
+	const tolerance = (h: ReturnType<typeof render>) => runTolerance(inferOverlapRect(h.fingers, h.gridSize).width);
+	/** Node `node` of L-2, where a hidden cut ends. */
+	const junction = (h: ReturnType<typeof render>, node = 3) => {
+		const all = inner(h);
+		const c = cut(h, 'L-2');
+		const role = nodeRole(all, c, node, tolerance(h));
+		if (role.kind !== 'end') throw new Error('no end');
+		return { id: c.id, p: c.segments[node]!.p0, edge: edgeAlong(all, role.run, role.at, tolerance(h))!, other: role.run.b };
+	};
+	const press = (h: ReturnType<typeof render>, id: string, near: Vec) => {
+		// The cut is chosen first, away from the node, which shows its nodes.
+		const c = cut(h, id);
+		const far = bezierAt(c.segments[c.segments.length - 1]!, 0.5);
+		send(h.path(id), 'pointerdown', far);
+		send(h.svg, 'pointerup', far);
+		const grab = [...h.target.querySelectorAll('rect[data-grab-anchor]')].find((el) => {
+			const of = (name: string) => Number(el.getAttribute(name));
+			return Math.hypot(of('x') + of('width') / 2 - near.x, of('y') + of('height') / 2 - near.y) < 0.01;
+		})!;
+		send(grab, 'pointerdown', near);
+	};
+	const nodesAt = (f: Finger, p: Vec) => f.segments.filter((s) => Math.hypot(s.p3.x - p.x, s.p3.y - p.y) < 0.01).length;
+
+	it('an end of a hidden cut slides along the edge under the pointer, both cuts with it, as one Fortryd step', () => {
+		const h = opened();
+		const before = JSON.stringify(h.fingers);
+		const { id, p, edge, other } = junction(h);
+		const to = pointAlong(edge, edge.here - 0.3);
+		press(h, id, p);
+		// pulled to beside the edge: the node stays on it
+		const beside = { x: to.x + (p.y - to.y) * 0.1, y: to.y - (p.x - to.x) * 0.1 };
+		send(h.svg, 'pointermove', beside);
+		send(h.svg, 'pointerup', beside);
+		// on the edge, as far that way as the next cuts let it
+		const chosen = [...h.target.querySelectorAll('rect[data-grab-anchor][fill="#ffcc00"]')];
+		expect(chosen).toHaveLength(1);
+		const now = cut(h, id).segments[Number(chosen[0]!.getAttribute('data-grab-anchor'))]!.p0;
+		expect(Math.hypot(now.x - p.x, now.y - p.y)).toBeGreaterThan(3);
+		expect(Math.min(...edge.chain.segs.map((s) => closestPointOnBezier(s, now).distance))).toBeLessThan(0.3);
+		expect(nodesAt(cut(h, other), now)).toBe(1);
+		expect(nodesAt(cut(h, id), p) + nodesAt(cut(h, other), p)).toBeLessThan(2);
+		expect(h.button('Corner node').getAttribute('aria-pressed')).toBe('true');
+		h.button('Undo').click();
+		flushSync();
+		expect(JSON.stringify(h.fingers)).toBe(before);
+	});
+
+	it('brought back to where it was, the heart is as it was', () => {
+		const h = opened();
+		const before = h.fingers;
+		const { id, p, edge } = junction(h);
+		press(h, id, p);
+		send(h.svg, 'pointermove', pointAlong(edge, edge.here - 0.3));
+		expect(sameCuts(h.fingers, before)).toBe(false);
+		send(h.svg, 'pointermove', p);
+		send(h.svg, 'pointerup', p);
+		expect(sameCuts(h.fingers, before)).toBe(true);
+	});
+
+	it('no cut turns red however far the end is pulled, the ones that follow included', () => {
+		const h = opened();
+		const { id, p, edge } = junction(h);
+		press(h, id, p);
+		for (const place of [0.2, 0.6, 0.95]) {
+			const to = pointAlong(edge, edge.here - place);
+			send(h.svg, 'pointermove', to);
+			expect(redCount(h.fingers, h.gridSize)).toBe(redCount(design.fingers, design.gridSize));
+		}
+		send(h.svg, 'pointerup', p);
+	});
+
+	it('an end on the mirror between the lobes is held there, and the line says so', () => {
+		const h = opened();
+		const before = JSON.stringify(h.fingers);
+		const { id, p, edge } = junction(h, 6);
+		press(h, id, p);
+		send(h.svg, 'pointermove', pointAlong(edge, edge.here - 0.3));
+		expect(h.target.querySelector('.drag-stop')?.textContent).toContain('the symmetry holds the point');
+		send(h.svg, 'pointerup', p);
+		expect(JSON.stringify(h.fingers)).toBe(before);
+	});
+
+	it('a node that shows stays where it is, and the line above the heart says why', () => {
+		const h = opened();
+		const all = inner(h), tol = tolerance(h);
+		const found = all.flatMap((c) => c.segments.flatMap((s, k) => (k > 0 && nodeRole(all, c, k, tol).kind === 'shown' ? [{ id: c.id, p: s.p0 }] : [])))[0]!;
+		const before = JSON.stringify(h.fingers);
+		press(h, found.id, found.p);
+		send(h.svg, 'pointermove', { x: found.p.x + 9, y: found.p.y + 4 });
+		expect(h.target.querySelector('.drag-stop')?.textContent).toContain('Keep the picture is on');
+		send(h.svg, 'pointerup', { x: found.p.x + 9, y: found.p.y + 4 });
+		expect(JSON.stringify(h.fingers)).toBe(before);
+		expect(h.button('Undo').disabled).toBe(true);
+	});
+
+	it('a hidden piece dragged bends in both cuts, a point put in it moves in both', () => {
+		const h = opened();
+		const all = inner(h), tol = tolerance(h);
+		const { id, other, at } = all.flatMap((c) => runsOf(all, c, tol).flatMap((run) => {
+			const chain = runChain(all, run)!;
+			const at = bezierAt(chain.segs[0]!, 0.5);
+			const rect = getCenteredRectParams(h.gridSize);
+			return Math.abs(at.x - rect.left - (at.y - rect.top)) > 20 && Math.hypot(chain.segs[0]!.p0.x - chain.segs[0]!.p3.x, chain.segs[0]!.p0.y - chain.segs[0]!.p3.y) > 40 ? [{ id: c.id, other: run.b, at }] : [];
+		}))[0]!;
+		const to = { x: at.x + 3, y: at.y + 2 };
+		const off = (f: Finger, p: Vec) => Math.min(...f.segments.map((s) => closestPointOnBezier(s, p).distance));
+		send(h.path(id), 'pointerdown', at);
+		send(h.svg, 'pointermove', to);
+		send(h.svg, 'pointerup', to);
+		expect(off(cut(h, id), to)).toBeLessThan(0.5);
+		expect(off(cut(h, other), to)).toBeLessThan(0.5);
+		h.button('Undo').click();
+		flushSync();
+		// a double-click puts a point in it
+		for (let i = 0; i < 2; i++) {
+			send(h.path(id), 'pointerdown', at);
+			send(h.svg, 'pointerup', at);
+		}
+		expect(nodesAt(cut(h, id), at)).toBe(1);
+		const node = h.target.querySelectorAll('rect[data-grab-anchor][fill="#ffcc00"]');
+		expect(node).toHaveLength(1);
+		send(node[0]!, 'pointerdown', at);
+		send(h.svg, 'pointermove', to);
+		send(h.svg, 'pointerup', to);
+		expect(nodesAt(cut(h, id), to)).toBe(1);
+		expect(nodesAt(cut(h, other), to)).toBe(1);
+		// and deleted, it goes from both
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+		flushSync();
+		expect(nodesAt(cut(h, id), to)).toBe(0);
+		expect(nodesAt(cut(h, other), to)).toBe(0);
 	});
 });
 

@@ -12,6 +12,7 @@
 		OutlineIcon,
 		RedoIcon,
 		BendIcon,
+		KeepPictureIcon,
 		SnapIcon,
 		TrashIcon,
 		UndoIcon
@@ -89,6 +90,22 @@
 	import { randomHeart } from '$lib/editor/randomHeart';
 	import { trackRandomHeart } from '$lib/analytics';
 	import { findFingersWithIssues } from '$lib/editor/curveIssues';
+	import {
+		edgeAlong,
+		editKept,
+		nodeRole,
+		placeAlong,
+		pointAlong,
+		runChain,
+		runChanged,
+		runsOf,
+		runTolerance,
+		withRunEndAt,
+		withRunNodes,
+		type EdgeAlong,
+		type HiddenRun,
+		type RunSymmetry
+	} from '$lib/editor/hiddenRuns';
 	import { nearestAllowed, nearestOnLine, straightMove, type Slide } from '$lib/editor/dragSearch';
 	import { LOBE_OUTLINE_COLORS } from '$lib/editor/outlineColors';
 	import { snapAnchorTarget, snapOppositeRadiusPx } from '$lib/editor/snapOpposite';
@@ -176,6 +193,8 @@
 	let snapToOpposite = $state(false);
 	/** A drag on a cut bends it where it is held, rather than moving the whole cut. */
 	let bendCurves = $state(false);
+	/** "Bevar motivet": only what does not show may be changed, the hidden cuts (`hiddenRuns.ts`). */
+	let keepPicture = $state(false);
 	let withinCurveMode = $state<SymmetryMode>('off');
 	let withinLobeMode = $state<SymmetryMode>('off');
 	let betweenLobesMode = $state<SymmetryMode>('off');
@@ -930,7 +949,16 @@
 
 	/** The first problem among the cuts a drag's edit would make (`dragProblem`), or null. */
 	function dragProblemNow(overrides: Map<string, Finger>): CutProblem | null {
-		return dragProblem(judgedHeart(), dragJudge(), overrides);
+		if (overrides === CHANGES_PICTURE) return 'picture';
+		if (overrides === HELD_BY_SYMMETRY) return 'symmetry';
+		const problem = dragProblem(judgedHeart(), dragJudge(), overrides);
+		if (problem || !keeping) return problem;
+		// The cuts that follow a hidden one take pieces of the edge over, and may fold too close on themselves as well as it.
+		for (const cut of overrides.keys()) {
+			const fold = foldProblem(judgedHeart(), { ...dragJudge(), cut }, overrides);
+			if (fold) return fold;
+		}
+		return null;
 	}
 
 	/**
@@ -968,7 +996,9 @@
 		cross: 'editorDragStopCross',
 		self: 'editorDragStopSelf',
 		outside: 'editorDragStopOutside',
-		close: 'editorDragStopClose'
+		close: 'editorDragStopClose',
+		picture: 'editorDragStopPicture',
+		symmetry: 'editorDragStopSymmetry'
 	};
 
 	function noteDragStop(problem: CutProblem | null) {
@@ -1059,8 +1089,8 @@
 	}
 
 	/** The drag's edit nearest `desiredDelta` that may be made, `build` making the cut a move gives. */
-	function searchDelta(build: (delta: Vec) => Finger, desiredDelta: Vec): JudgedEdit {
-		const judge = judgeOnce((delta) => deriveSymmetryOverrides(build(delta)), dragProblemNow);
+	function searchDelta(build: (delta: Vec) => Finger, desiredDelta: Vec, overridesOf: (made: Finger) => Map<string, Finger> = deriveSymmetryOverrides): JudgedEdit {
+		const judge = judgeOnce((delta) => overridesOf(build(delta)), dragProblemNow);
 		const { left, right } = getOverlapRect();
 		const allowed = (delta: Vec) => judge(delta).problem === null;
 		const reached = dragKeys.straight
@@ -1078,6 +1108,173 @@
 		dragDelta = reached.point;
 		return edit;
 	}
+
+	/** Whether edits keep the picture as it is ("Bevar motivet"; not in the Escher tab, whose tile makes every cut). */
+	let keeping = $derived(keepPicture && !patternTile);
+	/** What an edit that would change the picture makes, with `keeping`. */
+	const CHANGES_PICTURE = new Map<string, Finger>();
+	/** What one makes that only the symmetry rows are in the way of: an end on the mirror, say, which would be two anywhere else. */
+	const HELD_BY_SYMMETRY = new Map<string, Finger>();
+	const NO_SYMMETRY: RunSymmetry = { own: () => null, images: () => [] };
+	/** The heart's inner cuts: the ones that hide behind each other. */
+	const innerCuts = (all: Finger[]) => all.filter((f) => getEditableFingerById(f.id));
+	const hiddenTolerance = () => runTolerance(getOverlapRect().width);
+
+	function runSymmetry(): RunSymmetry {
+		const anti = antiWithinCurve;
+		return {
+			own: (cut) => (symmetryWithinCurve ? (p) => sym.withinCurveMatePoint(cut.segments, p, anti) : null),
+			images: (cut) => imagesOf(cut).filter(({ id }) => getEditableFingerById(id))
+		};
+	}
+
+	/** Every hidden cut given a node where it ends, so that its ends can be taken hold of; the curves stay as they are. */
+	function giveRunsNodes() {
+		const inner = innerCuts(fingers);
+		const noded = withRunNodes(inner, hiddenTolerance());
+		if (noded === inner) return;
+		const by = new Map(noded.map((f) => [f.id, f]));
+		if (selectedFingerId && by.get(selectedFingerId) !== getFingerById(selectedFingerId)) {
+			selectedAnchors = [];
+			selectedSegments = [];
+			lastCurveHit = null;
+		}
+		fingers = fingers.map((f) => by.get(f.id) ?? f);
+	}
+
+	/**
+	 * The cuts a button's edit makes, `edited` being what it makes of `finger`: with `keeping`, the cut hidden
+	 * behind it follows, and an edit of what shows is refused, with a line above the heart. `removed`: the nodes
+	 * it takes away.
+	 */
+	function buttonOverrides(finger: Finger, edited: Finger, removed: number[] = []): Map<string, Finger> | null {
+		if (!keeping) return deriveSymmetryOverrides(edited);
+		const inner = innerCuts(fingers);
+		const tol = hiddenTolerance();
+		const roles = removed.map((node) => nodeRole(inner, finger, node, tol));
+		const run = roles[0]?.kind === 'inside' ? roles[0].run : undefined;
+		const oneRun = roles.every((role) => role.kind === 'inside' && role.run === run);
+		const kept = oneRun ? editKept(inner, finger, edited, runSymmetry(), tol, run) : null;
+		if (!kept) noteRefused(tr('editorKeepPictureRefused'));
+		return kept;
+	}
+
+	/**
+	 * The drag in progress with `keeping`, from the cuts as it began: an end of a hidden run sliding along the
+	 * figures' edge, an edit of what is hidden (`build`, what the drag by `delta` makes of the cut), or a drag
+	 * of what shows, which stays where it is.
+	 */
+	type HiddenDrag =
+		| { kind: 'slide'; run: HiddenRun; at: 'start' | 'end'; edge: EdgeAlong }
+		| { kind: 'edit'; build: (delta: Vec) => Finger }
+		| { kind: 'locked' };
+	let hiddenDrag: HiddenDrag | null = null;
+	/** The cuts the drag has changed so far: put back as they were where its next step leaves them alone. */
+	let hiddenTouched = new Set<string>();
+
+	function hiddenDragOf(target: NonNullable<DragTarget>, start: Vec): HiddenDrag {
+		const locked: HiddenDrag = { kind: 'locked' };
+		const cut = getEditableFingerById(target.fingerId);
+		if (!cut) return locked;
+		const inner = innerCuts(fingers);
+		const tol = hiddenTolerance();
+		const runs = runsOf(inner, cut, tol);
+		/** The cut with the ends of its hidden runs corners: a hidden piece's handle there leaves the one that shows. */
+		const loose = (() => {
+			const nodeTypes: Record<string, NodeType> = { ...(cut.nodeTypes ?? {}) };
+			for (let k = 1; k < cut.segments.length; k++) if (nodeRole(inner, cut, k, tol).kind === 'end') nodeTypes[String(k)] = 'corner';
+			return { ...cut, nodeTypes };
+		})();
+		const hidden = (segment: number) => runs.some((run) => segment >= run.a0.seg && segment <= run.a1.seg && runChain(inner, run) !== null && segment < run.a1.seg + run.a1.t);
+		if (target.kind === 'path') {
+			const hit = computeCurveHit(cut.id, start);
+			if (!hit || !hidden(hit.segmentIndex)) return locked;
+			const grip = gripAt(cut.segments, hit.segmentIndex, start);
+			return { kind: 'edit', build: (by) => bent(loose, grip, by, 'off') };
+		}
+		if (typeof target.anchorIdx === 'number') {
+			const { anchorIdx } = target;
+			const moved = selectedAnchors.includes(anchorIdx) ? selectedAnchors : [anchorIdx];
+			const role = nodeRole(inner, cut, anchorIdx, tol);
+			if (moved.length === 1 && role.kind === 'end') {
+				const edge = edgeAlong(inner, role.run, role.at, tol);
+				return edge ? { kind: 'slide', run: role.run, at: role.at, edge } : locked;
+			}
+			if (moved.some((idx) => nodeRole(inner, cut, idx, tol).kind !== 'inside')) return locked;
+			return { kind: 'edit', build: (by) => updateFingerSegments(cut, applyDeltaToAnchorsInSegments(cut, cloneSegments(cut.segments), moved, by)) };
+		}
+		const { segmentIndex, handle } = target;
+		if (typeof segmentIndex !== 'number' || !handle || !hidden(segmentIndex)) return locked;
+		return {
+			kind: 'edit',
+			build: (by) => {
+				const from = dragKeys.alone ? withCornerAt(loose, handle === 'p1' ? segmentIndex : segmentIndex + 1) : loose;
+				const segs = cloneSegments(from.segments);
+				segs[segmentIndex]![handle] = vecAdd(segs[segmentIndex]![handle], by);
+				keepNodeInLine(from, segs, segmentIndex, handle);
+				return updateFingerSegments(from, segs);
+			}
+		};
+	}
+
+	/** The drag in progress taken to `p`, with `keeping`: what shows stays as it is. */
+	function dragHiddenTo(p: Vec) {
+		if (!dragTarget || !dragStartPointer || !dragSnapshot) return;
+		const drag = (hiddenDrag ??= hiddenDragOf(dragTarget, dragStartPointer));
+		if (drag.kind === 'locked') {
+			noteDragStop('picture');
+			return;
+		}
+		const base = dragSnapshot.fingers;
+		const inner = innerCuts(base);
+		const cut = base.find((f) => f.id === dragTarget!.fingerId)!;
+		const tol = hiddenTolerance();
+		const symmetry = runSymmetry();
+		/** The cuts `change` makes, with the symmetry rows; where it makes none, what is in the way. */
+		const complete = (change: (rows: RunSymmetry) => Map<string, Finger> | null): Map<string, Finger> => {
+			const changed = change(symmetry);
+			if (!changed) return change(NO_SYMMETRY) ? HELD_BY_SYMMETRY : CHANGES_PICTURE;
+			for (const id of hiddenTouched) if (!changed.has(id)) changed.set(id, base.find((f) => f.id === id)!);
+			return changed;
+		};
+		const pulled = vecSub(p, dragStartPointer);
+		let edit: JudgedEdit;
+		let slidTo: Vec | null = null;
+		if (drag.kind === 'edit') {
+			edit = searchDelta(drag.build, dragKeys.straight ? straightMove(pulled) : pulled, (made) => complete((rows) => editKept(inner, cut, made, rows, tol)));
+		} else {
+			const { run, at, edge } = drag;
+			const chain = runChain(inner, run);
+			const from = pointAlong(edge, edge.here);
+			const place = placeAlong(edge, vecAdd(from, pulled), SLIDE_NODE_PX * curveUiScale);
+			if (!chain || place === null) return;
+			const slidBy = (x: number) => {
+				const to = pointAlong(edge, edge.here + x);
+				// Less than the two cuts may be apart is no move.
+				return vecDist(from, to) <= tol ? null : withRunEndAt(chain, at, to);
+			};
+			const judge = judgeOnce(({ x }) => {
+				const to = slidBy(x);
+				return complete((rows) => (to ? runChanged(inner, run, to, rows, tol) : new Map()));
+			}, dragProblemNow);
+			const to = { x: place - edge.here, y: 0 };
+			const { point } = nearestOnLine({ x: 0, y: 0 }, to, (q) => judge(q).problem === null, 1);
+			noteDragStop(Math.abs(point.x - to.x) > 1e-3 ? judge(to).problem : null);
+			edit = judge(point);
+			slidTo = pointAlong(edge, edge.here + point.x);
+		}
+		if (edit.problem || !dragKept(edit.overrides)) return;
+		hiddenTouched = new Set(edit.overrides.keys());
+		if (slidTo) {
+			const nodes = getAnchorPositions(getFingerById(cut.id)!.segments);
+			const off = nodes.map((node) => vecDist(node, slidTo));
+			selectedAnchors = [off.indexOf(Math.min(...off))];
+		}
+		dragDirty = true;
+	}
+
+	/** A sliding end this near a corner of the edge, in screen pixels, is put on it. */
+	const SLIDE_NODE_PX = 6;
 
 	/** How far short of the pointer, in the overlap square's units, a drag may stop before it counts as stopped. */
 	const STOP_SLOP = 1;
@@ -1179,6 +1376,10 @@
 
 		// The pattern's cuts come in a fixed number; its size is set in the Escher tab.
 		if (wholeSelected && patternRule !== 'off') return;
+		if (wholeSelected && keeping) {
+			noteRefused(tr('editorKeepPictureRefused'));
+			return;
+		}
 		if (wholeSelected) {
 			// Delete the entire curve if we have enough strips remaining
 			const strips = boundaryCurveCountForLobe(finger.lobe) - 1;
@@ -1212,9 +1413,10 @@
 		}
 
 		let edited: Finger = { ...updateFingerSegments(finger, nextSegs), nodeTypes };
-		if (patternRule === 'off' && symmetryWithinCurve) edited = applyWithinCurveSymmetry(edited);
+		if (patternRule === 'off' && symmetryWithinCurve && !keeping) edited = applyWithinCurveSymmetry(edited);
 		// The copies the symmetry rows (or the pattern) make of the cut lose the nodes too.
-		const overrides = deriveSymmetryOverrides(edited);
+		const overrides = buttonOverrides(finger, edited, toDelete);
+		if (!overrides) return;
 		if (!overridesAreValid(overrides)) return;
 		applyOverrides(overrides);
 		selectedAnchors = [];
@@ -1356,7 +1558,8 @@
 	 * would undo an edit to the second half alone.
 	 */
 	function withMates(indexes: number[], last: number): number[] {
-		if (!symmetryWithinCurve) return indexes;
+		// (With the picture kept, a hidden piece's images follow it by where they are: `runChanged`.)
+		if (!symmetryWithinCurve || keeping) return indexes;
 		return [...new Set(indexes.flatMap((i) => [i, last - i]))].sort((a, b) => a - b);
 	}
 
@@ -1395,9 +1598,10 @@
 		}
 
 		let candidate = updateFingerSegments(finger, segs);
-		if (symmetryWithinCurve) candidate = applyWithinCurveSymmetry(candidate);
+		if (symmetryWithinCurve && !keeping) candidate = applyWithinCurveSymmetry(candidate);
 
-		const overrides = deriveSymmetryOverrides(candidate);
+		const overrides = buttonOverrides(finger, candidate);
+		if (!overrides) return;
 		if (!overridesAreValid(overrides)) return;
 		applyOverrides(overrides);
 		pushUndo(before);
@@ -1449,9 +1653,10 @@
 		}
 
 		let candidate = updateFingerSegments(finger, segs);
-		if (symmetryWithinCurve) candidate = applyWithinCurveSymmetry(candidate);
+		if (symmetryWithinCurve && !keeping) candidate = applyWithinCurveSymmetry(candidate);
 
-		const overrides = deriveSymmetryOverrides(candidate);
+		const overrides = buttonOverrides(finger, candidate);
+		if (!overrides) return;
 		if (!overridesAreValid(overrides)) return;
 		applyOverrides(overrides);
 		pushUndo(before);
@@ -1477,9 +1682,10 @@
 		for (const anchorIdx of withMates(internal, n)) addMissingHandles(segs, anchorIdx);
 
 		let candidate = updateFingerSegments(finger, segs);
-		if (symmetryWithinCurve) candidate = applyWithinCurveSymmetry(candidate);
+		if (symmetryWithinCurve && !keeping) candidate = applyWithinCurveSymmetry(candidate);
 
-		const overrides = deriveSymmetryOverrides(candidate);
+		const overrides = buttonOverrides(finger, candidate);
+		if (!overrides) return;
 		if (!overridesAreValid(overrides)) return;
 		applyOverrides(overrides);
 		pushUndo(before);
@@ -1546,8 +1752,9 @@
 			// The node's mirror image in the curve, and the copies the symmetry rows make of the cut, take
 			// the type too, as a drag moves them all.
 			let edited = edit(finger, withMates(targets, segCount));
-			if (symmetryWithinCurve) edited = applyWithinCurveSymmetry(edited);
-			const overrides = deriveSymmetryOverrides(edited);
+			if (symmetryWithinCurve && !keeping) edited = applyWithinCurveSymmetry(edited);
+			const overrides = buttonOverrides(finger, edited);
+			if (!overrides) return;
 			if (!overridesAreValid(overrides)) return;
 			applyOverrides(overrides);
 		}
@@ -1858,6 +2065,8 @@
 	function startDragAt(start: Vec | null, target: DragTarget) {
 		dragKeys = { straight: false, alone: false };
 		dragPointer = null;
+		hiddenDrag = null;
+		hiddenTouched = new Set();
 		dragTarget = target;
 		dragSnapshot = snapshotState();
 		dragDirty = false;
@@ -1923,6 +2132,7 @@
 			return;
 		}
 		const now = performance.now();
+		if (keeping) giveRunsNodes();
 		if (insertOnSecondClick(fingerId, p)) return;
 		lastFingerClickAt = now;
 		lastFingerClickId = fingerId;
@@ -2172,6 +2382,11 @@
 			return;
 		}
 
+		if (keeping) {
+			dragHiddenTo(p);
+			return;
+		}
+
 		if (dragTarget.kind === 'path') {
 			if (!dragStartPointer) return;
 			const finger = getDragBaseFinger(dragTarget.fingerId);
@@ -2347,7 +2562,7 @@
 		if (unchooseOnClick !== null && !dragDirty) selectedAnchors = selectedAnchors.filter((idx) => idx !== unchooseOnClick);
 		unchooseOnClick = null;
 		// snap dragged handle to anchor if close
-		if (dragTarget?.kind === 'control' && dragTarget.handle && typeof dragTarget.segmentIndex === 'number') {
+		if (!keeping && dragTarget?.kind === 'control' && dragTarget.handle && typeof dragTarget.segmentIndex === 'number') {
 			const { fingerId, segmentIndex, handle: handleKey } = dragTarget;
 			const finger = getFingerById(fingerId);
 			if (finger) {
@@ -3011,6 +3226,11 @@
 								<input type="checkbox" bind:checked={bendCurves} />
 								<BendIcon />
 								<span>{tr('editorBendCurves')}</span>
+							</label>
+							<label class="checkbox" title={tr('editorKeepPictureTitle')}>
+								<input type="checkbox" bind:checked={keepPicture} onchange={() => keeping && giveRunsNodes()} />
+								<KeepPictureIcon />
+								<span>{tr('editorKeepPicture')}</span>
 							</label>
 						{/if}
 	</div>
