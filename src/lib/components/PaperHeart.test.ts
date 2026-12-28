@@ -1086,6 +1086,29 @@ describe('"Keep the picture" on the five-pointed star', () => {
 		expect(JSON.stringify(h.fingers)).toBe(before);
 	});
 
+	it('Straight takes the handles from a straight piece that shows, slid or not', () => {
+		const h = opened();
+		const { id, p, edge } = junction(h);
+		const to = pointAlong(edge, edge.here - 0.3);
+		press(h, id, p);
+		send(h.svg, 'pointermove', to);
+		send(h.svg, 'pointerup', to);
+		const all = inner(h), tol = tolerance(h), c = cut(h, id);
+		const bare = (s: Finger['segments'][number]) => s.p1.x === s.p0.x && s.p1.y === s.p0.y && s.p2.x === s.p3.x && s.p2.y === s.p3.y;
+		const shows = (k: number) => !runsOf(all, c, tol).some((r) => k >= r.a0.seg && k < r.a1.seg + r.a1.t);
+		const k = c.segments.findIndex((s, k) => shows(k) && !bare(s));
+		expect(k).toBeGreaterThanOrEqual(0);
+		const mid = bezierAt(c.segments[k]!, 0.5);
+		send(h.path(id), 'pointerdown', mid);
+		send(h.svg, 'pointerup', mid);
+		h.button('Straight segment').click();
+		flushSync();
+		expect(bare(cut(h, id).segments[k]!)).toBe(true);
+		h.button('Undo').click();
+		flushSync();
+		expect(bare(cut(h, id).segments[k]!)).toBe(false);
+	});
+
 	it('a node that shows stays where it is, and the line above the heart says why', () => {
 		const h = opened();
 		const all = inner(h), tol = tolerance(h);

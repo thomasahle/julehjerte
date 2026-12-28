@@ -433,9 +433,66 @@ export function nodeRole(fingers: Finger[], cut: Finger, node: number, tol: numb
 	return { kind: 'shown' };
 }
 
+/** Whether two pieces draw the same line, their ends the same, however their handles lie on it: no point of either further than `slack` from the other. */
+function sameLine(p: BezierSegment, q: BezierSegment, slack: number): boolean {
+	if (vecDist(p.p0, q.p0) > 1e-6 || vecDist(p.p3, q.p3) > 1e-6) return false;
+	const on = (a: BezierSegment, b: BezierSegment) => {
+		for (let i = 1; i < 12; i++) if (nearestOn(b, bezierPoint(a, i / 12)).distance > slack) return false;
+		return true;
+	};
+	return on(p, q) && on(q, p);
+}
+
+/**
+ * `fingers` with piece `k` of cut `id`, which shows, given the handles of `to` (null: its own), and the node at its
+ * start the type `type` (undefined: its own); the symmetry's images of it follow where they draw the same line with them.
+ */
+function withShown(fingers: Finger[], id: string, k: number, to: BezierSegment | null, type: NodeType | undefined, symmetry: RunSymmetry, tol: number): Finger[] {
+	let now = fingers;
+	const seen = new Set([`${id} ${k}`]);
+	const todo = [{ id, k, was: fingers.find((f) => f.id === id)!.segments[k]!, to, turned: false }];
+	for (let i = 0; i < todo.length; i++) {
+		const at = todo[i]!;
+		const finger = now.find((f) => f.id === at.id)!;
+		const segments = cloneSegments(finger.segments);
+		if (at.to) segments[at.k] = at.to;
+		const nodeTypes = { ...finger.nodeTypes };
+		if (type) {
+			const node = String(at.turned ? at.k + 1 : at.k);
+			if (type === 'corner') delete nodeTypes[node];
+			else nodeTypes[node] = type;
+		}
+		const next = { ...updateFingerSegments(finger, segments), nodeTypes: Object.keys(nodeTypes).length ? nodeTypes : undefined };
+		now = now.map((f) => (f.id === at.id ? next : f));
+		const own = symmetry.own(finger);
+		for (const image of [...(own ? [{ id: at.id, map: own }] : []), ...symmetry.images(finger)]) {
+			const cut = fingers.find((f) => f.id === image.id);
+			const mapped = (seg: BezierSegment): BezierSegment => ({ p0: image.map(seg.p0), p1: image.map(seg.p1), p2: image.map(seg.p2), p3: image.map(seg.p3) });
+			const line = mapped(at.was);
+			for (const [m, seg] of (cut?.segments ?? []).entries()) {
+				const same = vecDist(seg.p0, line.p0) <= 2 * tol && vecDist(seg.p3, line.p3) <= 2 * tol;
+				if (!same && !(vecDist(seg.p0, line.p3) <= 2 * tol && vecDist(seg.p3, line.p0) <= 2 * tol)) continue;
+				if (seen.has(`${image.id} ${m}`)) break;
+				seen.add(`${image.id} ${m}`);
+				let its: BezierSegment | null = null;
+				if (at.to) {
+					const like = same ? mapped(at.to) : reverseSegments([mapped(at.to)])[0]!;
+					// By its own ends: the halves of a mirrored heart may be a hair apart.
+					its = { p0: seg.p0, p1: vecAdd(seg.p0, vecSub(like.p1, like.p0)), p2: vecAdd(seg.p3, vecSub(like.p2, like.p3)), p3: seg.p3 };
+					if (!sameLine(seg, its, tol / 10)) break;
+				}
+				todo.push({ id: image.id, k: m, was: seg, to: its, turned: same ? at.turned : !at.turned });
+				break;
+			}
+		}
+	}
+	return now;
+}
+
 /**
  * The cuts changed as `edited` changes one of them (`cut`), its nodes the same in number and place but for
- * those inside its hidden runs: as `runChanged` has it. Null where it changes a part of the cut that shows.
+ * those inside its hidden runs: as `runChanged` has it. Null where it changes a line that shows;
+ * its handles may change where they draw the same line (a straight piece's taken away, say).
  * `run`: the one run edited, for an edit that adds or takes away nodes in it.
  */
 export function editKept(fingers: Finger[], cut: Finger, edited: Finger, symmetry: RunSymmetry, tol: number, run?: HiddenRun): Map<string, Finger> | null {
@@ -446,14 +503,20 @@ export function editKept(fingers: Finger[], cut: Finger, edited: Finger, symmetr
 		const nodes = nodesOf(r);
 		return nodes ? [{ run: r, ...nodes }] : [];
 	});
+	let now = fingers;
 	const inRun = (k: number) => runs.some(({ a0, a1 }) => k >= a0 && k < a1);
 	for (let k = 0; k < cut.segments.length; k++) {
 		if (inRun(k)) continue;
 		const after = grown && k >= runs[0]!.a1 ? k + grown : k;
-		if (!same(cut.segments[k]!, edited.segments[after]!)) return null;
+		const [was, to] = [cut.segments[k]!, edited.segments[after]!];
+		const handles = !same(was, to);
+		if (handles && (grown || !sameLine(was, to, tol / 10))) return null;
+		const type = getAnchorNodeType(edited, after);
+		const typed = !grown && k > 0 && !inRun(k - 1) && type !== getAnchorNodeType(cut, k);
+		if (handles || typed) now = withShown(now, cut.id, k, handles ? to : null, typed ? type : undefined, symmetry, tol);
 	}
-	let now = fingers;
 	const changed = new Map<string, Finger>();
+	for (const [i, f] of now.entries()) if (f !== fingers[i]) changed.set(f.id, f);
 	for (const { run: r, a0, a1 } of runs) {
 		const was = runChain(fingers, r)!;
 		const to = chainOf(edited, a0, a1 + grown);

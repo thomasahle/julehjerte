@@ -127,6 +127,31 @@ describe('a cut edited with the picture kept', () => {
 		expect(chain.some((c) => c.segs.some((s) => s.p1.x === edited.segments.find((e, i) => e !== cut.segments[i])!.p1.x))).toBe(true);
 	});
 
+	it('lets a straight piece that shows lose its handles, and its image with it', () => {
+		const { fingers, rect, tol } = open('5star');
+		const swap = (p: Vec): Vec => ({ x: rect.left + p.y - rect.top, y: rect.top + p.x - rect.left });
+		const twin = (c: Finger) => {
+			const p = swap(c.segments[0]!.p0);
+			const off = (f: Finger) => Math.hypot(f.segments[0]!.p0.x - p.x, f.segments[0]!.p0.y - p.y);
+			return fingers.filter((f) => f.lobe !== c.lobe).sort((f, g) => off(f) - off(g))[0]!;
+		};
+		const mirror: RunSymmetry = { own: () => null, images: (c) => [{ id: twin(c).id, map: swap }] };
+		const cut = fingers.find((c) => c.segments.some((_, k) => k > 0 && nodeRole(fingers, c, k, tol).kind === 'shown'))!;
+		const k = cut.segments.findIndex((_, k) => k > 0 && nodeRole(fingers, cut, k, tol).kind === 'shown');
+		const shaped = (by: (s: Finger['segments'][number]) => Finger['segments'][number], from = cut) => ({ ...from, segments: from.segments.map((s, i) => (i === k ? by(s) : s)) });
+		const third = (a: Vec, b: Vec) => ({ x: a.x + (b.x - a.x) / 3, y: a.y + (b.y - a.y) / 3 });
+		const bare = (f: Finger) => f.segments.filter((s) => s.p1.x === s.p0.x && s.p1.y === s.p0.y && s.p2.x === s.p3.x && s.p2.y === s.p3.y).length;
+		const curved = editKept(fingers, cut, shaped((s) => ({ ...s, p1: third(s.p0, s.p3), p2: third(s.p3, s.p0) })), mirror, tol)!;
+		const now = apply(fingers, curved);
+		const its = now.find((f) => f.id === cut.id)!;
+		const straight = editKept(now, its, shaped((s) => ({ ...s, p1: s.p0, p2: s.p3 }), its), mirror, tol)!;
+		expect([...straight.keys()].sort()).toEqual([cut.id, twin(cut).id].sort());
+		for (const [id, f] of straight) expect(bare(f)).toBe(bare(now.find((g) => g.id === id)!) + 1);
+		expect(changedCount(picture(apply(now, straight), rect), picture(fingers, rect))).toBe(0);
+		// bent, it would show
+		expect(editKept(fingers, cut, shaped((s) => ({ ...s, p1: { x: s.p1.x + 4, y: s.p1.y + 9 } })), mirror, tol)).toBeNull();
+	});
+
 	it('refuses a change of what shows', () => {
 		const { fingers, tol, cut } = bentRun();
 		const node = cut.segments.findIndex((_, k) => k > 0 && nodeRole(fingers, cut, k, tol).kind === 'shown');
