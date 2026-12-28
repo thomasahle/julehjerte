@@ -37,6 +37,13 @@ export interface OwnDesigns {
 	starts: { id: string; times: number }[];
 	/** Downloads in each week, from its Monday: own designs, and the gallery's most downloaded heart. */
 	weeks: { monday: string; own: number; classic: number }[];
+	/** What the designs from the design page were most often of, with the number of designs of each. */
+	favourites: {
+		/** The most used first; `art` is the drawing inside a box of side `box`, `source` who drew it. */
+		figures: { id: string; da: string; en: string; source: string; designs: number; box: number; art: string }[];
+		letters: { letter: string; designs: number }[];
+		family: { word: string; designs: number }[];
+	};
 }
 
 export type StatisticsMode = 'downloads' | 'views' | 'compare';

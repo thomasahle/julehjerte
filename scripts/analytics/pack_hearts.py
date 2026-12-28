@@ -8,6 +8,7 @@ hearts_daily.csv    per day and heart: page_views, pdf_downloads, pdf_downloads_
                     visitors' own designs are one row, "(own design)"
 events_daily.csv    per day and event_name: count
 own_designs.csv     what own_designs.sql gives for the same days
+favourites.json     what favourites.mjs gives for the same days
 Needs numpy and the repository's history (for the day a heart was added). Of the gallery's hearts only
 those in it now are kept.
 """
@@ -104,9 +105,10 @@ def main():
         # The gallery's hearts most often opened in the editor.
         starts=[dict(id=i, times=n[i]['opened_in_editor']) for i in sorted(ids, key=lambda i: -n[i]['opened_in_editor'])[:2]],
         # Downloads per week, from its Monday: own designs against the most downloaded heart.
-        weeks=[dict(monday=w, own=weeks[w][OWN], classic=weeks[w]['classic-3x3']) for w in sorted(weeks)])
+        weeks=[dict(monday=w, own=weeks[w][OWN], classic=weeks[w]['classic-3x3']) for w in sorted(weeks)],
+        favourites=json.load(open(os.path.join(folder, 'favourites.json'), encoding='utf-8')))
     print('{\n  "first": "%s",\n  "last": "%s",\n  "own": %s,\n  "hearts": [\n%s\n  ]\n}'
-          % (iso(first), iso(max(days)), json.dumps(own), ',\n'.join(rows)))
+          % (iso(first), iso(max(days)), json.dumps(own, ensure_ascii=False), ',\n'.join(rows)))
 
 if __name__ == '__main__':
     main()

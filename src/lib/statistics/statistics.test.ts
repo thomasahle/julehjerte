@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getGalleryDesign } from '$lib/data/heartDesigns';
+import { MOTIF_GROUPS } from '$lib/generator/catalog';
 import { MIN_VIEWS, PLOT, STATISTICS, heartOfHearts, placeHeart } from './statistics';
 
 /** Whether a point is inside the heart whose square has its middle at (0, 0) and half side r. */
@@ -52,6 +53,15 @@ describe('the statistics page', () => {
 		expect(own.weeks.reduce((sum, week) => sum + week.classic, 0)).toBe(
 			STATISTICS.hearts.find((heart) => heart.id === 'classic-3x3')!.downloads
 		);
+	});
+
+	it('names only figures, single letters and family words, never a first name', () => {
+		const { figures, letters, family } = STATISTICS.own.favourites;
+		const shelf = new Set<string>(Object.values(MOTIF_GROUPS).flat());
+		expect(figures.filter((figure) => !shelf.has(figure.id))).toEqual([]);
+		expect(figures.map((figure) => figure.designs)).toEqual(figures.map((figure) => figure.designs).sort((a, b) => b - a));
+		expect(letters.filter(({ letter }) => !/^\p{Lu}$/u.test(letter))).toEqual([]);
+		expect(family.filter(({ word }) => !/^(old|bedste|mor|far|mos|fas|onk|søs|bro|mama|papa|mom|dad|mum|grand)/.test(word))).toEqual([]);
 	});
 
 	it('packs equal hearts into a heart, none over another', () => {

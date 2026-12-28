@@ -1,10 +1,11 @@
 <!--
   "Jeres egne hjerter" / your own hearts, the statistics page's second part ($lib/pages/StatisticsPage): the
   designs visitors made themselves and downloaded. One little heart for each, together a heart again, with
-  those drawn by hand as a smaller heart in the middle; a few numbers; and the downloads week by week beside
+  those drawn by hand as a smaller heart in the middle; a few numbers; what they were of (OwnFavourites); and the downloads week by week beside
   Klassisk 3×3's, which they passed once. Only counts are shown, and the drawings are never sent to the site.
 -->
 <script lang="ts">
+	import OwnFavourites from '$lib/components/OwnFavourites.svelte';
 	import { PencilIcon } from '$lib/components/icons';
 	import heartCards from '$lib/data/heart-cards.json';
 	import { t, type Language } from '$lib/i18n';
@@ -97,6 +98,8 @@
 			{t('createNewHeart', lang)}
 		</a>
 	</div>
+
+	<div class="favourites"><OwnFavourites {lang} /></div>
 
 	{#if won}
 		<div class="race">
@@ -243,6 +246,10 @@
 		font-size: 15px;
 		line-height: 1.5;
 		color: var(--muted);
+	}
+
+	.favourites {
+		grid-column: 1 / -1;
 	}
 
 	.race {
