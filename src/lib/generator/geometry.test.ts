@@ -136,17 +136,10 @@ describe('constructive figure generator', () => {
 							expect(mask.data[y * 240 + x]).toBe(1);
 					}
 			});
-	slow('constructs enclosed symbol details using ordinary open cuts', () => {
-		expect(figure(tree.contours as Ring[]).design).not.toHaveProperty(
-			'rightCutouts'
-		);
-		expect(figure(heart.contours as Ring[]).design).not.toHaveProperty(
-			'rightCutouts'
-		);
-		expect(figure(cat.contours as Ring[]).design).not.toHaveProperty(
-			'rightCutouts'
-		);
-	});
+	for (const [what, rings] of [['tree', tree.contours], ['heart', heart.contours], ['cat', cat.contours]] as const)
+		slow(`constructs the enclosed details of a ${what} using ordinary open cuts`, () => {
+			expect(figure(rings as Ring[]).design).not.toHaveProperty('rightCutouts');
+		});
 	// The flower with the slow tests: its heart's hidden cuts are drawn anew eight times over (see `shortened`), 4.7 s
 	// of a test's 5 on the build's machine.
 	for (const [what, rings, test] of [
