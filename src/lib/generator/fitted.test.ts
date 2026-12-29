@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { slow } from './slow.test-helpers';
 import { generateFittedFigure } from './fitted';
 import { generate } from './generate';
-import { fourPortMotif, uprightToSheet, type Ring } from './geometry';
+import { area, fourPortMotif, uprightToSheet, type Ring } from './geometry';
 import { normalizeContours } from './contours';
 import { cutTipCounts } from './cutQuality';
 import { gridClearanceScale } from '$lib/geometry/clearance';
@@ -68,8 +68,19 @@ for (const [name, motif, tips, strips] of [
 	}
 }, 20000);
 
-it('weaves two triangles touching at a corner, where a gate stands on an island\'s centre', () => {
-	const corner: Ring[] = [[[-.25, .18], [-.32, .44], [-.5, .12]], [[.32, .44], [-.32, .44], [0, .25]]];
+// Two triangles touching at a corner.
+const corner: Ring[] = [[[-.25, .18], [-.32, .44], [-.5, .12]], [[.32, .44], [-.32, .44], [0, .25]]];
+// The next way is tried then; a crash ended them all.
+it('gives up an attempt with a gate on an island\'s centre, rather than crashing', () => {
+	const attempt = () => generateFittedFigure(corner, 70, .7, { route: (...args) => {
+		const [root] = [...args[1]].sort((a, b) => Math.abs(area(a)) - Math.abs(area(b)));
+		args[7] = { ...args[7], practical: true, compound: true, nested: true, around: true, legs: true, walled: true, root };
+		return fourPortMotif(...args);
+	} });
+	expect(attempt).toThrow('No open four-port construction');
+});
+// As the page asks: every reading of the point is tried, twice the 5 s a test has on the build's machine.
+slow('weaves two triangles touching at a corner', () => {
 	const { hardToCut } = generate({ mode: 'figure', name: 'corner', contours: corner, style: 'fitted', frame: 'circle', scale: .7, gap: 3,
 		colors: { left: '#fffdf5', right: '#b72f2b' } });
 	expect(hardToCut).toBeUndefined();
