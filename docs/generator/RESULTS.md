@@ -6549,6 +6549,13 @@ went from 179 to 101, loose pieces 41 to 12, needles 61 to 25 and sharp tips
 Små motiver the graduation cap takes 53 s (99 s, and hard), but the podcast
 logo 929 s (651 s): no quick reading of it cuts cleanly.
 
+Every reading is then looked for on the board asked for alone before any is
+looked for widely, in every frame and not only in Små motiver: of the 65 hearts
+64 are the same and one (Dropbox) has other hidden cuts, as good. The ear with
+a slash went from 159 to 25 s, the graduation cap from 58 to 9 s and in three
+other frames to about a third; the most any heart lost was 5 s. A heart that is
+hard to cut at first is shown while the sharper one is made.
+
 Left as they were: points where three outlines meet (the radiation sign), and
 Figur i ternene, which parts touching outlines already. The rewind sign in
 Strålekrans is freed by easing, which visibly bends one side of a triangle.

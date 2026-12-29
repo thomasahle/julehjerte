@@ -2489,6 +2489,8 @@ function generateMade(request: GeneratorRequest, drawn = request.contours ?? [])
 		throw failure;
 	};
 	if (clean(own) || remaking || easing.on || making > 1 || request.mode !== 'figure') return answer();
+	// Shown while the point is made sharp: a graduation cap among the rays had nothing to show for half a minute.
+	progress(own);
 	const contours = request.contours ?? [], pieces = forest(normalizeContours(contours)), span = (request.frameSize ?? 70) * asked;
 	const again = (build: () => GeneratorResult) => {
 		remaking = true;
@@ -2509,20 +2511,20 @@ function generateMade(request: GeneratorRequest, drawn = request.contours ?? [])
 	// The figure in the checks has its touching outlines parted already (see `untouch`): again here took minutes, for one heart of five.
 	const ways = (request.style === 'strips' ? [] : readingsApart(drawn, HAIR / span))
 		.map((reading): GeneratorRequest => ({ ...request, contours: request.font ? reading() : withoutSpurs(reading()) }));
-	// A small motif takes the first that cuts cleanly (every reading and way took a beetle 24 minutes), looked for on the
-	// board asked for alone before widely: a reading that cannot be woven took a graduation cap five and a half minutes to
-	// give up, where a later one was made in seconds.
+	// Each reading is looked for on the board asked for alone before any widely: one that cannot be woven took a graduation
+	// cap seconds to give up, five and a half minutes as a small motif, where a later one was made in half a second. A
+	// small motif takes the first that cuts cleanly (every reading and way took a beetle 24 minutes).
 	const small = request.style === 'motifs';
-	for (const traced of small ? ways : []) {
+	for (const traced of ways) {
 		const made = again(() => easing.during(() => generateTrimmed(traced)));
 		if (made && !made.hardToCut) better(made);
-		if (best && size(best) >= asked - 1e-9) return best;
+		if (best && size(best) >= asked - 1e-9 && (small || !cutTipCounts(best.design)[0])) return best;
 	}
 	for (const traced of ways) {
 		const made = again(() => generateTrimmed(traced)) ?? (pieced && !small ? again(() => withChannelWays(() => generateTrimmed(traced))) : undefined);
 		if (!made) continue;
 		if (made.hardToCut) {
-			hard ??= made;
+			if (!hard) progress(hard = made);
 			tight ??= () => figureEased(traced, made);
 		} else better(made);
 		// One with a needle only where no other reading does without.
